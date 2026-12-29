@@ -151,6 +151,9 @@ const resize = () => gfx.resize(Math.max(1, window.innerWidth), Math.max(1, wind
 window.addEventListener('resize', resize); window.addEventListener('orientationchange', () => setTimeout(resize, 250));
 document.addEventListener('visibilitychange', () => { if (document.hidden) { cancelAnimationFrame(raf); snd.pause(); ctl.release(); void save(); } else { snd.resume(); start(); } });
 window.addEventListener('pagehide', () => void save());
+// Safari может сдвинуть страницу при фокусе или жесте: возвращаем экран на место.
+const unscroll = () => { if (window.scrollX || window.scrollY) window.scrollTo(0, 0); if (root.scrollTop || root.scrollLeft) { root.scrollTop = 0; root.scrollLeft = 0; } const b = document.body, h = document.documentElement; if (b.scrollTop || b.scrollLeft) { b.scrollTop = 0; b.scrollLeft = 0; } if (h.scrollTop || h.scrollLeft) { h.scrollTop = 0; h.scrollLeft = 0; } };
+window.addEventListener('scroll', unscroll, { passive: true }); root.addEventListener('scroll', unscroll, { passive: true }); document.addEventListener('focusin', () => setTimeout(unscroll, 0));
 window.addEventListener('pointerdown', () => snd.unlock(), { passive: true }); window.addEventListener('keydown', () => snd.unlock());
 canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); void save(); }); canvas.addEventListener('webglcontextrestored', () => location.reload());
 

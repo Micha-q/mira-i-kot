@@ -1,10 +1,10 @@
 :root { --ink: #1c2440; --cream: #fff6e4; --sun: #ffc93c; --cat: #8a6cf0; --coral: #ff6b5c; --leaf: #5dbb6a; --bs: 1; --tab: 1; --b: calc(var(--bs) * var(--tab)); --sl: env(safe-area-inset-left, 0px); --sr: env(safe-area-inset-right, 0px); --st: env(safe-area-inset-top, 0px); --sb: env(safe-area-inset-bottom, 0px); --fs: 16px; }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
-html, body { margin: 0; height: 100%; overflow: hidden; background: var(--ink); overscroll-behavior: none; touch-action: none; font-family: 'Nunito', system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: var(--fs); color: var(--ink); }
+html, body { margin: 0; height: 100%; overflow: hidden; overflow: clip; background: var(--ink); overscroll-behavior: none; touch-action: none; font-family: 'Nunito', system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: var(--fs); color: var(--ink); }
 html.big { --fs: 19px; }
 @media (min-width: 1000px) and (min-height: 700px) { :root { --tab: 1.2; --fs: 18px; } html.big { --fs: 21px; } }
 #scene { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
-#ui { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+#ui { position: fixed; inset: 0; pointer-events: none; overflow: hidden; overflow: clip; contain: layout; }
 button { font: inherit; color: inherit; border: 0; padding: 0; background: none; cursor: pointer; touch-action: manipulation; }
 .touch { position: absolute; inset: 0; touch-action: none; pointer-events: auto; }
 .stick { position: absolute; left: 0; top: 0; width: 0; height: 0; opacity: 0; transition: opacity .15s; pointer-events: none; }

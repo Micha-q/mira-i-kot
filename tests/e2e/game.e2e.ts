@@ -20,7 +20,11 @@ async function newGame(page: Page, slot = 0) {
   await page.waitForFunction(() => (window as any).__mira.cs !== '', null, { timeout: 60_000 }); // вступительная сценка началась
   await expect(async () => { await page.evaluate(() => (window as any).__mira.skipCs()); await expect(page.locator('.b-pause')).toBeVisible({ timeout: 1500 }); }).toPass({ timeout: 60_000 });
 }
-const shot = (page: Page, name: string) => page.screenshot({ path: `${SHOTS}${test.info().project.name}-${name}.png` });
+/** Дождаться конца анимаций появления, чтобы мерить и снимать готовый экран. */
+const settled = (page: Page) => page.evaluate(() => Promise.all(document.getAnimations().filter((a) => (a.effect as KeyframeEffect | null)?.getComputedTiming().iterations !== Infinity).map((a) => a.finished.catch(() => {})))).then(() => page.waitForTimeout(100));
+/** Экран не должен съезжать: ни страница, ни слой интерфейса. */
+const steady = (page: Page) => page.evaluate(() => { const u = document.getElementById('ui')!, r = u.getBoundingClientRect(); return [window.scrollX, window.scrollY, u.scrollTop, u.scrollLeft, document.documentElement.scrollTop, document.body.scrollTop, Math.round(r.top), Math.round(r.left)]; });
+const shot = async (page: Page, name: string) => { await settled(page); await page.screenshot({ path: `${SHOTS}${test.info().project.name}-${name}.png` }); };
 
 test('запуск: заставка без ошибок и без чужих адресов @ui', async ({ page }) => {
   const w = watch(page); await boot(page);
@@ -48,6 +52,7 @@ test('игровой экран: не больше шести кнопок, ра
   // «Родителям» открывается только долгим нажатием
   const par = page.getByText('Родителям'); await par.click(); await expect(page.getByText('Сохранить в файл')).toHaveCount(0);
   const bb = (await par.boundingBox())!; await page.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2); await page.mouse.down(); await expect(page.getByText('Сохранить в файл')).toBeVisible({ timeout: 15_000 }); await page.mouse.up(); await shot(page, '08-parents');
+  expect(await steady(page), 'экран не съехал').toEqual([0, 0, 0, 0, 0, 0, 0, 0]);
   expect(w.errors).toEqual([]); expect(w.foreign).toEqual([]);
 });
 
@@ -72,7 +77,7 @@ test('весь сюжет проходится в браузере; сохран
   const n = await page.evaluate(() => window.__bot.count); expect(n).toBe(13);
   for (let i = 0; i < n; i++) {
     const err = await page.evaluate((k) => window.__bot.step(k), i); expect(err, 'задание ' + (i + 1)).toBe('');
-    await page.evaluate(() => { const m = (window as any).__mira; m.ui.close(); m.gfx.snapCamera(); }); await page.waitForTimeout(1200); await shot(page, `10-story-${String(i + 1).padStart(2, '0')}`);
+    await page.evaluate(() => { const m = (window as any).__mira; m.ui.close(); m.gfx.snapCamera(); }); await page.waitForTimeout(1200); expect(await steady(page), 'экран не съехал').toEqual([0, 0, 0, 0, 0, 0, 0, 0]); await shot(page, `10-story-${String(i + 1).padStart(2, '0')}`);
   }
   const done = await page.evaluate(() => { const s = (window as any).__mira.sim; return { epi: !!s.flags['epi.done'], pct: s.percent(), tod: s.tod }; });
   expect(done.epi).toBe(true); expect(done.pct).toBeGreaterThan(30);
@@ -89,6 +94,7 @@ test('весь сюжет проходится в браузере; сохран
   await context.setOffline(true); await page.reload(); await page.waitForFunction(() => (window as any).__mira, null, { timeout: 90_000 });
   await page.getByText('Играть').click(); await expect(page.getByText('Продолжить').first()).toBeVisible(); await shot(page, '12-offline');
   await context.setOffline(false);
+  expect(await steady(page), 'экран не съехал').toEqual([0, 0, 0, 0, 0, 0, 0, 0]);
   expect(w.errors).toEqual([]); expect(w.foreign).toEqual([]);
 });
 

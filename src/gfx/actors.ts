@@ -116,20 +116,29 @@ class Cat implements Rig {
   setWear(hat: Wear | null, neck: Wear | null) { this.L = { ...this.L, hat: hat ?? undefined, neck: neck ?? undefined }; this.build(); }
   private build() {
     const L = this.L, c = L.col, mat = L.glow ? this.M.cat : this.M.body; this.b.traverse((o) => { if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).geometry.dispose(); }); this.b.clear(); this.tail = []; this.legs = []; this.ears = [];
-    const g = new GB(); g.ball(0, 0, 0, 0.125, 0.125, 0.25, c, 10, 7, 0.25); g.ball(0, 0.015, 0.14, 0.12, 0.125, 0.14, c, 9, 6, 0.2); g.ball(0, -0.01, -0.15, 0.13, 0.13, 0.14, c, 9, 6, 0.25);
+    const pink = L.glow ? 0xe890a4 : 0xf0b0b0;
+    // туловище: гладкая вытянутая капсула, грудь и круп
+    const g = new GB(); g.cap([0, 0.0, -0.17], [0, 0.012, 0.15], 0.108, 0.1, c, 12); g.ball(0, 0.02, 0.15, 0.1, 0.112, 0.1, c, 10, 7, 0.1); g.ball(0, -0.005, -0.16, 0.112, 0.115, 0.11, c, 10, 7, 0.15);
+    g.cap([0, 0.03, 0.17], [0, 0.1, 0.23], 0.085, 0.08, c, 10);
     if (L.belly) g.ball(0, -0.05, 0.16, 0.09, 0.08, 0.1, L.belly, 7, 5, 0);
-    if (L.neck) { g.at(0, 0.03, 0.2); drawNeck(g, L.neck.shape, L.neck.col, 0.105); g.at(); }
+    if (L.neck) { g.at(0, 0.05, 0.2); drawNeck(g, L.neck.shape, L.neck.col, 0.098); g.at(); }
     this.b.add(mesh(g, mat));
-    const h = new GB(); h.ball(0, 0, 0, 0.14, 0.125, 0.125, c, 11, 8, 0.15); h.ball(0, -0.035, 0.1, 0.07, 0.05, 0.05, L.belly ?? shade(c, 1.25), 7, 5, 0); h.ball(0, -0.012, 0.145, 0.018, 0.013, 0.012, 0xe8909a, 5, 3, 0);
-    for (const s of [-1, 1]) { h.beam([s * 0.05, -0.03, 0.12], [s * 0.2, -0.015, 0.1], 0.0035, 0xdddddd); h.beam([s * 0.05, -0.045, 0.12], [s * 0.19, -0.065, 0.1], 0.0035, 0xdddddd); }
-    if (L.hat) { h.at(0, 0.005, 0); drawHat(h, L.hat.shape, L.hat.col, 0.125); h.at(); }
-    const eyes = new GB(); for (const s of [-1, 1]) { eyes.ball(s * 0.058, 0.02, 0.105, 0.036, 0.04, 0.022, L.eye, 8, 6, 0); eyes.ball(s * 0.058, 0.02, 0.124, 0.012, 0.032, 0.008, 0x0c0c12, 5, 4, 0); eyes.ball(s * 0.048, 0.036, 0.128, 0.008, 0.008, 0.005, 0xffffff, 4, 3, 0); }
-    const lid = new GB(); for (const s of [-1, 1]) lid.ball(s * 0.058, 0.022, 0.108, 0.04, 0.044, 0.024, c, 7, 5, 0);
+    // голова: широкая, со щёчками
+    const h = new GB(); h.ball(0, 0, 0, 0.152, 0.128, 0.13, c, 14, 10, 0.08); for (const s of [-1, 1]) { h.ball(s * 0.092, -0.042, 0.03, 0.07, 0.056, 0.075, c, 9, 6, 0.05); h.tri([s * 0.15, -0.04, 0.02], [s * 0.205, -0.075, -0.01], [s * 0.14, -0.085, 0.02], c); h.tri([s * 0.205, -0.075, -0.01], [s * 0.15, -0.04, 0.02], [s * 0.14, -0.085, 0.02], c); }
+    h.ball(0, -0.045, 0.1, 0.062, 0.042, 0.045, L.belly ?? c, 9, 6, 0); h.ball(0, -0.02, 0.143, 0.017, 0.012, 0.01, pink, 6, 4, 0);
+    for (const s of [-1, 1]) for (const [dy, a] of [[0, 0.02], [-0.02, -0.03], [-0.038, -0.075]]) h.beam([s * 0.05, -0.04 + dy * 0.3, 0.125], [s * 0.22, -0.035 + dy + a, 0.085], 0.0028, 0xf4f4f4);
+    if (L.hat) { h.at(0, 0.008, 0); drawHat(h, L.hat.shape, L.hat.col, 0.128); h.at(); }
+    // глаза: большие, с вертикальным зрачком и бликом
+    const eyes = new GB(); const ec = L.eye, ed = shade(ec, 0.62);
+    for (const s of [-1, 1]) { eyes.ball(s * 0.066, 0.01, 0.094, 0.052, 0.055, 0.03, ed, 12, 8, 0); eyes.ball(s * 0.066, 0.006, 0.1, 0.044, 0.046, 0.027, ec, 12, 8, 0); eyes.ball(s * 0.066, 0.0, 0.106, 0.03, 0.03, 0.023, mix(ec, 0xffffff, 0.28), 10, 6, 0); eyes.ball(s * 0.066, 0.008, 0.122, 0.017, 0.036, 0.01, 0x08080c, 8, 6, 0); eyes.ball(s * 0.05, 0.034, 0.129, 0.013, 0.013, 0.006, 0xffffff, 6, 4, 0); eyes.ball(s * 0.08, -0.016, 0.127, 0.006, 0.006, 0.004, 0xffffff, 5, 3, 0); }
+    const lid = new GB(); for (const s of [-1, 1]) lid.ball(s * 0.066, 0.012, 0.098, 0.056, 0.059, 0.034, c, 9, 6, 0);
     this.lid = mesh(lid, mat, false); this.lid.visible = false;
-    this.head = grp(0, 0.125, 0.25, mesh(h, mat), mesh(eyes, L.glow ? this.M.glow : this.M.body, false), this.lid); this.b.add(this.head);
-    for (const s of [-1, 1]) { const e = new GB(); const P = (x: number, y: number, z: number) => [x, y, z]; const a = P(-0.045, 0, 0.01), b2 = P(0.045, 0, 0.01), t = P(0, 0.1, 0), d = P(0, 0, -0.04); e.tri(a, b2, t, c); e.tri(b2, d, t, shade(c, 0.9)); e.tri(d, a, t, shade(c, 0.9)); e.tri(P(-0.028, 0.008, 0.012), P(0.028, 0.008, 0.012), P(0, 0.07, 0.006), L.glow ? 0x4a3a48 : 0xf0b0b0); const eg = grp(s * 0.078, 0.09, 0.0, mesh(e, mat, false)); eg.rotation.z = -s * 0.25; this.ears.push(eg); this.head.add(eg); }
-    let par: THREE.Object3D = this.b; for (let i = 0; i < 5; i++) { const t = new GB(); const r0 = 0.032 - i * 0.003; t.cyl(0, 0, 0, r0, r0 - 0.003, 0.085, c, 6, { noCap: i < 4, ao: 0 }); if (i === 4) t.ball(0, 0.085, 0, r0, r0, r0, c, 5, 3, 0); const tg = grp(0, i ? 0.08 : 0.03, i ? 0 : -0.27, mesh(t, mat, false)); par.add(tg); this.tail.push(tg); par = tg; }
-    for (let i = 0; i < 4; i++) { const l = new GB(); l.cyl(0, -0.2, 0, 0.03, 0.04, 0.2, c, 6, { noCap: true, ao: 0.1 }); l.ball(0, -0.205, 0.012, 0.038, 0.028, 0.05, L.glow ? c : L.belly ?? c, 6, 4, 0); const lg = grp(i % 2 ? 0.075 : -0.075, -0.035, i < 2 ? 0.17 : -0.17, mesh(l, mat, false)); this.b.add(lg); this.legs.push(lg); }
+    this.head = grp(0, 0.14, 0.26, mesh(h, mat), mesh(eyes, L.glow ? this.M.glow : this.M.body, false), this.lid); this.b.add(this.head);
+    for (const s of [-1, 1]) { const e = new GB(); const a = [-0.06, 0, 0.012], b2 = [0.06, 0, 0.012], t = [s * 0.012, 0.135, -0.004], d = [0, 0, -0.05]; e.tri(a, b2, t, c); e.tri(b2, d, t, shade(c, 0.9)); e.tri(d, a, t, shade(c, 0.9)); e.tri([-0.038, 0.012, 0.0135], [0.038, 0.012, 0.0135], [s * 0.01, 0.098, 0.004], L.glow ? 0x5a3a4e : pink); const eg = grp(s * 0.092, 0.085, -0.005, mesh(e, mat, false)); eg.rotation.z = -s * 0.32; this.ears.push(eg); this.head.add(eg); }
+    // хвост: длинный и тонкий
+    let par: THREE.Object3D = this.b; const NT = 7; for (let i = 0; i < NT; i++) { const t = new GB(); const r0 = 0.027 - i * 0.0018; t.cyl(0, 0, 0, r0, r0 - 0.0018, 0.072, c, 7, { noCap: true, ao: 0 }); t.ball(0, 0.07, 0, r0 - 0.0018, r0 - 0.0018, r0 - 0.0018, c, 6, 4, 0); const tg = grp(0, i ? 0.068 : 0.035, i ? 0 : -0.27, mesh(t, mat, false)); par.add(tg); this.tail.push(tg); par = tg; }
+    // лапы: тонкие, задние с бедром
+    for (let i = 0; i < 4; i++) { const l = new GB(); const hind = i >= 2; l.cyl(0, -0.2, 0, 0.026, hind ? 0.036 : 0.033, 0.2, c, 7, { noCap: true, ao: 0.05 }); if (hind) l.ball(0, -0.03, -0.01, 0.045, 0.075, 0.07, c, 8, 5, 0); l.ball(0, -0.204, 0.014, 0.034, 0.026, 0.047, L.glow ? c : L.belly ?? c, 7, 4, 0); const lg = grp(i % 2 ? 0.068 : -0.068, -0.035, hind ? -0.17 : 0.17, mesh(l, mat, false)); this.b.add(lg); this.legs.push(lg); }
   }
   update(dt: number, p: Pose) {
     const k = Math.min(1, dt * 12), r = this.r, mv = Math.min(1, p.speed / 4); const run = p.speed > 3.8;
@@ -146,9 +155,9 @@ class Cat implements Rig {
     r.y = ease(r.y, y, k); r.pitch = ease(r.pitch, pitch, k); r.head = ease(r.head, head, k); r.curl = ease(r.curl, curl, k); r.tailUp = ease(r.tailUp, tailUp, k); r.sq = ease(r.sq, sq, k);
     this.b.position.y = r.y; this.b.rotation.x = r.pitch; this.b.scale.set(1 / Math.sqrt(r.sq), 1 / Math.sqrt(r.sq), r.sq);
     for (let i = 0; i < 4; i++) L[i].rotation.x = ease(L[i].rotation.x, l[i], k);
-    this.head.rotation.x = r.head * 0.6 - r.pitch * 0.7 + Math.sin(p.time * 1.3) * 0.03; this.head.rotation.y = r.curl * 0.9 + Math.sin(p.time * 0.6 + 1) * 0.15 * (1 - mv); this.head.position.y = 0.125 - r.curl * 0.09;
+    this.head.rotation.x = r.head * 0.6 - r.pitch * 0.7 + Math.sin(p.time * 1.3) * 0.03; this.head.rotation.y = r.curl * 0.9 + Math.sin(p.time * 0.6 + 1) * 0.15 * (1 - mv); this.head.position.y = 0.14 - r.curl * 0.1;
     const sway = Math.sin(p.time * (1.6 + mv * 3)) * (0.22 + mv * 0.1);
-    for (let i = 0; i < this.tail.length; i++) { const t = this.tail[i]; t.rotation.x = i === 0 ? -1.35 + r.tailUp * 0.75 - r.pitch * 0.5 + r.curl * 0.4 : (0.28 * r.tailUp - 0.1) * (1 - r.curl) + Math.sin(p.time * 2 - i * 0.6) * 0.05; t.rotation.z = sway * (0.3 + i * 0.22) + r.curl * 0.75; }
+    for (let i = 0; i < this.tail.length; i++) { const t = this.tail[i]; t.rotation.x = i === 0 ? -1.3 + r.tailUp * 0.7 - r.pitch * 0.5 + r.curl * 0.4 : (0.2 * r.tailUp - 0.07) * (i > 4 ? -1.2 : 1) * (1 - r.curl) + Math.sin(p.time * 2 - i * 0.6) * 0.045; t.rotation.z = sway * (0.2 + i * 0.13) + r.curl * 0.55; }
     const tw = Math.sin(p.time * 0.9) > 0.985 ? 0.3 : 0; this.ears[0].rotation.x = ease(this.ears[0].rotation.x, tw, k); this.ears[1].rotation.x = ease(this.ears[1].rotation.x, Math.sin(p.time * 0.7 + 2) > 0.985 ? 0.3 : 0, k);
     this.blink -= dt; if (this.blink < 0) this.blink = 2.5 + Math.random() * 4; this.lid.visible = p.state === 'sleep' || this.blink < 0.12;
   }
@@ -191,7 +200,7 @@ class Dog implements Rig {
 }
 
 export function miraRig(M: ActorMats): Rig { return new Human({ H: 1.3, hr: 0.235, skin: SKIN[0], hair: 0x5a3a2a, style: 'pig', top: 0xf2c84b, bottom: 0x3f8f9a, shoes: 0xd8493c, skirt: true, hood: true, pack: true }, M); }
-export function mrakRig(M: ActorMats): Rig { return new Cat({ col: 0x1b1b24, eye: 0xffd23a, s: 1, glow: true }, M); }
+export function mrakRig(M: ActorMats): Rig { return new Cat({ col: 0x17171d, eye: 0x7fe04a, s: 1, glow: true }, M); }
 
 const TOPS = [0xe85d4a, 0x4aa3df, 0x6cc070, 0xf2b63c, 0x9b7fd1, 0xf28ab2, 0x5fb7a8, 0xd9d2c4, 0x7a8fb5], BOT = [0x3d4a66, 0x5a4a3c, 0x4a5a4a, 0x6a6a78, 0x2f3d50], HAIR = [0x3a2a22, 0x6a4a2e, 0xc79a4a, 0x8a3a2a, 0x22222a, 0xa8a8b0];
 export function npcRig(kind: string, seed: number, M: ActorMats): Rig {

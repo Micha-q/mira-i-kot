@@ -228,7 +228,12 @@ export class EntViews {
     } else if (e.t === 'animal') {
       const k = e.o.k as string;
       if (k === 'pigeon' || k === 'sparrow' || k === 'gull') { // взлетают, когда герой рядом
-        if (v.a === 0 && hd < 2.6 && Math.abs(a.y - e.p[1]) < 2) { v.a = 0.001; v.s = Math.atan2(-hx, -hz) + (Math.random() - 0.5); }
+        // к птице можно подкрасться или допрыгнуть: кот, поймавший её в прыжке, получает пёрышко
+        const h = this.sim.cur, cat = h.who === 'cat', air = cat && (!h.ground || this.sim.time - this.sim.pounceAt < 0.35), sneak = cat && (air || h.speed < 2.2);
+        if (v.a === 0 && hd < (sneak ? 1.0 : 2.6) && Math.abs(a.y - e.p[1]) < 2) {
+          v.a = 0.001; v.s = Math.atan2(-hx, -hz) + (Math.random() - 0.5); this.fx.burst('poof', v.home[0], v.home[1] + 0.25, v.home[2], 0xf4f4f8, 9);
+          if (air) { this.fx.burst('dust', v.home[0], v.home[1] + 0.4, v.home[2], k === 'pigeon' ? 0xb8c0d0 : k === 'gull' ? 0xffffff : 0xc9a47a, 14); this.sim.catchBird(); }
+        }
         if (v.a > 0) { v.a += dt; const t = Math.min(1, v.a / 1.3), back = v.a > 9 && Math.hypot(a.x - v.home[0], a.z - v.home[2]) > 7; p.ground = false; r.position.set(v.home[0] + Math.sin(v.s) * 7 * t, v.home[1] + 5 * t * (2 - t), v.home[2] + Math.cos(v.s) * 7 * t); r.rotation.y = v.s; r.visible = t < 1; if (back) { v.a = 0; p.ground = true; r.position.set(...v.home); } }
       } else if (k === 'duck' || k === 'swan') { if (this.sim.w.groundY(v.home[0], v.home[2]) < 0) { const an = v.t * 0.25 + v.home[0]; r.position.set(v.home[0] + Math.cos(an) * 2.2, -0.5 + Math.sin(v.t * 2) * 0.015, v.home[2] + Math.sin(an) * 2.2); r.rotation.y = -an; } }
       else if (k === 'dog') { p.wave = near; if (near) r.rotation.y = Math.atan2(hx, hz); }

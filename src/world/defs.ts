@@ -39,7 +39,11 @@ export interface DDef {
   objs: DObj[];
 }
 
-export interface Bld { name?: string; d: number; x0: number; z0: number; x1: number; z1: number; h: number; def: BDef; seed: number }
+/** Пролёт фасада: f[этаж] — что в нём: 0 окно, 1 балкон, 2 окно и кондиционер, 3 окно и цветы, 4 окно и козырёк, 5 окно со ставнями, 6 глухая стена, 7 широкое окно. */
+export interface Bay { t: number; w: number; kind: 'win' | 'door' | 'shop' | 'garage' | 'none'; f: number[] }
+export interface FacadeSide { side: Side; len: number; bays: Bay[]; open: boolean }
+export interface Plan { style: string; roof: string; nf: number; fh: number; y0: number; sides: FacadeSide[]; doorSide: Side; sign: number; filler?: boolean }
+export interface Bld { name?: string; d: number; x0: number; z0: number; x1: number; z1: number; h: number; def: BDef; seed: number; plan?: Plan }
 export interface Solid {
   x: number; y: number; z: number; sx: number; sy: number; sz: number;
   /** w — для всех, c — опора только для кота, m — преграда только для Миры. */
@@ -57,9 +61,14 @@ export interface Climb { x: number; z: number; y0: number; y1: number; nx: numbe
 export interface Wire { a: V3; b: V3; kind: string; when?: string; d: number }
 export interface Mover { id: string; a: V3; b: V3; s: V3; when: string; speed: number; col: number; look: string; g?: 'w' | 'c'; ride?: WhoReq; loop?: boolean; d: number; circle?: { c: V3; r: number; phase: number } }
 export interface Ent { t: string; id: string; d: number; p: V3; who: WhoReq; o: DObj; yaw: number }
+/** Украшение улицы: модель или собранный кодом предмет. Столкновение (если есть) лежит отдельно в solids. */
+export interface Decor { k: string; x: number; y: number; z: number; yaw: number; v: number; col?: number; to?: V3; s?: number }
 export interface Zone { x0: number; z0: number; x1: number; z1: number; open: string }
 export interface District {
   def: DDef; cells: string[][]; blds: Bld[]; byName: Record<string, Bld>;
   solids: Solid[]; climbs: Climb[]; wires: Wire[]; movers: Mover[]; ents: Ent[]; zones: Zone[];
   anchors: Record<string, [number, number]>;
+  decor: Decor[];
+  /** Вид двора по клеткам: 0 — плиты, 2 — газон, 3 — стоянка. */
+  yard?: number[];
 }

@@ -221,7 +221,7 @@ export function compileDistrict(def: DDef): District {
       if (t === 'trail') e.o.ptsW = (o.pts as P[]).map((q) => loc(q));
     }
   }
-  return { def, cells, blds, byName, solids, climbs, wires, movers, ents, zones, anchors };
+  return { def, cells, blds, byName, solids, climbs, wires, movers, ents, zones, anchors, decor: [] };
 }
 
 /** Размеры столкновений для декоративных предметов: [ширина, высота, глубина, поверхность]. */

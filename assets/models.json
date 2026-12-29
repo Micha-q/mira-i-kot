@@ -1,0 +1,433 @@
+{
+"car1": {
+"src": "kenney/sport-hatchback.glb",
+"l": 4.1,
+"tint": 1
+},
+"car2": {
+"src": "kenney/spoiler-sport-sedan.glb",
+"l": 4.2,
+"tint": 1
+},
+"car3": {
+"src": "kenney/luxury-suv.glb",
+"l": 4.5,
+"tint": 1
+},
+"van": {
+"src": "kenney/flatbed-delivery-van.glb",
+"l": 5.0,
+"tint": 1
+},
+"truck": {
+"src": "kenney/refuse-collection-truck.glb",
+"tint": 1,
+"l": 5.6
+},
+"hauler": {
+"src": "kenney/flatbed-hauler.glb",
+"l": 4.6,
+"tint": 1
+},
+"car4": {
+"src": "kaykit/car_sedan.gltf",
+"l": 4.2,
+"tint": 1
+},
+"car5": {
+"src": "kaykit/car_hatchback.gltf",
+"l": 3.9,
+"tint": 1
+},
+"taxi": {
+"src": "kaykit/car_taxi.gltf",
+"l": 4.2
+},
+"car6": {
+"src": "kaykit/car_stationwagon.gltf",
+"l": 4.4,
+"tint": 1
+},
+"tram1": {
+"src": "kenney/modern-city-tram.glb",
+"tint": 1,
+"h": 3.6
+},
+"tram2": {
+"src": "kenney/classic-streetcar-tram.glb",
+"tint": 1,
+"h": 3.6
+},
+"tlight": {
+"src": "kenney/street-traffic-light.glb",
+"h": 3.8
+},
+"hlight": {
+"src": "kenney/hanging-traffic-light.glb",
+"h": 5.4
+},
+"sign_name": {
+"src": "kenney/street-name-sign.glb",
+"h": 2.7
+},
+"sign_warn": {
+"src": "kenney/warning-road-sign.glb",
+"h": 2.3
+},
+"hotdog": {
+"src": "kenney/hot-dog-stand.glb",
+"h": 2.7
+},
+"booth": {
+"src": "kenney/information-booth.glb",
+"h": 2.7
+},
+"capsule": {
+"src": "kenney/capsule-toy-machine.glb",
+"h": 1.35
+},
+"arcade": {
+"src": "kenney/arcade-cabinet.glb",
+"h": 1.8
+},
+"basket": {
+"src": "kenney/shopping-basket.glb",
+"h": 0.32
+},
+"recycler": {
+"src": "kenney/bottle-return-machine.glb",
+"h": 1.8
+},
+"dryer": {
+"src": "kenney/clothes-dryer.glb",
+"h": 0.95
+},
+"counter": {
+"src": "kenney/checkout-counter.glb",
+"h": 1.0
+},
+"selfpay": {
+"src": "kenney/self-checkout-machine.glb",
+"h": 1.4
+},
+"wc": {
+"src": "kenney/park-restroom-kiosk.glb",
+"h": 3.0
+},
+"baguette": {
+"src": "kenney/baguette.glb",
+"l": 0.55
+},
+"onigiri": {
+"src": "kenney/onigiri-rice-ball.glb",
+"h": 0.22
+},
+"taco": {
+"src": "kenney/taco.glb",
+"l": 0.3
+},
+"dango": {
+"src": "kenney/dango-skewer.glb",
+"l": 0.35
+},
+"udon": {
+"src": "kenney/udon-noodle-bowl.glb",
+"l": 0.32
+},
+"frappe": {
+"src": "kenney/iced-coffee-frappe.glb",
+"h": 0.3
+},
+"choco": {
+"src": "kenney/low-poly-chocolate-bar.glb",
+"l": 0.3
+},
+"pigeon": {
+"src": "quaternius/low-poly-purple-bird.glb",
+"h": 0.3
+},
+"shiba": {
+"src": "quaternius/low-poly-shiba-inu.glb",
+"h": 0.75
+},
+"pug": {
+"src": "quaternius/low-poly-pug-dog.glb",
+"h": 0.5
+},
+"bed_single": {
+"src": "quaternius/Bed_Single.glb",
+"h": 0.9
+},
+"couch_medium1": {
+"src": "quaternius/Couch_Medium1.glb",
+"h": 0.95
+},
+"couch_small1": {
+"src": "quaternius/Couch_Small1.glb",
+"h": 0.95
+},
+"bookshelf": {
+"src": "quaternius/Bookshelf.glb",
+"h": 2.0
+},
+"chair_1": {
+"src": "quaternius/Chair_1.glb",
+"h": 1.0
+},
+"table_roundsmall": {
+"src": "quaternius/Table_RoundSmall.glb",
+"h": 0.75
+},
+"table_roundlarge": {
+"src": "quaternius/Table_RoundLarge.glb",
+"h": 0.8
+},
+"houseplant_1": {
+"src": "quaternius/Houseplant_1.glb",
+"h": 1.0
+},
+"houseplant_3": {
+"src": "quaternius/Houseplant_3.glb",
+"h": 0.8
+},
+"houseplant_5": {
+"src": "quaternius/Houseplant_5.glb",
+"h": 1.0
+},
+"houseplant_7": {
+"src": "quaternius/Houseplant_7.glb",
+"h": 0.7
+},
+"carpet_round": {
+"src": "quaternius/Carpet_Round.glb",
+"l": 2.2
+},
+"carpet_1": {
+"src": "quaternius/Carpet_1.glb",
+"h": 0.03
+},
+"light_floor1": {
+"src": "quaternius/Light_Floor1.glb",
+"h": 1.7
+},
+"light_stand1": {
+"src": "quaternius/Light_Stand1.glb",
+"h": 0.6
+},
+"nightstand_1": {
+"src": "quaternius/NightStand_1.glb",
+"h": 0.6
+},
+"kitchen_fridge": {
+"src": "quaternius/Kitchen_Fridge.glb",
+"h": 1.9
+},
+"kitchen_oven": {
+"src": "quaternius/Kitchen_Oven.glb",
+"h": 0.95
+},
+"kitchen_sink": {
+"src": "quaternius/Kitchen_Sink.glb",
+"h": 0.95
+},
+"kitchen_cabinet1": {
+"src": "quaternius/Kitchen_Cabinet1.glb",
+"h": 0.95
+},
+"drawer_1": {
+"src": "quaternius/Drawer_1.glb",
+"h": 0.9
+},
+"shelf_large": {
+"src": "quaternius/Shelf_Large.glb",
+"h": 0.4
+},
+"trashcan_large": {
+"src": "quaternius/Trashcan_Large.glb",
+"h": 1.1
+},
+"trashcan_green": {
+"src": "quaternius/Trashcan_Green.glb",
+"h": 0.8
+},
+"bathroom_washingmachine": {
+"src": "quaternius/Bathroom_WashingMachine.glb",
+"h": 0.95
+},
+"stool": {
+"src": "quaternius/Stool.glb",
+"h": 0.5
+},
+"bush_1": {
+"src": "quaternius/Bush_1.glb",
+"h": 1.0
+},
+"bush_2": {
+"src": "quaternius/Bush_2.glb",
+"h": 0.9
+},
+"bushberries_1": {
+"src": "quaternius/BushBerries_1.glb",
+"h": 1.0
+},
+"flowers": {
+"src": "quaternius/Flowers.glb",
+"h": 0.35
+},
+"grass": {
+"src": "quaternius/Grass.glb",
+"h": 0.3
+},
+"grass_2": {
+"src": "quaternius/Grass_2.glb",
+"h": 0.35
+},
+"plant_1": {
+"src": "quaternius/Plant_1.glb",
+"h": 0.5
+},
+"plant_2": {
+"src": "quaternius/Plant_2.glb",
+"h": 0.5
+},
+"plant_3": {
+"src": "quaternius/Plant_3.glb",
+"h": 0.6
+},
+"plant_4": {
+"src": "quaternius/Plant_4.glb",
+"h": 0.5
+},
+"plant_5": {
+"src": "quaternius/Plant_5.glb",
+"h": 0.6
+},
+"rock_1": {
+"src": "quaternius/Rock_1.glb",
+"h": 0.6
+},
+"rock_2": {
+"src": "quaternius/Rock_2.glb",
+"h": 0.5
+},
+"rock_3": {
+"src": "quaternius/Rock_3.glb",
+"h": 0.5
+},
+"lilypad": {
+"src": "quaternius/Lilypad.glb",
+"h": 0.04
+},
+"treestump": {
+"src": "quaternius/TreeStump.glb",
+"h": 0.45
+},
+"woodlog": {
+"src": "quaternius/WoodLog.glb",
+"h": 0.4
+},
+"commontree_1": {
+"src": "quaternius/CommonTree_1.glb",
+"h": 7.0
+},
+"commontree_2": {
+"src": "quaternius/CommonTree_2.glb",
+"h": 6.5
+},
+"commontree_3": {
+"src": "quaternius/CommonTree_3.glb",
+"h": 7.5
+},
+"birchtree_1": {
+"src": "quaternius/BirchTree_1.glb",
+"h": 7.5
+},
+"willow_1": {
+"src": "quaternius/Willow_1.glb",
+"h": 7.0
+},
+"pinetree_1": {
+"src": "quaternius/PineTree_1.glb",
+"h": 8.0
+},
+"q_streetlight_single": {
+"src": "quaternius/Streetlight_Single.glb",
+"h": 5.0
+},
+"q_trafficlight": {
+"src": "quaternius/TrafficLight.glb",
+"h": 4.0
+},
+"q_sign_stop": {
+"src": "quaternius/Sign_Stop.glb",
+"h": 2.4
+},
+"q_sign_noparking": {
+"src": "quaternius/Sign_NoParking.glb",
+"h": 2.4
+},
+"crate": {
+"src": "quaternius/Crate.glb",
+"h": 0.8
+},
+"fence": {
+"src": "quaternius/Fence.glb",
+"h": 1.0
+},
+"cloud1": {
+"src": "quaternius/Cloud1.glb",
+"h": 1.0
+},
+"cloud2": {
+"src": "quaternius/Cloud2.glb",
+"h": 1.0
+},
+"cloud3": {
+"src": "quaternius/Cloud3.glb",
+"h": 1.0
+},
+"mushroom": {
+"src": "quaternius/Mushroom.glb",
+"h": 0.25
+},
+"k_bench": {
+"src": "kaykit/bench.gltf",
+"h": 0.55
+},
+"k_dumpster": {
+"src": "kaykit/dumpster.gltf",
+"h": 1.4
+},
+"k_firehydrant": {
+"src": "kaykit/firehydrant.gltf",
+"h": 0.75
+},
+"k_streetlight": {
+"src": "kaykit/streetlight.gltf",
+"h": 4.6
+},
+"k_trash_a": {
+"src": "kaykit/trash_A.gltf",
+"h": 0.35
+},
+"k_trash_b": {
+"src": "kaykit/trash_B.gltf",
+"h": 0.35
+},
+"k_box_a": {
+"src": "kaykit/box_A.gltf",
+"h": 0.5
+},
+"k_box_b": {
+"src": "kaykit/box_B.gltf",
+"h": 0.6
+},
+"k_watertower": {
+"src": "kaykit/watertower.gltf",
+"h": 5.0
+},
+"k_bush": {
+"src": "kaykit/bush.gltf",
+"h": 0.9
+}
+}

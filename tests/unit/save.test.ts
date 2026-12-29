@@ -22,6 +22,12 @@ describe('сохранения', () => {
     expect(s2.items.key1.s).toBe(3); expect(Math.hypot(s2.mira.x - b.sim.mira.safe[0], s2.mira.z - b.sim.mira.safe[2])).toBeLessThan(6);
     expect(JSON.parse(JSON.stringify(s2.serialize())).q).toEqual(d.q);
   });
+  it('пойманные пёрышки сохраняются и переносятся файлом', () => {
+    const s1 = new Sim(world()); s1.load(validate(snap())); s1.catchBird(); s1.catchBird();
+    expect(s1.events.some((e) => e.t === 'feather' && e.n === 2)).toBe(true);
+    const s2 = new Sim(world()); s2.load(validate(JSON.parse(JSON.stringify(s1.serialize())))); expect(s2.feathers).toBe(2);
+    const old = snap(); delete old.fe; const s3 = new Sim(world()); s3.load(validate(old)); expect(s3.feathers).toBe(0);
+  });
   it('после загрузки можно играть дальше: О3 проходится', async () => {
     const b2 = new Bot(false); b2.sim.load(validate(snap())); b2.sim.cat.mode = 'follow';
     b2.tp('cat', b2.sim.mira.x + 1, b2.sim.mira.z, b2.sim.mira.y); playO3(b2); expect(b2.sim.qs.o3).toBe(-1);

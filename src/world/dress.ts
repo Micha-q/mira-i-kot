@@ -1,0 +1,223 @@
+// «Одевает» районы: расставляет уличные мелочи, деревья, припаркованные машины, вещи у стен и на крышах.
+// Всё, с чем можно столкнуться, попадает в solids. Места, где проходит сюжет, остаются свободными.
+import { CELL, N, type Bay, type Bld, type District, type FacadeSide, type Plan, type Side, type V3 } from './defs';
+import { rng, sideInfo } from './layout';
+
+/** Размер столкновения: [ширина, высота, длина, поверхность]. Нет записи — предмет только для красоты. */
+export const DCOL: Record<string, [number, number, number, string?]> = {
+  pot: [0.5, 0.55, 0.5, 'stone'], planter: [1.7, 0.5, 0.55, 'wood'], acunit: [0.95, 0.72, 0.45, 'metal'], bike: [0.45, 1.0, 1.75, 'metal'], scooter: [0.6, 1.05, 1.6, 'metal'],
+  vend: [1.05, 1.9, 0.8, 'metal'], crates: [0.85, 0.8, 0.85, 'wood'], bin: [0.6, 0.9, 0.6, 'metal'], mailbox: [0.5, 1.2, 0.45, 'metal'], aframe: [0.65, 0.95, 0.55, 'wood'],
+  bench: [2.0, 0.5, 0.7, 'wood'], cone: [0.36, 0.6, 0.36], bollard: [0.26, 0.8, 0.26, 'stone'], hydrant: [0.42, 0.75, 0.42, 'metal'], tires: [0.75, 0.62, 0.75], barrel: [0.72, 0.95, 0.72, 'metal'],
+  tree: [0.55, 5, 0.55, 'wood'], rock: [0.9, 0.5, 0.8, 'stone'], upole: [0.34, 8, 0.34, 'wood'], slamp: [0.3, 4.6, 0.3, 'metal'], signpost: [0.22, 2.4, 0.22, 'metal'], tlight: [0.36, 3.8, 0.36, 'metal'],
+  island: [3.0, 0.5, 3.0, 'stone'], cafe: [1.5, 0.78, 1.5, 'wood'], stand: [1.7, 0.9, 0.8, 'wood'], capsule: [0.62, 1.35, 0.62, 'metal'], kiosk: [1.9, 2.7, 2.1, 'metal'], dumpster: [2.5, 1.4, 1.5, 'metal'],
+  wtower: [2.6, 3.6, 2.6, 'wood'], roofac: [1.3, 0.9, 0.9, 'metal'], vent: [0.7, 0.75, 0.7, 'metal'], skylight: [1.7, 0.4, 1.7, 'metal'], rooftank: [1.3, 1.5, 1.3, 'metal'], hut: [2.2, 2.2, 2.2, 'stone'],
+  lwall: [2.9, 1.15, 0.24, 'stone'], rail: [2.9, 0.95, 0.12, 'metal'], hedge: [2.9, 0.8, 0.6], pole2: [0.2, 2.6, 0.2, 'metal'], stool: [0.4, 0.5, 0.4, 'wood'], pump: [0.5, 1.2, 0.5, 'metal'],
+};
+/** Машины для парковки: [модель, ширина, высота, длина]. */
+export const CARS: [string, number, number, number][] = [['car1', 1.87, 1.5, 4.1], ['car2', 2.1, 1.7, 4.2], ['car3', 2.3, 1.95, 4.5], ['car4', 1.88, 1.6, 4.2], ['car5', 2.0, 1.7, 3.9], ['car6', 1.95, 1.65, 4.4], ['van', 2.3, 2.0, 5.0], ['taxi', 1.88, 1.75, 4.2]];
+export const CAR_COLS = [0xe8584a, 0x4f9fe0, 0xf5f1e6, 0xf2c14a, 0x6cc48a, 0x9a8fe0, 0xf29a6a, 0x58c4c8, 0xdfe4ea, 0x3d4a5c, 0xf2a0b8];
+
+const SIDES: Side[] = ['S', 'E', 'N', 'W'];
+
+/** План фасада: где двери, витрины и окна. Один и тот же для картинки и для расстановки вещей. */
+export function facadePlan(b: Bld, d: District, bAt: (x: number, z: number) => boolean): Plan {
+  const r = rng(b.seed * 31 + 7); const bd = b.def; const style = bd.style ?? d.def.style ?? 'house'; const roof = bd.roof ?? (style === 'old' ? 'gable' : 'flat');
+  const y0 = bd.hollow && bd.hollow !== true ? (bd.hollow as number) : 0; const nf = Math.max(1, Math.round((b.h - y0 - 0.6) / 3)); const fh = (b.h - y0 - 0.5) / nf;
+  const open = (s: Side) => { const si = sideInfo(b, s); return !bAt(si.x + si.nx * 0.6, si.z + si.nz * 0.6); };
+  let di = (r() * 4) | 0; for (let k = 0; k < 4 && !open(SIDES[di]); k++) di = (di + 1) % 4; const doorSide = SIDES[di];
+  const sides: FacadeSide[] = SIDES.map((side) => {
+    const si = sideInfo(b, side); const L = si.len; const bays: Bay[] = []; const op = open(side);
+    if (!op || style === 'container' || b.h < 1.5) return { side, len: L, bays, open: op };
+    if (style === 'garage') { if (side === 'S' || side === 'N') { const n = Math.max(1, Math.floor(L / 3.6)); for (let i = 0; i < n; i++) bays.push({ t: -L / 2 + (L / n) * (i + 0.5), w: L / n, kind: 'garage', f: [0] }); } return { side, len: L, bays, open: op }; }
+    const n = style === 'tower' ? 1 : Math.max(1, Math.floor((L - 0.8) / 2.7)); const sp = L / n; const di2 = n >> 1; const plain = style === 'tower' || style === 'ware' || style === 'kiosk' || style === 'plain' || !!bd.hollow;
+    for (let i = 0; i < n; i++) {
+      const t = -L / 2 + sp * (i + 0.5); const isDoor = side === doorSide && i === di2 && !bd.hollow; const f: number[] = [];
+      for (let fl = 0; fl < nf; fl++) { const k = r(); let c = 0; if (!plain) { if (fl > 0 && sp >= 2.4 && k < (style === 'panel' ? 0.4 : 0.26)) c = 1; else if (k < 0.44) c = 2; else if (k < 0.56) c = 3; else if (k < 0.64) c = 4; else if (k < 0.73 && (style === 'old' || style === 'house')) c = 5; else if (k < 0.79 && n > 2) c = 6; else if (k < 0.87 && sp > 2.6) c = 7; } f.push(c); }
+      bays.push({ t, w: sp, kind: isDoor ? 'door' : style === 'shop' || style === 'kiosk' ? 'shop' : 'win', f });
+    }
+    return { side, len: L, bays, open: op };
+  });
+  return { style, roof, nf, fh, y0, sides, doorSide, sign: (r() * 1000) | 0 };
+}
+
+const b64 = (s: string): Uint8Array => { const bin = atob(s); const a = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i); return a; };
+const G = 0.5, GN = (CELL * N) / G;
+
+class Occ {
+  a = new Uint8Array(GN * GN);
+  constructor(public ox: number, public oz: number) {}
+  mark(x0: number, z0: number, x1: number, z1: number, bit: number) { const a0 = Math.max(0, Math.floor((x0 - this.ox) / G)), a1 = Math.min(GN - 1, Math.floor((x1 - this.ox) / G)), b0 = Math.max(0, Math.floor((z0 - this.oz) / G)), b1 = Math.min(GN - 1, Math.floor((z1 - this.oz) / G)); for (let j = b0; j <= b1; j++) for (let i = a0; i <= a1; i++) this.a[j * GN + i] |= bit; }
+  test(x0: number, z0: number, x1: number, z1: number, mask: number): boolean { if (x0 < this.ox + 0.3 || z0 < this.oz + 0.3 || x1 > this.ox + CELL * N - 0.3 || z1 > this.oz + CELL * N - 0.3) return true; const a0 = Math.floor((x0 - this.ox) / G), a1 = Math.floor((x1 - this.ox) / G), b0 = Math.floor((z0 - this.oz) / G), b1 = Math.floor((z1 - this.oz) / G); for (let j = b0; j <= b1; j++) for (let i = a0; i <= a1; i++) if (this.a[j * GN + i] & mask) return true; return false; }
+  line(ax: number, az: number, bx: number, bz: number, w: number, bit: number) { const L = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.ceil(L / 0.4)); for (let i = 0; i <= n; i++) { const x = ax + ((bx - ax) * i) / n, z = az + ((bz - az) * i) / n; this.mark(x - w, z - w, x + w, z + w, bit); } }
+}
+
+/** clear — маска пройденных тестовым игроком клеток (1 м), по районам, в base64. */
+export function dressWorld(ds: District[], clear: Record<number, string> = {}) {
+  const cellAt = (x: number, z: number): string => { for (const d of ds) { const lx = x - d.def.ox, lz = z - d.def.oz; if (lx >= 0 && lz >= 0 && lx < CELL * N && lz < CELL * N) return d.cells[Math.floor(lz / CELL)][Math.floor(lx / CELL)]; } return ' '; };
+  for (const d of ds) dress(d, cellAt, clear[d.def.id]);
+}
+
+function dress(d: District, cellAt: (x: number, z: number) => string, clear?: string) {
+  const { ox, oz } = d.def; const occ = new Occ(ox, oz); const r = rng(d.def.seed * 977 + 5); const out = d.decor; const pick = <T,>(a: T[]): T => a[(r() * a.length) | 0];
+  // --- что уже занято ---
+  for (const s of d.solids) { if (s.y - s.sy / 2 > 3.4) continue; occ.mark(s.x - s.sx / 2 - 0.25, s.z - s.sz / 2 - 0.25, s.x + s.sx / 2 + 0.25, s.z + s.sz / 2 + 0.25, 1); }
+  const keep = (x: number, z: number, rad: number) => occ.mark(x - rad, z - rad, x + rad, z + rad, 2);
+  for (const e of d.ents) {
+    if (e.t === 'walker') { const p = (e.o.path as number[][]).map((q) => [q[0] + ox, q[1] + oz]); for (let i = 0; i + 1 < p.length; i++) occ.line(p[i][0], p[i][1], p[i + 1][0], p[i + 1][1], 0.9, 2); continue; }
+    if (e.t === 'prop') { keep(e.p[0], e.p[2], 0.8); continue; }
+    keep(e.p[0], e.p[2], e.t === 'spark' || e.t === 'pick' ? 1.6 : 2.6);
+    if (e.o.toW) { const q = e.o.toW as V3; keep(q[0], q[2], 1.8); occ.line(e.p[0], e.p[2], q[0], q[2], 1.0, 2); }
+    if (e.o.ptsW) for (const q of e.o.ptsW as V3[]) keep(q[0], q[2], 1.2);
+  }
+  for (const c of d.climbs) { keep(c.x, c.z, 1.2); keep(c.x + c.nx * 1.3, c.z + c.nz * 1.3, 1.5); }
+  for (const w of d.wires) { keep(w.a[0], w.a[2], 1.2); keep(w.b[0], w.b[2], 1.2); }
+  for (const m of d.movers) { if (m.circle) { keep(m.circle.c[0], m.circle.c[2], m.circle.r + 2.5); continue; } const w = Math.max(m.s[0], m.s[2]) / 2 + 1.2; occ.line(m.a[0], m.a[2], m.b[0], m.b[2], w, 2); }
+  if (d.def.id === 1) keep(30, 31, 4);
+  if (clear) { const bits = b64(clear); const M = CELL * N; for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) if (bits[(j * M + i) >> 3] & (1 << ((j * M + i) & 7))) occ.mark(ox + i - 0.7, oz + j - 0.7, ox + i + 1.7, oz + j + 1.7, 2); }
+
+  const solid = (x: number, y: number, z: number, sx: number, sy: number, sz: number, surf?: string) => d.solids.push({ x, y: y + sy / 2, z, sx, sy, sz, g: 'w', vis: 'none', surf: surf ?? 'wood' });
+  /** Поставить предмет. Возвращает true, если место нашлось. */
+  const put = (k: string, x: number, z: number, yaw: number, o: { v?: number; col?: number; y?: number; size?: [number, number, number, string?]; soft?: boolean; s?: number; to?: V3; off?: [number, number] } = {}): boolean => {
+    const cs = o.size ?? DCOL[k]; const y = o.y ?? 0; const sw = Math.abs(Math.sin(yaw)) > 0.7;
+    if (cs && !o.soft) {
+      const sx = (sw ? cs[2] : cs[0]) * (o.s ?? 1), sz = (sw ? cs[0] : cs[2]) * (o.s ?? 1);
+      if (y < 0.5) { const m = o.off ? 0.02 : 0.2, tx = o.off ? o.off[0] : 0, tz = o.off ? o.off[1] : 0; if (occ.test(x - sx / 2 - m + tx, z - sz / 2 - m + tz, x + sx / 2 + m + tx, z + sz / 2 + m + tz, 3)) return false; occ.mark(x - sx / 2, z - sz / 2, x + sx / 2, z + sz / 2, 1); }
+      solid(x, y, z, sx, cs[1] * (o.s ?? 1), sz, cs[3]);
+    } else if (y < 0.5) { const h = cs ? Math.max(cs[0], cs[2]) / 2 : 0.3; if (occ.test(x - h, z - h, x + h, z + h, 1)) return false; }
+    out.push({ k, x, y, z, yaw, v: o.v ?? ((r() * 1000) | 0), col: o.col, to: o.to, s: o.s }); return true;
+  };
+  const cell = (c: number, rr: number) => (c >= 0 && rr >= 0 && c < N && rr < N ? d.cells[rr][c] : cellAt(ox + c * CELL + 5, oz + rr * CELL + 5));
+  const bAt = (x: number, z: number) => d.blds.some((o) => x > o.x0 && x < o.x1 && z > o.z0 && z < o.z1) || cellAt(x, z) === ' ';
+
+  // --- дополнительные домики на пустых участках: город становится тесным, с узкими проходами ---
+  const FILL: Record<number, [number, string[]]> = { 1: [0.62, ['house', 'house', 'house', 'shop', 'garage']], 2: [0.66, ['shop', 'shop', 'house', 'house']], 3: [0.3, ['house', 'old', 'kiosk']], 4: [0.5, ['ware', 'garage', 'house', 'shop']], 5: [0.68, ['old', 'old', 'old', 'shop']] };
+  const FCOL = [0xf3e3c8, 0xe9d2bd, 0xd9e3e6, 0xf0c9b0, 0xe3e9d0, 0xcfd8e2, 0xf5ecd8, 0xd7c3ad, 0xe6b8a8, 0xc9d9c2, 0xb9c7d6, 0xf2d6a2, 0xd9a48a, 0xbfb5a8];
+  const FROOF = [0x7d726b, 0xa85a48, 0x5f7a8a, 0x8c6a55, 0x4f6a5a, 0x6a6f80, 0xb8553e];
+  const filled = new Set<number>(); const [fp, fst] = FILL[d.def.id] ?? [0.5, ['house']];
+  for (let rr = 1; rr < N - 1; rr++) for (let c = 1; c < N - 1; c++) {
+    if (d.cells[rr][c] !== '.' || filled.has(rr * N + c)) continue; const cr = rng(d.def.seed * 733 + rr * 41 + c * 7); if (cr() > fp) continue;
+    const x0c = ox + c * CELL, z0c = oz + rr * CELL; let w = 5.4 + cr() * 2.2, l = 5.4 + cr() * 2.2; let cx = x0c + 5 + (cr() - 0.5) * (7.6 - w), cz = z0c + 5 + (cr() - 0.5) * (7.6 - l); let two = 0;
+    if (cr() < 0.3 && c + 1 < N - 1 && d.cells[rr][c + 1] === '.' && !filled.has(rr * N + c + 1)) { w = 12 + cr() * 5; cx = x0c + 10 + (cr() - 0.5) * (17.4 - w); two = 1; }
+    else if (cr() < 0.3 && rr + 1 < N - 1 && d.cells[rr + 1][c] === '.' && !filled.has((rr + 1) * N + c)) { l = 12 + cr() * 5; cz = z0c + 10 + (cr() - 0.5) * (17.4 - l); two = 2; }
+    let bx0 = cx - w / 2, bx1 = cx + w / 2, bz0 = cz - l / 2, bz1 = cz + l / 2;
+    if (occ.test(bx0 - 0.9, bz0 - 0.9, bx1 + 0.9, bz1 + 0.9, 3)) { if (!two) continue; two = 0; w = 5.6; l = 5.6; cx = x0c + 5; cz = z0c + 5; bx0 = cx - w / 2; bx1 = cx + w / 2; bz0 = cz - l / 2; bz1 = cz + l / 2; if (occ.test(bx0 - 0.9, bz0 - 0.9, bx1 + 0.9, bz1 + 0.9, 3)) continue; }
+    const style = fst[(cr() * fst.length) | 0] as any; const h = style === 'garage' ? 2.4 + cr() * 0.4 : style === 'kiosk' ? 3 : style === 'ware' ? 4.5 + cr() * 2 : cr() < 0.55 ? 3.5 + cr() * 0.4 : 6.4 + cr() * 0.5;
+    const roof = style === 'old' || (style === 'house' && cr() < 0.6) ? 'gable' : 'flat';
+    const b: Bld = { d: d.def.id, x0: bx0, z0: bz0, x1: bx1, z1: bz1, h, def: { h, style, roof: roof as any, col: FCOL[(cr() * FCOL.length) | 0], roofCol: FROOF[(cr() * FROOF.length) | 0] }, seed: d.def.seed * 5000 + rr * 20 + c };
+    d.blds.push(b); d.solids.push({ x: cx, y: h / 2, z: cz, sx: w, sy: h, sz: l, surf: 'roof', vis: 'bld' });
+    if (roof === 'gable') { const axis = w >= l ? 'x' : 'z'; const span = axis === 'x' ? l : w; d.solids.push({ x: cx, y: h, z: cz, sx: w, sy: 0, sz: l, gable: { rh: Math.min(3.2, span * 0.28), axis }, surf: 'tile', vis: 'none' }); }
+    occ.mark(bx0 - 0.25, bz0 - 0.25, bx1 + 0.25, bz1 + 0.25, 1); filled.add(rr * N + c); if (two === 1) filled.add(rr * N + c + 1); if (two === 2) filled.add((rr + 1) * N + c);
+    (b as any).fill = true;
+  }
+
+  // --- улицы: тротуар, парковка, деревья, столбы ---
+  let lastPole: V3 | null = null;
+  for (let rr = 0; rr < N; rr++) for (let c = 0; c < N; c++) {
+    if (d.cells[rr][c] !== '=') continue;
+    const L = cell(c - 1, rr) === '=', R = cell(c + 1, rr) === '=', U = cell(c, rr - 1) === '=', D = cell(c, rr + 1) === '=';
+    let nx = 0, nz = 0; if (L && R && U !== D) nz = U ? 1 : -1; else if (U && D && L !== R) nx = L ? 1 : -1; else continue;
+    const edge = cell(c + nx, rr + nz); if (edge === '~' || edge === ' ') continue;
+    const cx = ox + c * CELL + 5, cz = oz + rr * CELL + 5, tx = Math.abs(nz), tz = Math.abs(nx); const yaw = tx ? Math.PI / 2 : 0;
+    const at = (dEdge: number, s: number): [number, number] => [cx + nx * (5 - dEdge) + tx * s, cz + nz * (5 - dEdge) + tz * s];
+    // припаркованная машина
+    if (r() < 0.78) { const car = pick(CARS); const [x, z] = at(5.85, (r() - 0.5) * 2.5); put('car', x, z, yaw + (r() < 0.5 ? Math.PI : 0), { v: CARS.indexOf(car), col: pick(CAR_COLS), size: [car[1], car[2], car[3], 'metal'] }); }
+    else if (r() < 0.3) { const [x, z] = at(5.6, (r() - 0.5) * 5); put('cone', x, z, 0); const [x2, z2] = at(5.9, (r() - 0.5) * 5); put('cone', x2, z2, 0); }
+    else if (r() < 0.25) { const [x, z] = at(5.5, (r() - 0.5) * 4); put('scooter', x, z, yaw, { col: pick(CAR_COLS) }); }
+    // кромка тротуара: дерево, столб, фонарь, знак
+    const slotA = at(3.85, -2.6), slotB = at(3.85, 2.4); const idx = tx ? c : rr;
+    if (idx % 2 === 0 || r() < 0.35) { if (put('tree', slotA[0], slotA[1], r() * 6, { v: (r() * 1000) | 0, s: 0.85 + r() * 0.3 })) { /* приствольный круг рисует картинка */ } }
+    else { const [x, z] = slotA; if (put('upole', x, z, yaw)) { const top: V3 = [x, 7.6, z]; if (lastPole && Math.hypot(lastPole[0] - x, lastPole[2] - z) < 26) out.push({ k: 'wire', x: lastPole[0], y: lastPole[1], z: lastPole[2], yaw: 0, v: 0, to: top }); lastPole = top; } }
+    const kB = r(); const [bx, bz] = slotB;
+    if (kB < 0.2) put('signpost', bx, bz, yaw + (nx + nz > 0 ? 0 : Math.PI), { v: (r() * 4) | 0 }); else if (kB < 0.36) put('hydrant', bx, bz, 0); else if (kB < 0.52) { put('bollard', bx, bz, 0); const q = at(3.85, 3.6); put('bollard', q[0], q[1], 0); } else if (kB < 0.66) put('bike', bx, bz, yaw + 0.0, { col: pick(CAR_COLS) }); else if (kB < 0.78) put('bin', bx, bz, 0, { v: (r() * 3) | 0 });
+    // ограждение вдоль проезжей части
+    if (r() < 0.45) { const q = at(4.3, 0.2); put('rail', q[0], q[1], 0, { size: tx ? [2.9, 0.95, 0.12, 'metal'] : [0.12, 0.95, 2.9, 'metal'], v: tx ? 0 : 1 }); }
+    // вдоль домов и заборов: скамейки, цветы, автоматы, велосипеды
+    const INNER = ['planter', 'planter', 'pot', 'pot', 'bench', 'vend', 'bike', 'aframe', 'mailbox', 'bin', 'crates', 'scooter', 'capsule', 'planter'];
+    for (let i = 0; i < 3; i++) { if (r() > 0.72) continue; const k = pick(INNER); const [x, z] = at(0.75 + r() * 0.35, -3.3 + i * 3.3 + (r() - 0.5) * 1.6); put(k, x, z, k === 'bike' || k === 'scooter' ? yaw : Math.atan2(-nx, -nz), { v: (r() * 1000) | 0, col: pick(CAR_COLS) }); }
+    if (r() < 0.3) { const [x, z] = at(1.6 + r() * 1.2, (r() - 0.5) * 8); put('flowers', x, z, r() * 6, { v: (r() * 1000) | 0 }); }
+  }
+
+  // --- у стен домов ---
+  const WALL_HOUSE = ['pot', 'pot', 'pot', 'planter', 'planter', 'acunit', 'bike', 'bike', 'bin', 'crates', 'bench', 'mailbox', 'scooter', 'pot', 'vend', 'barrel'];
+  const WALL_SHOP = ['stand', 'stand', 'aframe', 'vend', 'vend', 'pot', 'planter', 'crates', 'capsule', 'bike', 'bench', 'bin'];
+  const WALL_GAR = ['tires', 'barrel', 'crates', 'cone', 'bin', 'bike', 'tires'];
+  const WALL_WARE = ['crates', 'barrel', 'crates', 'dumpster', 'cone', 'tires', 'pump', 'bin'];
+  for (const b of d.blds) {
+    const plan = facadePlan(b, d, bAt); b.plan = plan; if ((b as any).fill) plan.filler = true; const br = rng(b.seed * 53 + 3);
+    // балконы: на них можно стоять, поэтому над сюжетными тропами их нет
+    for (const fs of plan.sides) { const si = sideInfo(b, fs.side); for (const bay of fs.bays) for (let fl = 1; fl < bay.f.length; fl++) { if (bay.f[fl] !== 1) continue; const hw = Math.min(1.5, bay.w / 2 - 0.25), dp = 1.0; const ax = si.x + si.ax * (bay.t - hw), az = si.z + si.az * (bay.t - hw), bx = si.x + si.ax * (bay.t + hw) + si.nx * dp, bz = si.z + si.az * (bay.t + hw) + si.nz * dp; const x0 = Math.min(ax, bx), x1 = Math.max(ax, bx), z0 = Math.min(az, bz), z1 = Math.max(az, bz);
+      if (occ.test(x0 - 0.4, z0 - 0.4, x1 + 0.4, z1 + 0.4, 2)) { bay.f[fl] = 0; continue; } const y = plan.y0 + fl * plan.fh;
+      d.solids.push({ x: (x0 + x1) / 2, y: y - 0.07, z: (z0 + z1) / 2, sx: x1 - x0, sy: 0.14, sz: z1 - z0, g: 'w', vis: 'none', surf: 'stone' });
+      const ex = si.x + si.ax * bay.t + si.nx * (dp - 0.04), ez = si.z + si.az * bay.t + si.nz * (dp - 0.04); d.solids.push({ x: ex, y: y + 0.47, z: ez, sx: si.ax ? hw * 2 : 0.08, sy: 0.94, sz: si.az ? hw * 2 : 0.08, g: 'w', vis: 'none', surf: 'metal' });
+      for (const sg of [-1, 1]) { const px = si.x + si.ax * (bay.t + sg * (hw - 0.04)) + si.nx * dp / 2, pz = si.z + si.az * (bay.t + sg * (hw - 0.04)) + si.nz * dp / 2; d.solids.push({ x: px, y: y + 0.47, z: pz, sx: si.ax ? 0.08 : dp, sy: 0.94, sz: si.az ? 0.08 : dp, g: 'w', vis: 'none', surf: 'metal' }); } } }
+    if (b.def.hollow || b.h < 1.5) continue; const pk = <T,>(a: T[]): T => a[(br() * a.length) | 0];
+    const list = plan.style === 'shop' || plan.style === 'kiosk' ? WALL_SHOP : plan.style === 'garage' ? WALL_GAR : plan.style === 'ware' || plan.style === 'container' ? WALL_WARE : WALL_HOUSE;
+    for (const fs of plan.sides) {
+      if (!fs.open) continue; const si = sideInfo(b, fs.side); const wyaw = Math.atan2(si.nx, si.nz);
+      const P = (t: number, o: number): [number, number] => [si.x + si.ax * t + si.nx * o, si.z + si.az * t + si.nz * o];
+      for (const bay of fs.bays) {
+        if (bay.kind === 'door') { for (const s of [-1, 1]) if (br() < 0.8) { const [x, z] = P(bay.t + s * 1.05, 0.42); put('pot', x, z, wyaw, { v: (br() * 1000) | 0, off: [si.nx * 0.8, si.nz * 0.8] }); } continue; }
+        if (bay.kind === 'garage') { if (br() < 0.35) { const [x, z] = P(bay.t + (br() - 0.5) * 1.2, 0.6); put(pk(WALL_GAR), x, z, wyaw, { col: pk(CAR_COLS), off: [si.nx * 0.8, si.nz * 0.8] }); } continue; }
+        if (br() < 0.36) continue;
+        const k = pk(list); const cs = DCOL[k]; const depth = cs ? cs[2] : 0.5; const along = k === 'bike' || k === 'scooter';
+        const [x, z] = P(bay.t + (br() - 0.5) * 0.7, (along ? cs![0] : depth) / 2 + 0.12 + (k === 'bike' ? 0.1 : 0));
+        put(k, x, z, along ? wyaw + Math.PI / 2 : wyaw, { v: (br() * 1000) | 0, col: pk(CAR_COLS), off: [si.nx * 0.8, si.nz * 0.8] });
+      }
+      // подсобка у углов: мусорный бак, труба — только для красоты у глухих стен
+      if (fs.bays.length === 0 && plan.style !== 'garage' && br() < 0.5) { const [x, z] = P((br() - 0.5) * (fs.len - 4), 0.95); put('dumpster', x, z, wyaw, { off: [si.nx * 0.8, si.nz * 0.8] }); }
+    }
+    // --- крыша ---
+    if (plan.roof !== 'flat' || b.h < 3.5 || b.x1 - b.x0 < 7 || b.z1 - b.z0 < 7) continue;
+    const near = d.ents.filter((e) => Math.abs(e.p[1] - b.h) < 3 && e.p[0] > b.x0 - 3 && e.p[0] < b.x1 + 3 && e.p[2] > b.z0 - 3 && e.p[2] < b.z1 + 3);
+    const tops = d.solids.filter((s) => s.y + s.sy / 2 > b.h + 0.05 && s.x + s.sx / 2 > b.x0 && s.x - s.sx / 2 < b.x1 && s.z + s.sz / 2 > b.z0 && s.z - s.sz / 2 < b.z1 && s.y - s.sy / 2 < b.h + 4);
+    const placed: number[][] = [];
+    const roofPut = (k: string, x: number, z: number, yaw: number, vis = false): boolean => {
+      const cs = DCOL[k]; const h = cs ? Math.max(cs[0], cs[2]) / 2 : 0.4;
+      if (x - h < b.x0 + 0.7 || x + h > b.x1 - 0.7 || z - h < b.z0 + 0.7 || z + h > b.z1 - 0.7) return false;
+      if (occ.test(x - h - 0.3, z - h - 0.3, x + h + 0.3, z + h + 0.3, 2)) return false;
+      for (const e of near) if (Math.hypot(e.p[0] - x, e.p[2] - z) < h + 2.4) return false;
+      for (const c of d.climbs) if (Math.abs(c.y1 - b.h) < 1 && Math.hypot(c.x - x, c.z - z) < h + 2.6) return false;
+      for (const w of d.wires) for (const q of [w.a, w.b]) if (Math.abs(q[1] - b.h) < 2.5 && Math.hypot(q[0] - x, q[2] - z) < h + 2.4) return false;
+      for (const s of tops) if (Math.abs(s.x - x) < s.sx / 2 + h + 0.3 && Math.abs(s.z - z) < s.sz / 2 + h + 0.3) return false;
+      for (const q of placed) if (Math.hypot(q[0] - x, q[1] - z) < q[2] + h + 0.5) return false;
+      placed.push([x, z, h]); if (cs && !vis) solid(x, b.h, z, cs[0], cs[1], cs[2], cs[3]);
+      out.push({ k, x, y: b.h, z, yaw, v: (br() * 1000) | 0, col: pk(CAR_COLS) }); return true;
+    };
+    const RK = ['roofac', 'roofac', 'vent', 'vent', 'skylight', 'rooftank', 'antenna', 'dish', 'pot', 'pot', 'planter', 'hut', 'laundry'];
+    const tries = 4 + ((br() * 5) | 0); if (b.h >= 6 && br() < 0.3) roofPut('wtower', b.x0 + 2.4 + br() * (b.x1 - b.x0 - 4.8), b.z0 + 2.4 + br() * (b.z1 - b.z0 - 4.8), 0);
+    for (let i = 0; i < tries; i++) { const k = pk(RK); roofPut(k, b.x0 + 1.4 + br() * (b.x1 - b.x0 - 2.8), b.z0 + 1.4 + br() * (b.z1 - b.z0 - 2.8), ((br() * 4) | 0) * Math.PI / 2, k === 'antenna' || k === 'dish' || k === 'laundry'); }
+  }
+
+  // --- открытая земля, газоны, площади ---
+  const yard: number[] = new Array(N * N).fill(0); d.yard = yard;
+  for (let rr = 0; rr < N; rr++) for (let c = 0; c < N; c++) { if (d.cells[rr][c] !== '.' || filled.has(rr * N + c)) continue; const u = rng(d.def.seed * 733 + (rr >> 1) * 37 + (c >> 1) * 11)(); yard[rr * N + c] = u < 0.36 ? 2 : u < 0.52 ? 3 : 0; }
+  for (let rr = 0; rr < N; rr++) for (let c = 0; c < N; c++) {
+    const ch = d.cells[rr][c]; const x0 = ox + c * CELL, z0 = oz + rr * CELL; const cr = rng(d.def.seed * 131 + rr * 20 + c);
+    const yk = yard[rr * N + c];
+    if (ch === ',' || yk === 2) {
+      const nt = cr() < 0.75 ? 1 + ((cr() * 2) | 0) : 0; for (let i = 0; i < nt; i++) put('tree', x0 + 1.2 + cr() * 7.6, z0 + 1.2 + cr() * 7.6, cr() * 6, { v: (cr() * 1000) | 0, s: 0.9 + cr() * 0.5 });
+      for (let i = 0; i < 3; i++) if (cr() < 0.6) put('bush', x0 + 0.8 + cr() * 8.4, z0 + 0.8 + cr() * 8.4, cr() * 6, { v: (cr() * 1000) | 0, s: 0.7 + cr() * 0.7 });
+      for (let i = 0; i < 4; i++) if (cr() < 0.7) put('flowers', x0 + 0.5 + cr() * 9, z0 + 0.5 + cr() * 9, cr() * 6, { v: (cr() * 1000) | 0 });
+      if (cr() < 0.25) put('rock', x0 + 1 + cr() * 8, z0 + 1 + cr() * 8, cr() * 6, { v: (cr() * 1000) | 0 });
+      if (cr() < 0.12) put('bench', x0 + 2 + cr() * 6, z0 + 2 + cr() * 6, ((cr() * 4) | 0) * Math.PI / 2);
+    } else if (yk === 3) {
+      for (let i = 0; i < 4; i++) { if (cr() > 0.45) continue; const car = pick(CARS); put('car', x0 + 1.25 + i * 2.5, z0 + 5 + (cr() - 0.5) * 0.6, cr() < 0.5 ? 0 : Math.PI, { v: CARS.indexOf(car), col: pick(CAR_COLS), size: [car[1], car[2], car[3], 'metal'] }); }
+      if (cr() < 0.4) put('cone', x0 + 1 + cr() * 8, z0 + 1.2, 0);
+    } else if (ch === '.' || ch === ':') {
+      const openCell = !occ.test(x0 + 1, z0 + 1, x0 + 9, z0 + 9, 1); const k = cr();
+      if (openCell && k < 0.2) { if (put('island', x0 + 5, z0 + 5, 0, { v: (cr() * 1000) | 0 })) { out.push({ k: 'tree', x: x0 + 5, y: 0.45, z: z0 + 5, yaw: cr() * 6, v: (cr() * 1000) | 0, s: 1.05 + cr() * 0.3 }); solid(x0 + 5, 0.45, z0 + 5, 0.55, 5, 0.55, 'wood'); } }
+      else if (openCell && k < 0.3) { const hx = x0 + 3 + cr() * 4, hz = z0 + 3 + cr() * 4; put('cafe', hx, hz, cr() * 6, { v: (cr() * 1000) | 0, col: pick(CAR_COLS) }); for (let i = 0; i < 2; i++) { const a = cr() * 6.28; put('stool', hx + Math.cos(a) * 1.25, hz + Math.sin(a) * 1.25, a); } }
+      else if (openCell && k < 0.38) { const hx = x0 + 3 + cr() * 4, hz = z0 + 3 + cr() * 4; const ax = cr() < 0.5; for (let i = -1; i <= 1; i++) put('bike', hx + (ax ? i * 0.75 : 0), hz + (ax ? 0 : i * 0.75), ax ? 0 : Math.PI / 2, { col: pick(CAR_COLS) }); }
+      else if (openCell && k < 0.46) { const hx = x0 + 2.5 + cr() * 5, hz = z0 + 2.5 + cr() * 5; if (put('pole2', hx - 1.8, hz, 0) && put('pole2', hx + 1.8, hz, 0)) out.push({ k: 'laundry', x: hx, y: 0, z: hz, yaw: 0, v: (cr() * 1000) | 0 }); }
+      else if (openCell && k < 0.52 && ch === ':') put('kiosk', x0 + 5, z0 + 5, ((cr() * 4) | 0) * Math.PI / 2, { v: (cr() * 2) | 0 });
+      else if (k < 0.62) { for (let i = 0; i < 2; i++) put(pick(['pot', 'planter', 'crates', 'bin', 'cone', 'barrel']), x0 + 1 + cr() * 8, z0 + 1 + cr() * 8, ((cr() * 4) | 0) * Math.PI / 2, { v: (cr() * 1000) | 0, col: pick(CAR_COLS) }); }
+      else if (openCell && k < 0.72) { const hx = x0 + 2 + cr() * 6, hz = z0 + 2 + cr() * 6; if (put('tree', hx, hz, cr() * 6, { v: (cr() * 1000) | 0, s: 0.9 + cr() * 0.3 })) out.push({ k: 'pit', x: hx, y: 0, z: hz, yaw: 0, v: 0 }); }
+      else if (openCell && k < 0.8) { const car = pick(CARS); put('car', x0 + 3.2 + cr() * 3.6, z0 + 3.2 + cr() * 3.6, ((cr() * 4) | 0) * Math.PI / 2, { v: CARS.indexOf(car), col: pick(CAR_COLS), size: [Math.max(car[1], car[3]), car[2], Math.max(car[1], car[3]), 'metal'] }); }
+      else if (openCell && k < 0.9) { const hx = x0 + 3 + cr() * 4, hz = z0 + 3 + cr() * 4; put('tree', hx, hz, cr() * 6, { v: (cr() * 1000) | 0, s: 1 + cr() * 0.35 }); for (let i = 0; i < 3; i++) { const a = cr() * 6.28; put('bush', hx + Math.cos(a) * 1.9, hz + Math.sin(a) * 1.9, a, { v: (cr() * 1000) | 0, s: 0.7 + cr() * 0.5 }); } put('bench', hx + 2.6, hz, Math.PI / 2); }
+      else if (openCell) { put('dumpster', x0 + 2 + cr() * 6, z0 + 2 + cr() * 6, ((cr() * 4) | 0) * Math.PI / 2); put('crates', x0 + 2 + cr() * 6, z0 + 2 + cr() * 6, cr() * 6, { v: (cr() * 1000) | 0 }); }
+      if (ch === '.') for (let i = 0; i < 2; i++) if (cr() < 0.5) put(pick(['pot', 'planter', 'cone', 'bin', 'crates', 'barrel', 'bush', 'bike', 'tires']), x0 + 0.8 + cr() * 8.4, z0 + 0.8 + cr() * 8.4, ((cr() * 4) | 0) * Math.PI / 2, { v: (cr() * 1000) | 0, col: pick(CAR_COLS), s: 0.8 + cr() * 0.3 });
+    }
+    // живая изгородь, каменная стенка или заборчик вдоль границы с дорогой
+    if (ch === '.' && !filled.has(rr * N + c)) for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { if (cell(c + dc, rr + dr) !== '=' || cr() < 0.12) continue; const ex = x0 + 5 + dc * 4.55, ez = z0 + 5 + dr * 4.55; const along = dc !== 0; const kind = cr(); const gap = (cr() * 3) | 0; for (let i = 0; i < 3; i++) { if (i === gap) continue; const sft = [-3.1, 0, 3.1][i]; if (kind < 0.4) put('hedge', ex + (along ? 0 : sft), ez + (along ? sft : 0), 0, { size: along ? [0.6, 0.8, 2.9] : [2.9, 0.8, 0.6], v: along ? 1 : 0 }); else put('lwall', ex + (along ? 0 : sft), ez + (along ? sft : 0), 0, { size: along ? [0.24, 1.15, 2.9, 'stone'] : [2.9, 1.15, 0.24, 'stone'], v: (along ? 1 : 0) + 2 * (kind < 0.62 ? 0 : kind < 0.82 ? 1 : 2) }); } }
+  }
+}

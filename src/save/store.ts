@@ -46,7 +46,7 @@ export function validate(raw: any): SaveData {
     v: SAVE_VERSION, flags: strArr(d.flags), q, items, got: strArr(d.got), roofs: strArr(d.roofs), outfits: strArr(d.outfits), wear,
     heroes: d.heroes.map((h: number[]) => h.slice(0, 4)), safe: safe.map((h: number[]) => h.slice(0, 3)), active: d.active ? 1 : 0, modes: strArr(d.modes),
     tod: typeof d.tod === 'string' ? d.tod : 'morning', time: isNum(d.time) ? d.time : 0, mv, spirit: Array.isArray(d.spirit) && d.spirit.every(isNum) ? d.spirit.slice(0, 2) : [0, 0],
-    pct: isNum(d.pct) ? d.pct : 0, d: isNum(d.d) ? d.d : 1,
+    pct: isNum(d.pct) ? d.pct : 0, d: isNum(d.d) ? d.d : 1, fe: isNum(d.fe) && d.fe > 0 ? Math.trunc(d.fe) : 0,
   };
 }
 

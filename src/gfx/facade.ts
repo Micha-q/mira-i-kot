@@ -1,0 +1,187 @@
+// Фасады домов: стены с отделкой, окна с рамами, балконы, двери, витрины с вывесками, крыши.
+// Каждая сторона дома рисуется в своей системе координат: x — вдоль стены, y — вверх, z — наружу.
+import type { Bay, Bld, District, Plan, Side } from '../world/defs';
+import { facadePlan } from '../world/dress';
+import { sideInfo } from '../world/layout';
+import { GB, mix, shade } from './gb';
+import { acunit, flowerPatch, sub, type DSet } from './decor';
+
+export interface SignQ { p: number[][]; i: number }
+export type FSet = DSet & { signs: SignQ[] };
+type R = () => number;
+export const SIGN_NAMES = ['БУЛОЧНАЯ', 'ЦВЕТЫ', 'КНИГИ', 'МОЛОКО', 'РЫБА', 'ЧАЙ', 'ИГРУШКИ', 'ПОЧТА', 'АПТЕКА', 'КАФЕ', 'ФРУКТЫ', 'ПЕКАРНЯ', 'ЛАПША', 'МОРОЖЕНОЕ', 'ОВОЩИ', 'ЗООМАГАЗИН', 'ПРАЧЕЧНАЯ', 'ВЕЛОСИПЕДЫ', 'ТКАНИ', 'ЧАСЫ', 'СЫР', 'ПИРОЖКИ', 'РЕМОНТ', 'НИТКИ', 'КАКАО', 'МЁД', 'ФОТО', 'КРАСКИ', 'ПОНЧИКИ', 'СУВЕНИРЫ', 'МАСТЕРСКАЯ', 'ГАЗЕТЫ'];
+export const SIGN_COLS = [0xd8493c, 0x2f7fb8, 0x3f9a6a, 0xf2b63c, 0x8a5fb0, 0xe8734a, 0x2f9aa0, 0xf4f1e8, 0x3d4a5c, 0xe86a92, 0x7a5a3e, 0x58a84a];
+const GLASS = [0xbfe0f4, 0xa9d2ee, 0xc9e6f2, 0x9ec6e6], CURT = [0xfff6e6, 0xf6d9c4, 0xd9e8f2, 0xf2e3a8, 0xe3d2f0, 0xcfe6d2, 0xffffff];
+const DOORS = [0x7a5a3c, 0x4f6a8a, 0x8a4a3a, 0x4f7a5a, 0x3d4a5c, 0xb8553e, 0x2f6f73, 0xe8c15a], AWN = [0xe85d4a, 0x4aa3df, 0x6cc070, 0xf2b63c, 0xe86a92, 0x2f9aa0, 0x8a5fb0];
+const pick = <T,>(r: R, a: T[]): T => a[(r() * a.length) | 0];
+const sync = (S: DSet) => { S.lit.like(S.g); S.gl.like(S.g); };
+
+/** Рамка вокруг проёма: плоское кольцо с боковинами. */
+function ring(g: GB, x0: number, y0: number, x1: number, y1: number, F: number, Z: number, col: number, bottom = true) {
+  if (bottom) g.quad([x0 - F, y0 - F, Z], [x1 + F, y0 - F, Z], [x1, y0, Z], [x0, y0, Z], col);
+  const yb = bottom ? y0 - F : y0;
+  g.quad([x0, y1, Z], [x1, y1, Z], [x1 + F, y1 + F, Z], [x0 - F, y1 + F, Z], col); g.quad([x0 - F, yb, Z], [x0, y0, Z], [x0, y1, Z], [x0 - F, y1 + F, Z], col); g.quad([x1, y0, Z], [x1 + F, yb, Z], [x1 + F, y1 + F, Z], [x1, y1, Z], col);
+  const s = shade(col, 0.82); g.quad([x0 - F, yb, 0], [x0 - F, yb, Z], [x0 - F, y1 + F, Z], [x0 - F, y1 + F, 0], s); g.quad([x1 + F, yb, Z], [x1 + F, yb, 0], [x1 + F, y1 + F, 0], [x1 + F, y1 + F, Z], shade(col, 0.9)); g.quad([x0 - F, y1 + F, Z], [x1 + F, y1 + F, Z], [x1 + F, y1 + F, 0], [x0 - F, y1 + F, 0], shade(col, 1.05));
+}
+function glass(S: DSet, r: R, x0: number, y0: number, x1: number, y1: number, z = 0.035, streak = true) {
+  const c = pick(r, GLASS); S.lit.quad([x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z], c, 0.5, 0.56, 1, 0.9);
+  const w = x1 - x0, h = y1 - y0;
+  if (streak && w > 0.5 && h > 0.6) { const a = x0 + w * (0.12 + r() * 0.3), sw = w * 0.16, sl = h * 0.5; const hc = mix(c, 0xffffff, 0.65); S.lit.quad([a, y0 + h * 0.2, z + 0.004], [a + sw, y0 + h * 0.2, z + 0.004], [a + sw + sl * 0.5, y0 + h * 0.2 + sl, z + 0.004], [a + sl * 0.5, y0 + h * 0.2 + sl, z + 0.004], hc, 0.86, 0.86, 1, 1); }
+}
+/** Окно: рама, стекло с бликом, переплёт, занавески, подоконник. */
+function win(S: DSet, r: R, x: number, y: number, w: number, h: number, fc: number, o: { sill?: boolean; mull?: number; plain?: boolean } = {}) {
+  const g = S.g, x0 = x - w / 2, x1 = x + w / 2, Z = 0.09; ring(g, x0, y, x1, y + h, 0.075, Z, fc, o.sill === false);
+  glass(S, r, x0, y, x1, y + h); const k = r();
+  if (!o.plain && k < 0.34) { const c = pick(r, CURT), cw = w * (0.2 + r() * 0.12); S.lit.quad([x0, y, 0.04], [x0 + cw, y, 0.04], [x0 + cw * 0.8, y + h, 0.04], [x0, y + h, 0.04], c, 0.8, 0.84, 1, 0.96); S.lit.quad([x1 - cw, y, 0.04], [x1, y, 0.04], [x1, y + h, 0.04], [x1 - cw * 0.8, y + h, 0.04], c, 0.84, 0.8, 0.96, 1); }
+  else if (!o.plain && k < 0.5) { const c = pick(r, CURT), bh = h * (0.3 + r() * 0.35); S.lit.quad([x0, y + h - bh, 0.04], [x1, y + h - bh, 0.04], [x1, y + h, 0.04], [x0, y + h, 0.04], c, 0.82, 0.82, 1, 1); }
+  const m = o.mull ?? (w > 1.25 ? 2 : 1);
+  for (let i = 1; i <= m; i++) { const mx = x0 + (w * i) / (m + 1); g.quad([mx - 0.025, y, 0.06], [mx + 0.025, y, 0.06], [mx + 0.025, y + h, 0.06], [mx - 0.025, y + h, 0.06], fc); }
+  if (h > 1.2 && !o.plain) g.quad([x0, y + h * 0.62, 0.06], [x1, y + h * 0.62, 0.06], [x1, y + h * 0.62 + 0.045, 0.06], [x0, y + h * 0.62 + 0.045, 0.06], fc);
+  if (o.sill !== false) { const s0 = x0 - 0.14, s1 = x1 + 0.14, sy = y - 0.075; g.quad([s0, sy - 0.07, 0.17], [s1, sy - 0.07, 0.17], [s1, sy, 0.17], [s0, sy, 0.17], shade(fc, 0.94)); g.quad([s0, sy, 0.17], [s1, sy, 0.17], [s1, sy, 0], [s0, sy, 0], fc); g.quad([s0, sy - 0.07, 0], [s0, sy - 0.07, 0.17], [s0, sy, 0.17], [s0, sy, 0], shade(fc, 0.8)); g.quad([s1, sy - 0.07, 0.17], [s1, sy - 0.07, 0], [s1, sy, 0], [s1, sy, 0.17], shade(fc, 0.86)); g.quad([s0, sy - 0.07, 0], [s1, sy - 0.07, 0], [s1, sy - 0.07, 0.17], [s0, sy - 0.07, 0.17], shade(fc, 0.6)); }
+}
+/** Полосатый козырёк: от стены вниз и наружу. */
+function awning(g: GB, x0: number, x1: number, y: number, out: number, drop: number, col: number, stripe = 0.5) {
+  const n = Math.max(2, Math.round((x1 - x0) / stripe)); const yo = y - drop;
+  for (let i = 0; i < n; i++) { const a = x0 + ((x1 - x0) * i) / n, b = x0 + ((x1 - x0) * (i + 1)) / n; const c = i % 2 ? col : 0xfff6e6; g.quad([a, yo, out], [b, yo, out], [b, y, 0.02], [a, y, 0.02], c, 0.9, 0.9, 1, 1); g.quad([a, yo - 0.16, out], [b, yo - 0.16, out], [b, yo, out], [a, yo, out], shade(c, 0.92)); }
+  g.quad([x0, yo, out], [x0, y, 0.02], [x1, y, 0.02], [x1, yo, out], shade(col, 0.55)); g.tri([x0, yo, out], [x0, y, 0.02], [x0, yo, 0.02], shade(col, 0.8)); g.tri([x1, yo, 0.02], [x1, y, 0.02], [x1, yo, out], shade(col, 0.85));
+}
+function balcony(S: DSet, r: R, x: number, yb: number, w: number, fh: number, fc: number, wall: number, kind: number, leaf: number[]) {
+  const g = S.g, hw = Math.min(1.5, w / 2 - 0.25), D = 1.0; const slab = mix(wall, 0xd8d2c8, 0.6);
+  // дверь на балкон и окно рядом
+  win(S, r, x - hw * 0.45, yb + 0.06, 0.85, Math.min(2.15, fh - 0.75), fc, { sill: false, mull: 0 }); if (hw > 1.1) win(S, r, x + hw * 0.5, yb + 0.95, 0.8, Math.min(1.25, fh - 1.6), fc, { mull: 0 });
+  g.box(x - hw, yb - 0.14, 0, x + hw, yb, D, slab, { ao: 0, noBack: true, top: shade(slab, 0.92) }); for (const s of [-1, 1]) g.tri([x + s * (hw - 0.12), yb - 0.14, 0], [x + s * (hw - 0.12), yb - 0.14, D * 0.8], [x + s * (hw - 0.12), yb - 0.6, 0], shade(slab, 0.7)), g.tri([x + s * (hw - 0.12), yb - 0.14, D * 0.8], [x + s * (hw - 0.12), yb - 0.14, 0], [x + s * (hw - 0.12), yb - 0.6, 0], shade(slab, 0.7));
+  const rc = kind === 0 ? 0xf4f1e8 : kind === 1 ? shade(wall, 0.82) : kind === 2 ? 0x4a525c : pick(r, [0x8fb8c8, 0xe8c9a0, 0xb8d0a8, 0xe8a898]);
+  if (kind === 2) { // прутья
+    const n = Math.round(hw * 2 / 0.22); for (let i = 0; i <= n; i++) { const bx = x - hw + (hw * 2 * i) / n; g.quad([bx - 0.015, yb, D - 0.03], [bx + 0.015, yb, D - 0.03], [bx + 0.015, yb + 0.9, D - 0.03], [bx - 0.015, yb + 0.9, D - 0.03], rc); }
+    for (const s of [-1, 1]) for (let i = 0; i < 4; i++) { const bz = 0.1 + i * 0.27; const bx = x + s * (hw - 0.03); if (s > 0) g.quad([bx, yb, bz + 0.015], [bx, yb, bz - 0.015], [bx, yb + 0.9, bz - 0.015], [bx, yb + 0.9, bz + 0.015], rc); else g.quad([bx, yb, bz - 0.015], [bx, yb, bz + 0.015], [bx, yb + 0.9, bz + 0.015], [bx, yb + 0.9, bz - 0.015], rc); }
+  } else { g.box(x - hw, yb, D - 0.06, x + hw, yb + 0.86, D, rc, { ao: 0.1, noBot: true, noTop: true }); for (const s of [-1, 1]) g.box(Math.min(x + s * hw, x + s * (hw - 0.06)), yb, 0, Math.max(x + s * hw, x + s * (hw - 0.06)), yb + 0.86, D - 0.06, rc, { ao: 0.1, noBot: true, noTop: true, noBack: true }); }
+  g.box(x - hw - 0.02, yb + 0.86, D - 0.09, x + hw + 0.02, yb + 0.93, D + 0.03, kind === 2 ? rc : shade(rc, 0.85), { ao: 0 }); for (const s of [-1, 1]) g.box(x + s * hw - 0.045, yb + 0.86, 0, x + s * hw + 0.045, yb + 0.93, D - 0.09, kind === 2 ? rc : shade(rc, 0.85), { ao: 0, noBack: true });
+  const k = r();
+  if (k < 0.3) { const y = yb + fh - 0.75; g.beam([x - hw + 0.05, y, D - 0.25], [x + hw - 0.05, y, D - 0.25], 0.012, 0xdfe4ea); let cx = x - hw + 0.2; const cols = [0xffffff, 0xf28ab2, 0x8ad0ff, 0xf7c948, 0x8fcf5f, 0xff9a6a, 0xa98be0]; while (cx < x + hw - 0.5) { const cw = 0.3 + r() * 0.3, ch = 0.4 + r() * 0.5, c = pick(r, cols); g.quad([cx, y - ch, D - 0.25], [cx + cw, y - ch, D - 0.25], [cx + cw, y, D - 0.25], [cx, y, D - 0.25], c, 0.85, 0.85, 1, 1); cx += cw + 0.1 + r() * 0.15; } }
+  else if (k < 0.62) { for (const s of [-1, 1]) if (r() < 0.75) { const px = x + s * (hw - 0.3); g.cyl(px, yb, D - 0.32, 0.13, 0.16, 0.26, pick(r, [0xc9714d, 0xe8e2d4, 0x6f8fb0]), 7); g.blob(px, yb + 0.5, D - 0.32, 0.26, 0.3, 0.26, pick(r, leaf), { seg: 6, rings: 4, seed: px }); } }
+  else if (k < 0.8) { for (let i = 0; i < 3; i++) { const px = x - hw + 0.35 + i * (hw * 2 - 0.7) / 2; g.box(px - 0.3, yb + 0.9, D - 0.02, px + 0.3, yb + 1.06, D + 0.2, 0x8a6a4a, { ao: 0 }); g.blob(px, yb + 1.12, D + 0.09, 0.3, 0.15, 0.14, pick(r, leaf), { seg: 6, rings: 3, seed: px }); for (let j = 0; j < 3; j++) g.ball(px - 0.2 + j * 0.2, yb + 1.22, D + 0.1 + (j % 2) * 0.05, 0.05, 0.045, 0.05, pick(r, [0xff7a5c, 0xf28ab2, 0xf7c948, 0xffffff, 0xa98be0]), 5, 3, 0); } }
+}
+function door(S: DSet, r: R, x: number, fc: number, wall: number, shop: boolean) {
+  const g = S.g; const w = shop ? 1.0 : 0.95, h = 2.1, x0 = x - w / 2, x1 = x + w / 2; const dc = pick(r, DOORS);
+  g.box(x0 - 0.5, 0, 0, x1 + 0.5, 0.14, 0.75, 0xc9c2b4, { ao: 0.1, noBack: true }); g.box(x0 - 0.3, 0.14, 0, x1 + 0.3, 0.26, 0.42, 0xd6cfc2, { ao: 0, noBack: true });
+  ring(g, x0, 0.26, x1, 0.26 + h, 0.09, 0.1, fc, false); const y0 = 0.26;
+  if (shop) { glass(S, r, x0 + 0.08, y0 + 0.3, x1 - 0.08, y0 + h - 0.1, 0.045); g.quad([x0, y0, 0.04], [x1, y0, 0.04], [x1, y0 + h, 0.04], [x0, y0 + h, 0.04], dc, 0.85, 0.85, 1, 1); g.box(x1 - 0.2, y0 + 0.9, 0.045, x1 - 0.14, y0 + 1.3, 0.09, 0xdfe4ea, { ao: 0, noBack: true }); }
+  else {
+    g.quad([x0, y0, 0.04], [x1, y0, 0.04], [x1, y0 + h, 0.04], [x0, y0 + h, 0.04], dc, 0.82, 0.82, 1, 1); const pc = shade(dc, 0.86); const k = r();
+    if (k < 0.5) { for (const [a, b] of [[0.14, 0.9], [1.02, 1.95]]) g.quad([x0 + 0.13, y0 + a, 0.047], [x1 - 0.13, y0 + a, 0.047], [x1 - 0.13, y0 + b, 0.047], [x0 + 0.13, y0 + b, 0.047], pc); }
+    else { g.quad([x0 + 0.13, y0 + 0.14, 0.047], [x1 - 0.13, y0 + 0.14, 0.047], [x1 - 0.13, y0 + 1.0, 0.047], [x0 + 0.13, y0 + 1.0, 0.047], pc); glass(S, r, x0 + 0.2, y0 + 1.2, x1 - 0.2, y0 + 1.9, 0.048, false); }
+    g.ball(x1 - 0.14, y0 + 1.02, 0.09, 0.04, 0.04, 0.04, 0xe8c15a, 6, 4, 0); g.box(x0 + 0.25, y0 + 1.06, 0.045, x0 + 0.6, y0 + 1.12, 0.06, 0x3a3f48, { ao: 0, noBack: true });
+  }
+  // козырёк, фонарь, коврик
+  const ck = r();
+  if (ck < 0.4) { g.box(x0 - 0.35, y0 + h + 0.22, 0, x1 + 0.35, y0 + h + 0.3, 0.8, shade(fc, 0.95), { ao: 0, noBack: true }); for (const s of [-1, 1]) g.beam([x + s * (w / 2 + 0.28), y0 + h + 0.22, 0.7], [x + s * (w / 2 + 0.28), y0 + h - 0.25, 0.03], 0.02, 0x4a525c); }
+  else if (ck < 0.7) awning(g, x0 - 0.3, x1 + 0.3, y0 + h + 0.55, 0.8, 0.35, pick(r, AWN), 0.4);
+  else { const yy = y0 + h + 0.2; g.quad([x0 - 0.4, yy, 0.7], [x, yy + 0.45, 0.7], [x, yy + 0.45, 0], [x0 - 0.4, yy, 0], 0x8c6a55); g.quad([x, yy + 0.45, 0.7], [x1 + 0.4, yy, 0.7], [x1 + 0.4, yy, 0], [x, yy + 0.45, 0], 0x7a5a48); g.tri([x0 - 0.4, yy, 0.7], [x1 + 0.4, yy, 0.7], [x, yy + 0.45, 0.7], shade(wall, 0.95)); g.quad([x1 + 0.4, yy, 0.7], [x0 - 0.4, yy, 0.7], [x0 - 0.4, yy, 0], [x1 + 0.4, yy, 0], shade(wall, 0.6)); }
+  const lx = x1 + 0.32; g.box(lx - 0.035, y0 + 1.7, 0, lx + 0.035, y0 + 1.78, 0.12, 0x3a3f48, { ao: 0, noBack: true }); S.lit.ball(lx, y0 + 1.66, 0.12, 0.075, 0.1, 0.075, 0xfff3c0, 6, 4, 0);
+  g.quad([x0 - 0.1, 0.268, 0.72], [x1 + 0.1, 0.268, 0.72], [x1 + 0.1, 0.268, 0.3], [x0 - 0.1, 0.268, 0.3], pick(r, [0x8a5a48, 0x4f7a5a, 0x7a6a9a, 0xb8553e]));
+  g.box(x0 - 0.42, y0 + 1.35, 0.02, x0 - 0.2, y0 + 1.5, 0.035, 0x2f5f9a, { ao: 0, noBack: true });
+}
+function shopBay(S: FSet, r: R, bay: Bay, x: number, fc: number, base: number) {
+  const g = S.g; const w = Math.min(bay.w - 0.5, 2.4), x0 = x - w / 2, x1 = x + w / 2;
+  g.box(x0 - 0.1, 0, 0, x1 + 0.1, 0.55, 0.06, base, { ao: 0.15, noBack: true, noBot: true }); ring(g, x0, 0.58, x1, 2.45, 0.08, 0.1, fc, true); glass(S, r, x0, 0.58, x1, 2.45, 0.035);
+  // витрина: полка с товаром
+  const cols = [0xe8584a, 0xf2c14a, 0x6cc48a, 0x4f9fe0, 0xf29a6a, 0xa98be0, 0xffffff, 0xf28ab2]; S.lit.quad([x0, 0.58, 0.04], [x1, 0.58, 0.04], [x1, 0.74, 0.04], [x0, 0.74, 0.04], 0xc79a5b);
+  const n = Math.floor(w / 0.32); for (let i = 0; i < n; i++) { const cx = x0 + 0.2 + i * (w - 0.4) / Math.max(1, n - 1), ch = 0.18 + r() * 0.3, cw = 0.09 + r() * 0.05; S.lit.quad([cx - cw, 0.74, 0.042], [cx + cw, 0.74, 0.042], [cx + cw, 0.74 + ch, 0.042], [cx - cw, 0.74 + ch, 0.042], pick(r, cols), 0.85, 0.85, 1, 1); }
+  g.quad([x - 0.025, 0.58, 0.06], [x + 0.025, 0.58, 0.06], [x + 0.025, 2.45, 0.06], [x - 0.025, 2.45, 0.06], fc);
+}
+function garageBay(S: DSet, r: R, bay: Bay, x: number, h: number, fc: number) {
+  const g = S.g; const w = bay.w - 0.7, x0 = x - w / 2, x1 = x + w / 2, y1 = Math.min(h - 0.45, 2.3); const dc = pick(r, [0x7d8a94, 0x8f6b5a, 0x6f8a7a, 0x5f7a9a, 0xb8b2a4, 0x9a5a48, 0x4f6a8a]);
+  ring(g, x0, 0, x1, y1, 0.1, 0.08, shade(fc, 0.9), false); const n = Math.round(y1 / 0.24);
+  for (let i = 0; i < n; i++) { const a = (y1 * i) / n, b = (y1 * (i + 1)) / n; g.quad([x0, a, 0.03], [x1, a, 0.03], [x1, b, 0.055], [x0, b, 0.055], dc, 0.8, 0.8, 1, 1); }
+  g.box(x - 0.12, 0.35, 0.05, x + 0.12, 0.42, 0.09, 0x3a3f48, { ao: 0, noBack: true }); if (r() < 0.5) { g.box(x - 0.06, y1 + 0.16, 0, x + 0.06, y1 + 0.22, 0.14, 0x3a3f48, { ao: 0, noBack: true }); S.lit.ball(x, y1 + 0.13, 0.14, 0.07, 0.07, 0.07, 0xfff3c0, 6, 4, 0); }
+}
+/** Плющ на стене: гроздь плоских листьев. */
+function ivy(g: GB, r: R, x: number, y0: number, w: number, h: number, leaf: number[]) {
+  const n = Math.round(w * h * 5); for (let i = 0; i < n; i++) { const t = r(), yy = y0 + t * h, xx = x + (r() - 0.5) * w * (1 - t * 0.55), s = 0.14 + r() * 0.12; g.blob(xx, yy, 0.04, s, s * 0.85, 0.07, shade(pick(r, leaf), 0.82 + r() * 0.3), { seg: 5, rings: 3, bump: 0.25, seed: i }); }
+}
+function pipe(g: GB, x: number, h: number, col: number) { g.cyl(x, 0.05, 0.1, 0.045, 0.045, h - 0.2, col, 6, { ao: 0.05, noCap: true }); for (let y = 0.6; y < h - 0.4; y += 1.9) g.box(x - 0.07, y, 0, x + 0.07, y + 0.05, 0.16, shade(col, 0.8), { ao: 0, noBack: true }); g.cap([x, 0.12, 0.1], [x, 0.04, 0.26], 0.045, 0.045, col, 6); }
+
+export function drawBuilding(S: FSet, b: Bld, d: District, r: R, y0: number, bAt: (x: number, z: number) => boolean) {
+  const bd = b.def, pal = d.def.pal; const plan: Plan = b.plan ?? facadePlan(b, d, bAt); const style = plan.style, roof = plan.roof;
+  const wall = bd.col ?? pal.wall[(r() * pal.wall.length) | 0], roofC = bd.roofCol ?? pal.roof[(r() * pal.roof.length) | 0]; const h = b.h; const g = S.g; const full = bd.hollow === true;
+  const dark = ((wall >> 16) & 255) + ((wall >> 8) & 255) + (wall & 255) < 430; const fc = style === 'ware' || style === 'garage' ? shade(pal.trim, 0.9) : r() < 0.72 ? (dark ? 0xf4efe2 : pal.trim) : pick(r, [0x4a525c, 0x6a4a3a, 0x2f5f73, 0x8a4a3a]);
+  const base = mix(wall, 0x8a8478, 0.55); const finish = (r() * 4) | 0; const railKind = (r() * 4) | 0; const awnCol = pick(r, AWN); const W = b.x1 - b.x0, Dp = b.z1 - b.z0;
+  g.at(); sync(S);
+  if (!full) g.box(b.x0, y0, b.z0, b.x1, h, b.z1, wall, { ao: y0 === 0 ? 0.2 : 0.06, noTop: true, noBot: true });
+  // --- крыша ---
+  if (roof === 'gable') {
+    const ax = W >= Dp; const span = ax ? Dp : W, len = ax ? W : Dp; const rh = Math.min(3.2, span * 0.28); const o = 0.4, e = 0.35; const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2;
+    g.at(cx, h, cz, ax ? 0 : Math.PI / 2); const hl = len / 2 + e, hs = span / 2; const n = Math.max(4, Math.round(Math.hypot(hs + o, rh) / 0.55)); const k0 = (hs + o) / hs;
+    for (const sg of [1, -1]) for (let i = 0; i < n; i++) { const t0 = i / n, t1 = (i + 1) / n; const za = sg * hs * k0 * (1 - t0), zb = sg * hs * k0 * (1 - t1), ya = rh * (1 - k0 * (1 - t0)) + 0.02, yb2 = rh * (1 - k0 * (1 - t1)) + 0.02; const c = shade(roofC, (i % 2 ? 0.94 : 1.03) * (sg > 0 ? 1 : 0.9));
+      if (sg > 0) { g.quad([-hl, ya + 0.05, za], [hl, ya + 0.05, za], [hl, yb2, zb], [-hl, yb2, zb], c, 0.84, 0.84, 1, 1); g.quad([-hl, ya - 0.02, za], [hl, ya - 0.02, za], [hl, ya + 0.05, za], [-hl, ya + 0.05, za], shade(c, 0.7)); }
+      else { g.quad([hl, ya + 0.05, za], [-hl, ya + 0.05, za], [-hl, yb2, zb], [hl, yb2, zb], c, 0.84, 0.84, 1, 1); g.quad([hl, ya - 0.02, za], [-hl, ya - 0.02, za], [-hl, ya + 0.05, za], [hl, ya + 0.05, za], shade(c, 0.7)); } }
+    g.cap([-hl - 0.05, rh + 0.06, 0], [hl + 0.05, rh + 0.06, 0], 0.11, 0.11, shade(roofC, 0.8), 6);
+    for (const sx of [1, -1]) { const x = sx * len / 2; if (sx > 0) g.tri([x, 0, hs], [x, 0, -hs], [x, rh, 0], wall); else g.tri([x, 0, -hs], [x, 0, hs], [x, rh, 0], shade(wall, 0.88));
+      for (const sg of [1, -1]) g.beam([sx * hl, rh * (1 - k0) + 0.0, sg * hs * k0], [sx * hl, rh + 0.02, 0], 0.07, pal.trim);
+      if (rh > 1.3) { g.at(cx, h, cz, (ax ? 0 : Math.PI / 2) + (sx > 0 ? Math.PI / 2 : -Math.PI / 2)); g.ball(0, rh * 0.42, len / 2 + 0.02, 0.26, 0.26, 0.04, 0x4a525c, 10, 4, 0); g.torus(0, rh * 0.42, len / 2 + 0.03, 0.27, 0.035, pal.trim, 'z', 12, 4); g.at(cx, h, cz, ax ? 0 : Math.PI / 2); } }
+    // подшивка свеса и труба
+    g.quad([-hl, rh * (1 - k0), hs * k0], [-hl, rh * (1 - k0), -hs * k0], [hl, rh * (1 - k0), -hs * k0], [hl, rh * (1 - k0), hs * k0], shade(wall, 0.62));
+    if (r() < 0.55 && len > 5) { const px = (r() - 0.5) * len * 0.5, pz = hs * 0.4, py = rh * 0.6; g.box(px - 0.28, py - 0.4, pz - 0.28, px + 0.28, py + 1.0, pz + 0.28, 0xb8664a, { ao: 0.15 }); g.box(px - 0.34, py + 1.0, pz - 0.34, px + 0.34, py + 1.1, pz + 0.34, 0x8a8478, { ao: 0 }); }
+    g.at();
+    g.box(b.x0 - 0.06, h - 0.22, b.z0 - 0.06, b.x1 + 0.06, h, b.z1 + 0.06, pal.trim, { ao: 0, noTop: true, noBot: true });
+  } else {
+    // плоская крыша с бортиком
+    g.quad([b.x0, h, b.z1], [b.x1, h, b.z1], [b.x1, h, b.z0], [b.x0, h, b.z0], roofC); const lip = 0.1, lw = 0.28, tc = mix(pal.trim, wall, 0.3);
+    g.box(b.x0 - 0.12, h - 0.34, b.z0 - 0.12, b.x1 + 0.12, h - 0.02, b.z1 + 0.12, tc, { ao: 0.04, noTop: true }); 
+    g.box(b.x0 - 0.12, h - 0.02, b.z1 + 0.12 - lw, b.x1 + 0.12, h + lip, b.z1 + 0.12, tc, { ao: 0, noBot: true }); g.box(b.x0 - 0.12, h - 0.02, b.z0 - 0.12, b.x1 + 0.12, h + lip, b.z0 - 0.12 + lw, tc, { ao: 0, noBot: true });
+    g.box(b.x0 - 0.12, h - 0.02, b.z0 - 0.12 + lw, b.x0 - 0.12 + lw, h + lip, b.z1 + 0.12 - lw, tc, { ao: 0, noBot: true }); g.box(b.x1 + 0.12 - lw, h - 0.02, b.z0 - 0.12 + lw, b.x1 + 0.12, h + lip, b.z1 + 0.12 - lw, tc, { ao: 0, noBot: true });
+    const np = Math.min(4, Math.round((W * Dp) / 60)); for (let i = 0; i < np; i++) { const px = b.x0 + 1 + r() * (W - 4), pz = b.z0 + 1 + r() * (Dp - 4); g.quad([px, h + 0.012, pz + 1.5 + r()], [px + 1.5 + r() * 1.5, h + 0.012, pz + 1.5 + r()], [px + 1.5 + r() * 1.5, h + 0.012, pz], [px, h + 0.012, pz], shade(roofC, r() < 0.5 ? 0.93 : 1.06)); }
+  }
+  if (style === 'container' || h - y0 < 1.5) return;
+  const nf = plan.nf, fh = plan.fh; let signDone = false;
+  for (const fs of plan.sides) {
+    if (!fs.open) continue; const si = sideInfo(b, fs.side); const L = fs.len; const yaw = Math.atan2(si.nx, si.nz); const sg = si.ax * si.nz - si.az * si.nx;
+    g.at(si.x, 0, si.z, yaw); sync(S); const hl = L / 2; const ground = y0 === 0 && !full;
+    // --- отделка стены ---
+    if (ground) g.box(-hl - 0.05, 0, 0, hl + 0.05, 0.42, 0.06, base, { ao: 0.22, noBack: true, noBot: true });
+    if (style === 'ware') { for (let x = -hl + 0.3; x < hl; x += 0.6) g.quad([x, y0 + 0.45, 0.02], [x + 0.08, y0 + 0.45, 0.02], [x + 0.08, h - 0.36, 0.02], [x, h - 0.36, 0.02], shade(wall, 0.84)); }
+    else if (style === 'garage') { /* гладкая стена */ }
+    else if (style === 'panel') { for (let f = 1; f < nf; f++) g.quad([-hl, y0 + f * fh - 0.03, 0.02], [hl, y0 + f * fh - 0.03, 0.02], [hl, y0 + f * fh + 0.03, 0.02], [-hl, y0 + f * fh + 0.03, 0.02], shade(wall, 0.84)); for (const bay of fs.bays) { const x = (bay.t - bay.w / 2) * sg; if (Math.abs(x) < hl - 0.3) g.quad([x - 0.02, y0 + 0.42, 0.02], [x + 0.02, y0 + 0.42, 0.02], [x + 0.02, h - 0.36, 0.02], [x - 0.02, h - 0.36, 0.02], shade(wall, 0.86)); } }
+    else if (style === 'shop' && ground) { g.quad([-hl, 0.42, 0.02], [hl, 0.42, 0.02], [hl, Math.min(3.25, h - 0.36), 0.02], [-hl, Math.min(3.25, h - 0.36), 0.02], mix(wall, awnCol, 0.22), 0.9, 0.9, 1, 1); }
+    else if (finish === 0) { for (let y = y0 + 0.75; y < h - 0.5; y += 0.36) g.quad([-hl, y, 0.02], [hl, y, 0.02], [hl, y + 0.035, 0.02], [-hl, y + 0.035, 0.02], shade(wall, 0.9)); }
+    else if (finish === 1 && ground) { g.quad([-hl, 0.42, 0.02], [hl, 0.42, 0.02], [hl, 1.25, 0.02], [-hl, 1.25, 0.02], style === 'old' ? mix(wall, 0x8a6a4a, 0.5) : shade(wall, 0.84), 0.92, 0.92, 1, 1); g.box(-hl, 1.25, 0, hl, 1.32, 0.05, shade(fc, 0.96), { ao: 0, noBack: true }); }
+    else if (finish === 2) { for (let x = -hl + 0.45; x < hl - 0.2; x += 0.9) g.quad([x, y0 + 0.42, 0.02], [x + 0.05, y0 + 0.42, 0.02], [x + 0.05, h - 0.36, 0.02], [x, h - 0.36, 0.02], shade(wall, 0.88)); }
+    else if (nf > 1) for (let f = 1; f < nf; f++) g.box(-hl, y0 + f * fh - 0.06, 0, hl, y0 + f * fh + 0.04, 0.06, mix(pal.trim, wall, 0.25), { ao: 0, noBack: true });
+    for (const s of [-1, 1]) g.box(Math.min(s * hl, s * (hl - 0.16)), y0, 0, Math.max(s * hl, s * (hl - 0.16)), h - 0.34, 0.045, style === 'old' ? mix(wall, 0x6a5a48, 0.45) : shade(wall, 0.93), { ao: y0 === 0 ? 0.15 : 0, noBack: true, noBot: true, noTop: true });
+    // --- вывеска и общий козырёк магазина ---
+    const shopSide = ground && fs.bays.some((q) => q.kind === 'shop');
+    if (shopSide) {
+      const y = Math.min(2.72, h - 0.9); awning(g, -hl + 0.25, hl - 0.25, y + 0.25, 1.05, 0.42, awnCol, 0.55);
+      if (h > 3.6 && L > 4.2) { const sw = Math.min(L - 1.2, 4.4), sh = sw / 8, sy = Math.min(y + 0.42, h - 0.5 - sh); const idx = (plan.sign + (signDone ? 7 : 0)) % SIGN_NAMES.length; signDone = true; g.box(-sw / 2 - 0.08, sy - 0.07, 0, sw / 2 + 0.08, sy + sh + 0.07, 0.1, shade(SIGN_COLS[idx % SIGN_COLS.length], 0.78), { ao: 0, noBack: true }); S.signs.push({ p: [g.wp(-sw / 2, sy, 0.11), g.wp(sw / 2, sy, 0.11), g.wp(sw / 2, sy + sh, 0.11), g.wp(-sw / 2, sy + sh, 0.11)], i: idx }); }
+      // вывеска-флажок на углу
+      if (r() < 0.6) { const bx = (r() < 0.5 ? -1 : 1) * (hl - 0.5), by = Math.min(3.3, h - 1.3); const c = pick(r, SIGN_COLS); g.box(bx - 0.03, by + 0.9, 0, bx + 0.03, by + 0.96, 0.75, 0x3a3f48, { ao: 0, noBack: true }); g.box(bx - 0.045, by, 0.18, bx + 0.045, by + 0.86, 0.72, c, { ao: 0 }); for (const sx of [-1, 1]) { const px = bx + sx * 0.05; const q = (a: number[], b2: number[], c2: number[], d2: number[]) => (sx > 0 ? S.lit.quad(a, b2, c2, d2, 0xfff6e6) : S.lit.quad(b2, a, d2, c2, 0xfff6e6)); q([px, by + 0.5, 0.62], [px, by + 0.5, 0.28], [px, by + 0.74, 0.28], [px, by + 0.74, 0.62]); q([px, by + 0.12, 0.62], [px, by + 0.12, 0.28], [px, by + 0.36, 0.28], [px, by + 0.36, 0.62]); } }
+    }
+    // --- пролёты ---
+    for (const bay of fs.bays) {
+      const x = bay.t * sg;
+      if (bay.kind === 'garage') { garageBay(S, r, bay, x, h, fc); continue; }
+      for (let f = 0; f < nf; f++) {
+        const gr = f === 0 && y0 === 0; if (full && gr) continue; const yb = y0 + f * fh; const code = bay.f[f] ?? 0;
+        if (gr && bay.kind === 'door') { door(S, r, x, fc, wall, style === 'shop'); continue; }
+        if (gr && bay.kind === 'shop') { if (style === 'kiosk') { win(S, r, x, 1.0, Math.min(bay.w - 0.6, 2.2), 1.15, fc, { plain: true, mull: 0 }); g.box(x - bay.w / 2 + 0.2, 0.86, 0, x + bay.w / 2 - 0.2, 0.93, 0.34, fc, { ao: 0, noBack: true }); } else shopBay(S, r, bay, x, fc, base); continue; }
+        if (style === 'tower') { win(S, r, x, yb + fh * 0.4, 0.62, Math.min(1.25, fh * 0.45), fc, { mull: 0 }); continue; }
+        if (style === 'ware') { if (f === nf - 1) win(S, r, x, h - 1.75, Math.min(1.9, bay.w - 0.6), 0.75, fc, { plain: true, mull: 2 }); continue; }
+        if (code === 6) { if (r() < 0.5) { g.box(x - 0.2, yb + 1.2, 0, x + 0.2, yb + 1.7, 0.12, 0xb8bcc2, { ao: 0.05, noBack: true }); g.cyl(x, yb + 0.3, 0.06, 0.025, 0.025, 0.9, 0x8a9098, 5, { noCap: true }); } continue; }
+        if (code === 1 && !gr) { balcony(S, r, x, yb, bay.w, fh, fc, wall, railKind, pal.leaf); continue; }
+        const ww = code === 7 ? Math.min(bay.w - 0.7, 2.1) : Math.min(1.15, bay.w - 0.9), wh = Math.min(1.35, fh * 0.48), wy = yb + (gr ? 1.0 : fh * 0.34);
+        win(S, r, x, wy, ww, wh, fc);
+        if (code === 2 && !gr) { const sx = x + (r() < 0.5 ? -1 : 1) * Math.min(0.2, bay.w / 2 - 0.75); sub(g, sx, wy - 0.95, 0.03, 0, 0.82, () => { g.box(-0.5, 0, 0, 0.5, 0.06, 0.5, 0x8a9098, { ao: 0, noBack: true }); for (const s of [-1, 1]) g.beam([s * 0.42, 0, 0.45], [s * 0.42, -0.35, 0.02], 0.018, 0x8a9098); sub(g, 0, 0.0, 0.24, 0, 1, () => acunit(g)); }); g.cap([sx + 0.4, wy - 0.55, 0.06], [sx + 0.4, wy - 0.1, 0.05], 0.022, 0.022, 0xe9e8e2, 5); }
+        else if (code === 3) { g.box(x - ww / 2 - 0.05, wy - 0.42, 0.02, x + ww / 2 + 0.05, wy - 0.16, 0.3, pick(r, [0x8a6a4a, 0xc9714d, 0xf4f1e8, 0x4f7a5a]), { ao: 0.1, noBack: true }); const n = Math.max(2, Math.round(ww / 0.38)); for (let i = 0; i < n; i++) { const px = x - ww / 2 + 0.15 + (i * (ww - 0.3)) / Math.max(1, n - 1); g.blob(px, wy - 0.08, 0.17, 0.2, 0.15, 0.14, pick(r, pal.leaf), { seg: 6, rings: 3, seed: px }); g.ball(px + 0.06, wy + 0.02, 0.2, 0.05, 0.045, 0.05, pick(r, [0xff7a5c, 0xf28ab2, 0xf7c948, 0xffffff, 0xa98be0]), 5, 3, 0); g.ball(px - 0.08, wy - 0.02, 0.25, 0.045, 0.04, 0.045, pick(r, [0xff7a5c, 0xf28ab2, 0xf7c948, 0xffffff]), 5, 3, 0); } }
+        else if (code === 4) awning(g, x - ww / 2 - 0.2, x + ww / 2 + 0.2, wy + wh + 0.4, 0.55, 0.3, awnCol, 0.36);
+        else if (code === 5) { const sc = style === 'old' ? shade(roofC, 0.85) : pick(r, [0x4f7a5a, 0x8a4a3a, 0x4f6a8a, 0xf4f1e8]); for (const s of [-1, 1]) { const a = x + s * (ww / 2 + 0.1), bb = x + s * (ww / 2 + 0.1 + ww * 0.42); g.box(Math.min(a, bb), wy - 0.02, 0.02, Math.max(a, bb), wy + wh + 0.02, 0.06, sc, { ao: 0, noBack: true }); for (let k = 1; k < 4; k++) g.quad([Math.min(a, bb) + 0.04, wy + (wh * k) / 4, 0.064], [Math.max(a, bb) - 0.04, wy + (wh * k) / 4, 0.064], [Math.max(a, bb) - 0.04, wy + (wh * k) / 4 + 0.03, 0.064], [Math.min(a, bb) + 0.04, wy + (wh * k) / 4 + 0.03, 0.064], shade(sc, 0.78)); } }
+      }
+    }
+    // --- мелочи: водосток, плющ, счётчик, вентиляция ---
+    if (r() < 0.7) pipe(g, (r() < 0.5 ? -1 : 1) * (hl - 0.32), h - 0.3, r() < 0.5 ? 0x8a9098 : shade(wall, 0.7));
+    if (ground && r() < 0.3 && style !== 'shop') ivy(g, r, (r() - 0.5) * (L - 3), 0.2, 1.6 + r() * 1.6, Math.min(h - 1, 2.5 + r() * 3), pal.leaf);
+    if (ground && r() < 0.5) { const mx = (r() < 0.5 ? -1 : 1) * (hl - 0.75); g.box(mx - 0.18, 1.0, 0, mx + 0.18, 1.5, 0.13, 0xb8bcc2, { ao: 0.05, noBack: true }); g.cyl(mx, 0.1, 0.06, 0.02, 0.02, 0.9, 0x6a7078, 5, { noCap: true }); g.box(mx - 0.12, 1.18, 0.13, mx + 0.12, 1.4, 0.14, 0x3a3f48, { ao: 0, noBack: true }); }
+    if (ground && r() < 0.25) { const vx = (r() - 0.5) * (L - 2); g.box(vx - 0.22, 0.5, 0, vx + 0.22, 0.8, 0.04, 0x8a9098, { ao: 0, noBack: true }); for (let i = 0; i < 4; i++) g.quad([vx - 0.18, 0.55 + i * 0.06, 0.044], [vx + 0.18, 0.55 + i * 0.06, 0.044], [vx + 0.18, 0.57 + i * 0.06, 0.044], [vx - 0.18, 0.57 + i * 0.06, 0.044], 0x4a525c); }
+    if (ground && style !== 'shop' && r() < 0.35) { const fx = (r() - 0.5) * (L - 2.5); sub(g, fx, 0, 0.35, 0, 1, () => flowerPatch(g, r, 6, 0.3)); }
+  }
+  g.at(); sync(S);
+}

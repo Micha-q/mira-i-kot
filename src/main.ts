@@ -9,6 +9,7 @@ import { world } from '../content/world';
 import { Sound } from './core/audio';
 import { Controls } from './core/input';
 import { loadSettings } from './core/settings';
+import { loadModels } from './gfx/gb';
 import { Gfx } from './gfx/render';
 import { CUTSCENES, MAIN, QBY, type Beat } from './quests/quests';
 import { SaveStore, fileName, fromFile, toFile } from './save/store';
@@ -19,6 +20,8 @@ import type { V3 } from './world/defs';
 declare const __APP_VERSION__: string;
 const STEP = 1 / 60;
 const canvas = document.getElementById('scene') as HTMLCanvasElement, root = document.getElementById('ui') as HTMLElement;
+try { await Promise.race([document.fonts.load('900 40px Nunito', 'АБВ'), new Promise((r) => setTimeout(r, 1500))]); } catch { /* шрифт подгрузится позже */ }
+try { loadModels(await (await fetch(`${import.meta.env.BASE_URL}models.bin`)).arrayBuffer()); } catch { /* без готовых моделей город рисуется проще */ }
 const st = loadSettings(), snd = new Sound(), store = new SaveStore();
 const sim = new Sim(world()), blank = sim.serialize();
 const gfx = new Gfx(canvas, sim);
@@ -108,6 +111,7 @@ function handle(e: Ev) {
     case 'respawn': if (e.who === sim.active) { if (e.water) snd.play('splash'); ui.fade(true); setTimeout(() => { gfx.snapCamera(); ui.fade(false); }, 260); } gfx.burst(e.water ? 'splash' : 'poof', heroPos(e.who), e.water ? 0xbfe6ff : 0xffffff, 18); break;
     case 'swap': gfx.swapFly(); snd.play('swap', 1, e.who); break;
     case 'call': if (e.mode === 'follow') { snd.play(e.who === 'cat' ? 'whistle' : 'meow'); ui.bubble(sim.active, e.who === 'cat' ? 'Мрак, ко мне!' : 'Мяу!', 1.4); } else { snd.play('wait'); ui.bubble(sim.active, e.who === 'cat' ? 'Жди тут' : 'Мрр…', 1.4); } break;
+    case 'feather': ui.toast('🪶', 'Пёрышко', `Перья: ${e.n}`); snd.play('pick'); break;
     case 'roof': ui.toast('🏠', e.name, `Крыши: ${e.n} из ${sim.roofTotal}`); snd.play('pick'); break;
     case 'district': ui.toast(DICON[e.d], sim.ds[e.d - 1].def.name); music(); break;
     case 'travel': music(); wantSave = true; break;

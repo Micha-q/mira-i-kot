@@ -16,7 +16,7 @@ export interface Ev { t: string; [k: string]: any }
 export interface ItemState { s: 0 | 1 | 2 | 3; x: number; y: number; z: number }
 export interface SaveData {
   v: number; flags: string[]; q: Record<string, number>; items: Record<string, [number, number, number, number]>; got: string[]; roofs: string[];
-  outfits: string[]; wear: Record<string, string>; heroes: number[][]; safe: number[][]; active: number; modes: string[]; tod: string; time: number; mv: Record<string, number>; spirit: number[]; pct: number; d: number; name?: string;
+  outfits: string[]; wear: Record<string, string>; heroes: number[][]; safe: number[][]; active: number; modes: string[]; tod: string; time: number; mv: Record<string, number>; spirit: number[]; pct: number; d: number; name?: string; fe?: number;
 }
 export const SAVE_VERSION = 2;
 const SPEED = { mira: 4.6, cat: 5.6 }, JV = { mira: 7.15, cat: 10.45 };
@@ -54,6 +54,9 @@ export class Sim {
     for (const q of QUESTS) this.qs[q.id] = -2;
     this.mira = mkHero('mira', 28, 0, 30); this.cat = mkHero('cat', 31.5, 0, 31);
   }
+  /** Пойманные в прыжке птицы оставляют пёрышко. */
+  feathers = 0; pounceAt = -9;
+  catchBird() { this.feathers++; this.dirty = true; this.ev({ t: 'feather', n: this.feathers }); }
   newGame() { this.startQuest('o1'); this.ev({ t: 'cs', id: 'intro' }); this.w.refresh(this.flags); }
   hero(w: Who): Hero { return w === 'mira' ? this.mira : this.cat; }
   get cur(): Hero { return this.hero(this.active); }
@@ -276,6 +279,7 @@ export class Sim {
     const wasG = h.ground; if (wasG) h.fallTop = h.y; else { h.air += dt; if (h.y > h.fallTop) h.fallTop = h.y; }
     const imp = this.w.move(h, dt, h.jumpT <= 0);
     if (imp !== 0) {
+      if (h.who === 'cat' && h.air > 0.12) this.pounceAt = this.time;
       h.jmp = false; const drop = h.fallTop - h.y; h.air = 0; if (drop > 1.5) h.nc = 0.9;
       if (imp < 0) this.ev({ t: 'sfx', id: 'boing', who: h.who }); else this.ev({ t: 'land', who: h.who, v: imp, drop });
       if (h.who === 'mira' && h.carry && this.ents.get(h.carry)?.o.fragile && drop > 1.7) { const e = this.ents.get(h.carry)!, it = this.items[h.carry]; it.s = 0; it.x = e.p[0]; it.y = e.p[1]; it.z = e.p[2]; h.carry = null; this.bubble('mira', '😮 🥧'); }
@@ -371,7 +375,7 @@ export class Sim {
     const items: SaveData['items'] = {}; for (const id in this.items) { const it = this.items[id]; if (it.s) items[id] = [it.s === 2 ? 1 : it.s, ...(it.s === 2 ? [this.mira.safe[0], this.mira.safe[1], this.mira.safe[2]] : [it.x, it.y, it.z])] as any; }
     const mv: Record<string, number> = {}; for (const m of this.w.movers) if (!m.m.circle && !m.m.loop && m.t > 0 && !TRANSIENT.has(m.m.when)) mv[m.m.id] = 1;
     return { v: SAVE_VERSION, flags: Object.keys(this.flags).filter((f) => this.flags[f] && !TRANSIENT.has(f)), q: { ...this.qs }, items, got: [...this.got], roofs: [...this.roofs], outfits: [...this.outfits], wear: { ...this.wear },
-      heroes: [st(this.mira), st(this.cat)], safe: [this.mira.safe, this.cat.safe], active: this.active === 'mira' ? 0 : 1, modes: [this.mira.mode, this.cat.mode], tod: this.tod, time: Math.round(this.time), mv, spirit: [this.spiritIdx, this.spiritFound], pct: this.percent(), d: this.district };
+      heroes: [st(this.mira), st(this.cat)], safe: [this.mira.safe, this.cat.safe], active: this.active === 'mira' ? 0 : 1, modes: [this.mira.mode, this.cat.mode], tod: this.tod, time: Math.round(this.time), mv, spirit: [this.spiritIdx, this.spiritFound], pct: this.percent(), d: this.district, fe: this.feathers };
   }
   load(s: SaveData) {
     this.flags = {}; for (const f of s.flags) this.flags[f] = true;
@@ -383,7 +387,7 @@ export class Sim {
     const put = (h: Hero, v: number[], sf: number[]) => { h.x = v[0]; h.y = v[1]; h.z = v[2]; h.yaw = v[3] ?? 0; h.vx = h.vy = h.vz = 0; h.state = 'move'; h.holdId = null; h.carry = null; h.ground = true; h.gbox = null; h.safe = [sf[0], sf[1], sf[2]]; h.fallTop = h.y; h.stuck = 0; };
     put(this.mira, s.heroes[0], s.safe[0]); put(this.cat, s.heroes[1], s.safe[1]);
     this.mira.mode = s.modes?.[0] === 'wait' ? 'wait' : 'follow'; this.cat.mode = s.modes?.[1] === 'wait' ? 'wait' : 'follow';
-    this.active = s.active ? 'cat' : 'mira'; this.tod = s.tod as Tod; this.time = s.time; this.spiritIdx = s.spirit?.[0] ?? 0; this.spiritFound = s.spirit?.[1] ?? 0;
+    this.active = s.active ? 'cat' : 'mira'; this.tod = s.tod as Tod; this.time = s.time; this.spiritIdx = s.spirit?.[0] ?? 0; this.spiritFound = s.spirit?.[1] ?? 0; this.feathers = s.fe ?? 0;
     this.tracked = MAIN.find((m) => this.qs[m] >= 0) ?? QUESTS.find((q) => this.qs[q.id] >= 0)?.id ?? '';
     this.w.refresh(this.flags);
     for (const m of this.w.movers) { m.t = s.mv[m.m.id] || (!m.m.circle && !m.m.loop && evalExpr(m.m.when, this.flags)) ? 1 : 0; }

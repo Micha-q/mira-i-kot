@@ -151,7 +151,7 @@ export class UI {
   }
   openPause() {
     if (!this.inGame) return; this.act.pause(); const sim = this.sim;
-    const stats = el('div', 'stats', el('div', 'stat', `${sim.percent()}%`), el('div', 'stat', `✨ ${sim.counts.spark ?? 0}/${sim.sparkTotal}`), el('div', 'stat', `📷 ${sim.counts.photo ?? 0}/${sim.photoTotal}`), el('div', 'stat', `🏠 ${sim.roofs.size}/${sim.roofTotal}`));
+    const stats = el('div', 'stats', el('div', 'stat', `${sim.percent()}%`), el('div', 'stat', `✨ ${sim.counts.spark ?? 0}/${sim.sparkTotal}`), el('div', 'stat', `📷 ${sim.counts.photo ?? 0}/${sim.photoTotal}`), el('div', 'stat', `🏠 ${sim.roofs.size}/${sim.roofTotal}`), el('div', 'stat', `🪶 ${sim.feathers}`));
     const back = () => this.openPause();
     const pf = this.frame('Пауза', [el('div', 'grid2', this.btn('Продолжить', () => this.close(), 'wide'), this.btn('Карта и задания', () => this.openMap(true), 'alt wide'), this.btn('Наряды', () => this.openOutfits(), 'alt wide'), this.btn('Альбом', () => this.openAlbum(), 'alt wide'), this.btn('Настройки', () => this.openSettings(back), 'alt wide'), this.btn('В главное меню', () => this.act.quit(), 'alt wide')),
       el('div', 'row', this.holdBtn('Родителям', () => this.openParents(back)), el('span', 'note', 'Игра сохраняется сама'))], 'mid'); pf.querySelector('.ph')!.insertBefore(stats, pf.querySelector('.x')); this.mount('pause', pf);

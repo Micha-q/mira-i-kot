@@ -58,7 +58,7 @@ const ui = new UI(root, sim, gfx, snd, ctl, st, {
   travel(d) { ui.close(); ui.fade(true); held = true; setTimeout(() => { sim.travel(d); gfx.yaw = Math.PI; gfx.snapCamera(); held = false; ui.fade(false); snd.play('tram'); }, 320); },
   skip() { if (cs && cs.t > 0.35) cs.t = 1e9; },
   storageInfo: () => (persisted ? 'Сохранения закреплены за игрой на этом устройстве.' : 'Safari может стереть сохранения, если в игру долго не заходить. Добавьте игру на экран «Домой» и время от времени сохраняйте в файл.'),
-  view(who) { if (who) { const h = sim.hero(who); gfx.cine = { at: [h.x, h.y + (who === 'cat' ? 0.35 : 0.8), h.z], yaw: h.yaw + 0.5, dist: who === 'cat' ? 2.6 : 4.2, pitch: 0.18 }; viewing = true; } else if (viewing) { viewing = false; if (!cs) gfx.cine = null; } },
+  view(who) { if (who) { const h = sim.hero(who), cy = h.y + (who === 'cat' ? 0.35 : 0.8), dist = who === 'cat' ? 2.6 : 4.2, yaw = gfx.freeYaw(h.x, cy, h.z, h.yaw + 0.5, dist, 0.18), k = innerWidth > innerHeight * 1.2 ? dist * 0.3 : 0; gfx.cine = { at: [h.x + Math.cos(yaw) * k, cy, h.z - Math.sin(yaw) * k], yaw, dist, pitch: 0.18 }; if (!viewing) gfx.cut(); viewing = true; } else if (viewing) { viewing = false; if (!cs) gfx.cine = null; } },
 }, touch);
 let viewing = false, bannerT = 0; const banners: [string, string][] = [];
 
@@ -159,5 +159,5 @@ canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); void sa
   if ((document as any).fonts?.load) await Promise.race([(document as any).fonts.load('900 20px Nunito', 'Мира'), new Promise((r) => setTimeout(r, 1200))]).catch(() => {});
   toTitle(); start(); ui.ready();
   if (import.meta.env.PROD && 'serviceWorker' in navigator) navigator.serviceWorker.register(import.meta.env.BASE_URL + 'sw.js').catch(() => {});
-  (window as any).__mira = { sim, gfx, ui, store, snd, get mode() { return mode; }, get cs() { return cs?.id ?? ''; }, skipCs() { while (cs || csQueue.length) { if (cs) { cs.i = cs.beats.length - 1; cs.t = 1e9; tickCs(0); } else startCs(csQueue.shift()!); } }, run(n: number, i: Partial<Input> = {}) { for (let k = 0; k < n; k++) { sim.tick(STEP, { ...NOINPUT, jumpHeld: true, ...(k ? { mx: i.mx ?? 0, mz: i.mz ?? 0 } : i) }); for (const e of sim.events) handle(e); sim.events.length = 0; } }, save };
+  (window as any).__mira = { sim, gfx, ui, store, snd, get mode() { return mode; }, get cs() { return cs?.id ?? ''; }, get held() { return held; }, get frame() { return frameNo; }, skipCs() { while (cs || csQueue.length) { if (cs) { cs.i = cs.beats.length - 1; cs.t = 1e9; tickCs(0); } else startCs(csQueue.shift()!); } }, run(n: number, i: Partial<Input> = {}) { for (let k = 0; k < n; k++) { sim.tick(STEP, { ...NOINPUT, jumpHeld: true, ...(k ? { mx: i.mx ?? 0, mz: i.mz ?? 0 } : i) }); for (const e of sim.events) handle(e); sim.events.length = 0; } }, save };
 })();

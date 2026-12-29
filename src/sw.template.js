@@ -7,7 +7,7 @@ self.addEventListener('install', (e) => {
     // Докачка: кладём по одному файлу, готовые пропускаем.
     for (const f of FILES) {
       const url = new URL(f === 'index.html' ? './' : f, self.registration.scope).href;
-      if (await c.match(url)) continue;
+      if (await c.match(url, { ignoreVary: true })) continue;
       const r = await fetch(url, { cache: 'no-cache' });
       if (!r.ok) throw new Error('sw: ' + f);
       await c.put(url, r);
@@ -29,7 +29,7 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
   e.respondWith((async () => {
     const c = await caches.open(CACHE);
-    const hit = (await c.match(req, { ignoreSearch: true })) || (req.mode === 'navigate' ? await c.match(new URL('./', self.registration.scope).href) : undefined);
+    const hit = (await c.match(req, { ignoreSearch: true, ignoreVary: true })) || (req.mode === 'navigate' ? await c.match(new URL('./', self.registration.scope).href) : undefined);
     if (hit) return hit;
     try { return await fetch(req); } catch { return new Response('Нет сети', { status: 503 }); }
   })());

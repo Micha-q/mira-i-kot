@@ -5,9 +5,10 @@ import type { Who } from '../../src/world/defs';
 
 const DT = 1 / 60;
 export class Bot {
-  sim = new Sim(world()); log: string[] = [];
-  constructor(start = true) { if (start) { this.sim.newGame(); this.sim.events.length = 0; } }
-  tick(inp: Partial<Input> = {}) { this.sim.tick(DT, { ...NOINPUT, jumpHeld: true, ...inp }); this.sim.events.length = 0; }
+  sim: Sim; log: string[] = [];
+  /** ext — внешний шаг игры (в браузере): тот же ввод, но события обрабатывает сама игра. */
+  constructor(start = true, sim?: Sim, private ext?: (inp: Partial<Input>) => void) { this.sim = sim ?? new Sim(world()); if (start && !sim) { this.sim.newGame(); this.sim.events.length = 0; } }
+  tick(inp: Partial<Input> = {}) { if (this.ext) { this.ext(inp); return; } this.sim.tick(DT, { ...NOINPUT, jumpHeld: true, ...inp }); this.sim.events.length = 0; }
   idle(sec = 0.3) { for (let i = 0; i < sec * 60; i++) this.tick(); }
   use(who: Who): Hero { if (this.sim.active !== who) this.tick({ swap: true }); return this.sim.hero(who); }
   stay(who: Who, wait = true) { const h = this.sim.hero(who); h.mode = wait ? 'wait' : 'follow'; }

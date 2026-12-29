@@ -122,6 +122,11 @@ export class Gfx {
   get eye() { return this.camera.position; }
   snapCamera() { const h = this.sim.cur; this.ct.set(h.x, h.y + (h.who === 'cat' ? 0.55 : 1.1), h.z); this.dist = h.who === 'cat' ? 4.8 : 6.4; }
   burst(kind: Parameters<Particles['burst']>[0], p: V3, col?: number, n?: number) { this.fx.burst(kind, p[0], p[1], p[2], col, n); }
+  freeYaw(x: number, y: number, z: number, base: number, dist: number, pitch: number): number {
+    const cp = Math.cos(pitch); let best = base, bd = -1;
+    for (const o of [0, -1, 1, -2, 2, 3.14, -2.6, 2.6]) { const a = base + o, d = this.camRay(x, y, z, Math.sin(a) * cp, Math.sin(pitch), Math.cos(a) * cp, dist + 1); if (d > bd + 0.4) { bd = d; best = a; } if (d >= dist + 0.9) break; }
+    return best;
+  }
   private camRay(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, max: number): number {
     let best = max; const mx = ox + dx * max * 0.5, mz = oz + dz * max * 0.5;
     for (const b of this.sim.w.near(mx, mz, max * 0.5 + 1)) {

@@ -36,7 +36,7 @@ export class UI {
   panel = ''; slot = 0; inGame = false;
   private hud: HTMLDivElement; private goal: HTMLButtonElement; private gi: HTMLDivElement; private gt: HTMLDivElement; private bAct: HTMLButtonElement; private bSwap: HTMLButtonElement; private bCall: HTMLButtonElement; private bJump: HTMLButtonElement;
   private world: HTMLDivElement; private toasts: HTMLDivElement; private cineEl: HTMLDivElement; private fadeEl: HTMLDivElement; private flashEl: HTMLDivElement; private host: HTMLDivElement; private titleEl: HTMLDivElement | null = null; private pin: HTMLDivElement; private pinA: HTMLElement; private pinI: HTMLSpanElement;
-  private bubs: Bub[] = []; private goalKey = ''; private goalT = 0; private actKind = '?'; private swapWho = ''; private callMode = ''; private hintEl: HTMLDivElement | null = null; private hintT = 0; private mapBase: HTMLCanvasElement | null = null; private pr = { x: 0, y: 0, on: false, behind: false }; private time = 0; private loadingEl: HTMLDivElement;
+  private bubs: Bub[] = []; private goalKey = '?'; private bannerEl: HTMLElement | null = null; private goalT = 0; private actKind = '?'; private swapWho = ''; private callMode = ''; private hintEl: HTMLDivElement | null = null; private hintT = 0; private mapBase: HTMLCanvasElement | null = null; private pr = { x: 0, y: 0, on: false, behind: false }; private time = 0; private loadingEl: HTMLDivElement;
 
   constructor(private root: HTMLElement, private sim: Sim, private gfx: Gfx, private snd: Sound, private ctl: Controls, private st: Settings, private act: Actions, touch: HTMLElement) {
     this.world = el('div', 'world'); this.pin = el('div', 'pin'); this.pinI = el('span'); this.pinA = el('i'); this.pin.append(this.pinA, this.pinI); this.pin.style.display = 'none'; this.world.append(this.pin);
@@ -57,7 +57,7 @@ export class UI {
     this.applySettings();
   }
   ready() { this.loadingEl.classList.add('out'); setTimeout(() => this.loadingEl.remove(), 500); }
-  applySettings() { const h = document.documentElement; h.style.setProperty('--b', String(this.st.btn)); h.classList.toggle('big', this.st.bigText); h.classList.toggle('less', this.st.lessMotion); this.hud.classList.toggle('lefty', this.st.lefty); }
+  applySettings() { const h = document.documentElement; h.style.setProperty('--bs', String(this.st.btn)); h.classList.toggle('big', this.st.bigText); h.classList.toggle('less', this.st.lessMotion); this.hud.classList.toggle('lefty', this.st.lefty); }
   private click(back = false) { this.snd.unlock(); this.snd.play(back ? 'back' : 'ui'); }
   showHud(on: boolean) { this.hud.classList.toggle('off', !on); this.world.style.visibility = on || this.cineEl.classList.contains('on') ? '' : 'hidden'; }
   cine(on: boolean) { this.cineEl.classList.toggle('on', on); this.showHud(!on && this.inGame && !this.panel); this.world.style.visibility = ''; this.pin.style.display = 'none'; }
@@ -67,17 +67,17 @@ export class UI {
   // ---------- сообщения ----------
   toast(icon: string, text: string, sub = '', gold = false, img = '') {
     const ti = el('div', 'ti'); if (img) { const im = new Image(); im.src = img; im.alt = ''; ti.append(im); } else ti.textContent = icon;
-    const t = el('div', 'toast' + (gold ? ' gold' : ''), ti, el('div', '', text, sub ? el('small', '', sub) : null)); this.toasts.append(t); while (this.toasts.children.length > 3) this.toasts.firstChild!.remove();
+    const t = el('div', 'toast' + (gold ? ' gold' : ''), ti, el('div', '', text, sub ? el('small', '', sub) : null)); this.toasts.append(t); while (this.toasts.children.length > 2) this.toasts.firstChild!.remove();
     setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 320); }, 2800);
   }
-  banner(title: string, sub: string) { const b = el('div', 'banner', el('b', '', title), el('span', '', sub)); this.root.insertBefore(b, this.host); setTimeout(() => b.remove(), 2700); }
+  banner(title: string, sub: string) { this.bannerEl?.remove(); const b = (this.bannerEl = el('div', 'banner', el('b', '', title), el('span', '', sub))); this.root.insertBefore(b, this.host); setTimeout(() => { b.remove(); if (this.bannerEl === b) this.bannerEl = null; }, 2700); }
   bubble(at: string, text: string, dur = 2.6, big = false, p: V3 | null = null) {
     for (const b of this.bubs) if (b.at === at) b.until = 0;
     const e = el('div', 'bub' + (big ? ' big' : ''), text); this.world.append(e); this.bubs.push({ el: e, at, until: this.time + dur, p });
   }
   clearBubbles() { for (const b of this.bubs) b.el.remove(); this.bubs.length = 0; }
   hint(stage: number) {
-    this.hintEl?.remove(); this.hintEl = null; this.goal.classList.toggle('pulse', stage >= 1); if (!stage) return; this.goalT = 6; this.goalKey = '';
+    this.hintEl?.remove(); this.hintEl = null; this.goal.classList.toggle('pulse', stage >= 1); if (!stage) return; this.goalT = 6; this.goalKey = '?';
     const s = this.sim.tracked ? this.sim.step(this.sim.tracked) : null; if (stage < 2 || !s || !this.st.hints) return;
     const who = s.hint ?? s.who ?? 'any'; const face = (w: string) => { const f = el('div', 'face'); f.innerHTML = w === 'cat' ? IC.cat : IC.mira; return f; };
     this.hintEl = el('div', 'hintcard', who === 'cat' ? face('cat') : face('mira'), who === 'both' || who === 'any' ? face('cat') : null, el('span', 'hi', s.i), stage >= 3 ? el('span', '', s.g) : null); this.root.insertBefore(this.hintEl, this.host); this.hintT = 7; this.snd.play('hint');
@@ -107,7 +107,7 @@ export class UI {
     const r = g.project([pos[0], pos[1] + 1.6, pos[2]], this.pr); this.pin.style.display = ''; if (this.pinI.textContent !== st.i) this.pinI.textContent = st.i;
     const mx = 70, top = 80, bot = 110; let x = r.x, y = r.y - 30; const on = r.on && x > mx && x < W - mx && y > top && y < H - bot; this.pin.classList.toggle('on', on);
     if (!on) { let dx = r.x - W / 2, dy = r.y - H / 2; if (r.behind) { dx = -dx; dy = Math.abs(dy) + H; } const sx = (W / 2 - mx) / Math.max(1, Math.abs(dx)), sy = (dy < 0 ? H / 2 - top : H / 2 - bot) / Math.max(1, Math.abs(dy)), s = Math.min(sx, sy); x = W / 2 + dx * s; y = H / 2 + dy * s; this.pinA.style.transform = `rotate(${Math.atan2(dy, dx)}rad) translateX(26px)`; }
-    const hb = 210 * this.st.btn; if (y > H - hb - 20 && (this.st.lefty ? x < hb : x > W - hb)) y = H - hb - 20; if (y < 150 && x < 90) y = 150;
+    const hb = 210 * this.st.btn * (W >= 1000 && H >= 700 ? 1.2 : 1); if (y > H - hb - 20 && (this.st.lefty ? x < hb : x > W - hb)) y = H - hb - 20; if (y < 150 && x < 90) y = 150;
     this.pin.style.transform = `translate(${x | 0}px, ${y | 0}px)`;
   }
 
@@ -153,8 +153,8 @@ export class UI {
     if (!this.inGame) return; this.act.pause(); const sim = this.sim;
     const stats = el('div', 'stats', el('div', 'stat', `${sim.percent()}%`), el('div', 'stat', `✨ ${sim.counts.spark ?? 0}/${sim.sparkTotal}`), el('div', 'stat', `📷 ${sim.counts.photo ?? 0}/${sim.photoTotal}`), el('div', 'stat', `🏠 ${sim.roofs.size}/${sim.roofTotal}`));
     const back = () => this.openPause();
-    this.mount('pause', this.frame('Пауза', [stats, el('div', 'grid2', this.btn('Продолжить', () => this.close(), 'wide'), this.btn('Карта и задания', () => this.openMap(true), 'alt wide'), this.btn('Наряды', () => this.openOutfits(), 'alt wide'), this.btn('Альбом', () => this.openAlbum(), 'alt wide'), this.btn('Настройки', () => this.openSettings(back), 'alt wide'), this.btn('В главное меню', () => this.act.quit(), 'alt wide')),
-      el('div', 'row', this.holdBtn('Родителям', () => this.openParents(back)), el('span', 'note', 'Игра сохраняется сама'))], 'mid'));
+    const pf = this.frame('Пауза', [el('div', 'grid2', this.btn('Продолжить', () => this.close(), 'wide'), this.btn('Карта и задания', () => this.openMap(true), 'alt wide'), this.btn('Наряды', () => this.openOutfits(), 'alt wide'), this.btn('Альбом', () => this.openAlbum(), 'alt wide'), this.btn('Настройки', () => this.openSettings(back), 'alt wide'), this.btn('В главное меню', () => this.act.quit(), 'alt wide')),
+      el('div', 'row', this.holdBtn('Родителям', () => this.openParents(back)), el('span', 'note', 'Игра сохраняется сама'))], 'mid'); pf.querySelector('.ph')!.insertBefore(stats, pf.querySelector('.x')); this.mount('pause', pf);
     (this.host.querySelector('.row') as HTMLElement).style.marginTop = '14px';
   }
 

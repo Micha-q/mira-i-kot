@@ -1,0 +1,111 @@
+// Сквозные проверки настоящей сборки в браузере: запуск, интерфейс, полный сюжет, сохранения, работа без сети.
+import { expect, test, type Page } from '@playwright/test';
+import { readFileSync, mkdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+const SHOTS = fileURLToPath(new URL('../../shots/', import.meta.url)); mkdirSync(SHOTS, { recursive: true });
+const botCode = () => readFileSync(fileURLToPath(new URL('./.tmp/bot.js', import.meta.url)), 'utf8');
+
+function watch(page: Page) {
+  const errors: string[] = [], foreign: string[] = [];
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  page.on('pageerror', (e) => errors.push('PAGEERROR ' + e.message));
+  page.on('request', (r) => { const u = r.url(); if (!u.startsWith('http://localhost:4173/') && !u.startsWith('data:') && !u.startsWith('blob:')) foreign.push(u); });
+  return { errors, foreign };
+}
+async function boot(page: Page) { await page.goto('./'); await page.waitForFunction(() => (window as any).__mira, null, { timeout: 90_000 }); await expect(page.getByText('Играть')).toBeVisible({ timeout: 30_000 }); }
+async function newGame(page: Page, slot = 0) {
+  await page.getByText('Играть').click(); await expect(page.getByText('Выбери ячейку')).toBeVisible();
+  await page.getByText('Новая игра').nth(slot).click(); await page.waitForFunction(() => (window as any).__mira.mode === 'play');
+  await page.waitForFunction(() => (window as any).__mira.cs !== '', null, { timeout: 60_000 }); // вступительная сценка началась
+  await expect(async () => { await page.evaluate(() => (window as any).__mira.skipCs()); await expect(page.locator('.b-pause')).toBeVisible({ timeout: 1500 }); }).toPass({ timeout: 60_000 });
+}
+const shot = (page: Page, name: string) => page.screenshot({ path: `${SHOTS}${test.info().project.name}-${name}.png` });
+
+test('запуск: заставка без ошибок и без чужих адресов @ui', async ({ page }) => {
+  const w = watch(page); await boot(page);
+  await expect(page.locator('.logo')).toBeVisible(); await page.waitForTimeout(1500); await shot(page, '01-title');
+  expect(w.errors).toEqual([]); expect(w.foreign).toEqual([]);
+});
+
+test('игровой экран: не больше шести кнопок, размеры для пальца, пауза и разделы @ui', async ({ page }) => {
+  const w = watch(page); await boot(page); await newGame(page); await page.waitForTimeout(800); await shot(page, '02-hud');
+  const hud = await page.evaluate(() => [...document.querySelectorAll('.hud > *')].filter((e) => { const r = e.getBoundingClientRect(), s = getComputedStyle(e); return r.width > 0 && s.display !== 'none' && s.visibility !== 'hidden' && +s.opacity > 0.05; }).map((e) => { const r = e.getBoundingClientRect(); return { c: e.className, w: r.width, h: r.height, x: r.left, y: r.top, r: r.right, b: r.bottom }; }));
+  expect(hud.length).toBeLessThanOrEqual(6);
+  const vp = page.viewportSize()!;
+  for (const e of hud) { expect(e.h, e.c).toBeGreaterThanOrEqual(56); expect(e.x, e.c).toBeGreaterThanOrEqual(0); expect(e.y, e.c).toBeGreaterThanOrEqual(0); expect(e.r, e.c).toBeLessThanOrEqual(vp.width); expect(e.b, e.c).toBeLessThanOrEqual(vp.height); }
+  const jump = hud.find((e) => e.c.includes('b-jump'))!; expect(jump.w).toBeGreaterThanOrEqual(76); expect(jump.h).toBeGreaterThanOrEqual(76);
+  // цель сворачивается в картинку
+  await expect(page.locator('.goal')).not.toHaveClass(/min/); await expect(page.locator('.goal')).toHaveClass(/min/, { timeout: 30_000 });
+  // пауза и разделы
+  await page.locator('.b-pause').click(); await expect(page.getByText('Продолжить')).toBeVisible(); await shot(page, '03-pause');
+  const fits = await page.evaluate(() => { const p = document.querySelector('.panel')!.getBoundingClientRect(), b = [...document.querySelectorAll('.panel .btn')].map((e) => e.getBoundingClientRect()); return b.every((r) => r.top >= p.top && r.bottom <= p.bottom + 1 && r.height >= 56); });
+  expect(fits, 'все кнопки паузы видны и не меньше 56').toBe(true);
+  await page.getByText('Карта и задания').click(); await expect(page.locator('.panel canvas, .panel .map').first()).toBeVisible(); await shot(page, '04-map'); await page.locator('.x').click();
+  await page.getByText('Наряды').click(); await expect(page.locator('.tab').first()).toBeVisible(); await page.waitForTimeout(1500); await shot(page, '05-outfits'); await page.locator('.x').click();
+  await page.getByText('Альбом').click(); await expect(page.getByText(/Альбом/).first()).toBeVisible(); await shot(page, '06-album'); await page.locator('.x').click();
+  await page.getByText('Настройки').click(); await expect(page.getByText('Музыка')).toBeVisible(); await shot(page, '07-settings'); await page.locator('.x').click();
+  // «Родителям» открывается только долгим нажатием
+  const par = page.getByText('Родителям'); await par.click(); await expect(page.getByText('Сохранить в файл')).toHaveCount(0);
+  const bb = (await par.boundingBox())!; await page.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2); await page.mouse.down(); await expect(page.getByText('Сохранить в файл')).toBeVisible({ timeout: 15_000 }); await page.mouse.up(); await shot(page, '08-parents');
+  expect(w.errors).toEqual([]); expect(w.foreign).toEqual([]);
+});
+
+test('управление: стик двигает героя, кнопки прыжка и смены героя работают', async ({ page }) => {
+  const w = watch(page); await boot(page); await newGame(page);
+  const pos = () => page.evaluate(() => { const s = (window as any).__mira.sim; return { x: s.cur.x, y: s.cur.y, z: s.cur.z, who: s.active }; });
+  const a = await pos();
+  await page.dispatchEvent('.touch', 'pointerdown', { pointerId: 5, pointerType: 'touch', clientX: 120, clientY: 250, isPrimary: true, bubbles: true });
+  await page.dispatchEvent('.touch', 'pointermove', { pointerId: 5, pointerType: 'touch', clientX: 60, clientY: 250, isPrimary: true, bubbles: true });
+  await page.waitForFunction((p) => { const s = (window as any).__mira.sim; return Math.hypot(s.cur.x - p.x, s.cur.z - p.z) > 0.4; }, a, { timeout: 60_000 });
+  await page.dispatchEvent('.touch', 'pointerup', { pointerId: 5, pointerType: 'touch', clientX: 60, clientY: 250, isPrimary: true, bubbles: true });
+  await page.locator('.b-swap').click(); await page.waitForFunction((who) => (window as any).__mira.sim.active !== who, a.who, { timeout: 30_000 });
+  await page.locator('.b-jump').dispatchEvent('pointerdown', { pointerId: 7, pointerType: 'touch', isPrimary: true, bubbles: true });
+  await page.waitForFunction(() => (window as any).__mira.sim.cur.y > 0.15, null, { timeout: 30_000 });
+  await page.locator('.b-jump').dispatchEvent('pointerup', { pointerId: 7, pointerType: 'touch', isPrimary: true, bubbles: true });
+  expect(w.errors).toEqual([]);
+});
+
+test('весь сюжет проходится в браузере; сохранение переживает перезагрузку и работу без сети', async ({ page, context }) => {
+  const w = watch(page); await boot(page); await newGame(page);
+  await page.evaluate(botCode());
+  const n = await page.evaluate(() => window.__bot.count); expect(n).toBe(13);
+  for (let i = 0; i < n; i++) {
+    const err = await page.evaluate((k) => window.__bot.step(k), i); expect(err, 'задание ' + (i + 1)).toBe('');
+    await page.evaluate(() => { const m = (window as any).__mira; m.ui.close(); m.gfx.snapCamera(); }); await page.waitForTimeout(1200); await shot(page, `10-story-${String(i + 1).padStart(2, '0')}`);
+  }
+  const done = await page.evaluate(() => { const s = (window as any).__mira.sim; return { epi: !!s.flags['epi.done'], pct: s.percent(), tod: s.tod }; });
+  expect(done.epi).toBe(true); expect(done.pct).toBeGreaterThan(30);
+  await page.evaluate(() => (window as any).__mira.save());
+  // перезагрузка: ячейка на месте
+  await page.reload(); await page.waitForFunction(() => (window as any).__mira, null, { timeout: 90_000 });
+  await page.getByText('Играть').click(); await expect(page.getByText('Продолжить').first()).toBeVisible(); await shot(page, '11-slots-after-reload');
+  await page.getByText('Продолжить').first().click(); await page.waitForFunction(() => (window as any).__mira.mode === 'play');
+  const again = await page.evaluate(() => { const s = (window as any).__mira.sim; return { epi: !!s.flags['epi.done'], pct: s.percent() }; });
+  expect(again).toEqual({ epi: true, pct: done.pct });
+  // без сети: игра открывается из памяти устройства и сохранение читается
+  await page.waitForFunction(async () => !!(await navigator.serviceWorker.getRegistration())?.active, null, { timeout: 60_000 });
+  await page.waitForFunction(async () => (await caches.keys()).length > 0 && (await (await caches.open((await caches.keys())[0])).keys()).length > 5, null, { timeout: 60_000 });
+  await context.setOffline(true); await page.reload(); await page.waitForFunction(() => (window as any).__mira, null, { timeout: 90_000 });
+  await page.getByText('Играть').click(); await expect(page.getByText('Продолжить').first()).toBeVisible(); await shot(page, '12-offline');
+  await context.setOffline(false);
+  expect(w.errors).toEqual([]); expect(w.foreign).toEqual([]);
+});
+
+test('перенос сохранения файлом: выгрузка, затем загрузка возвращает прежний прогресс', async ({ page }) => {
+  const w = watch(page); await boot(page); await newGame(page);
+  await page.evaluate(botCode()); expect(await page.evaluate(() => window.__bot.step(0))).toBe('');
+  const parents = () => page.evaluate(() => { const m = (window as any).__mira; m.ui.close(); m.ui.openParents(() => m.ui.openPause()); });
+  const state = () => page.evaluate(() => { const s = (window as any).__mira.sim; return { pct: s.percent(), o1: s.qs.o1, o2: s.qs.o2 ?? 0, open2: !!s.flags.open2 }; });
+  const before = await state(); expect(before.o1).toBe(-1); expect(before.open2).toBe(false);
+  await parents();
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.getByText('Сохранить в файл').click()]);
+  const path = (await dl.path())!; expect(dl.suggestedFilename()).toMatch(/\.json$/); expect(readFileSync(path, 'utf8').length).toBeGreaterThan(200);
+  expect(await page.evaluate(() => window.__bot.step(1))).toBe(''); const mid = await state(); expect(mid.open2).toBe(true);
+  await parents();
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByText('Загрузить из файла').click()]);
+  await chooser.setFiles(path); await page.getByText('Заменить', { exact: true }).click();
+  await expect(page.getByText('Сохранение загружено.')).toBeVisible({ timeout: 20_000 }); await shot(page, '13-import');
+  expect(await state()).toEqual(before);
+  expect(w.errors).toEqual([]);
+});

@@ -13,19 +13,21 @@ const TOD: Record<string, TodDef> = {
   morning: { top: 0x74b4ea, hor: 0xffe6c8, sun: 0xfff0d6, si: 2.3, dir: [0.55, 0.5, 0.4], hs: 0xd6eaff, hg: 0xb8a888, hi: 1.25, fog: 0xf6e8d6, fn: 70, ff: 300, win: 0.15, lamp: 0, stars: 0, cloud: 0xffffff, water: 0x58b0d0 },
   day: { top: 0x3f9bea, hor: 0xcdeaff, sun: 0xffffff, si: 2.7, dir: [0.35, 0.8, 0.3], hs: 0xdff0ff, hg: 0xb8b090, hi: 1.3, fog: 0xd6ecfa, fn: 90, ff: 340, win: 0, lamp: 0, stars: 0, cloud: 0xffffff, water: 0x4aa8d4 },
   afternoon: { top: 0x5a9fe0, hor: 0xffe8c0, sun: 0xffe2b0, si: 2.5, dir: [-0.55, 0.55, 0.35], hs: 0xe6ecff, hg: 0xc0a880, hi: 1.2, fog: 0xf4e4c6, fn: 80, ff: 320, win: 0.1, lamp: 0, stars: 0, cloud: 0xfff4e0, water: 0x52a8c8 },
-  fog: { top: 0xaab8c2, hor: 0xc8d0d4, sun: 0xdfe6ea, si: 0.7, dir: [0.2, 0.9, 0.2], hs: 0xdde4ea, hg: 0x9aa0a4, hi: 1.7, fog: 0xc6ced2, fn: 6, ff: 52, win: 0.7, lamp: 0.8, stars: 0, cloud: 0xc8d0d4, water: 0x7a9aa4 },
+  fog: { top: 0xaab8c2, hor: 0xc8d0d4, sun: 0xdfe6ea, si: 0.7, dir: [0.2, 0.9, 0.2], hs: 0xdde4ea, hg: 0x9aa0a4, hi: 1.7, fog: 0xc6ced2, fn: 9, ff: 72, win: 0.7, lamp: 0.8, stars: 0, cloud: 0xc8d0d4, water: 0x7a9aa4 },
   sunset: { top: 0x5a5fae, hor: 0xff9e5e, sun: 0xff9a50, si: 2.2, dir: [-0.8, 0.28, 0.3], hs: 0xc0a8e0, hg: 0x8a6a5a, hi: 1.0, fog: 0xf0a878, fn: 60, ff: 280, win: 0.9, lamp: 0.6, stars: 0.15, cloud: 0xffc0a0, water: 0x7a7ab0 },
-  evening: { top: 0x10163a, hor: 0x3a4080, sun: 0x8fa8ff, si: 1.0, dir: [0.4, 0.7, -0.4], hs: 0x6070c0, hg: 0x2a2a48, hi: 1.05, fog: 0x283060, fn: 45, ff: 240, win: 1.5, lamp: 1, stars: 1, cloud: 0x4a5088, water: 0x2a3a78 },
-  festival: { top: 0x161a48, hor: 0x6a4a98, sun: 0xa8b0ff, si: 1.1, dir: [0.4, 0.7, -0.4], hs: 0x8078d0, hg: 0x4a3a58, hi: 1.25, fog: 0x3a3070, fn: 50, ff: 260, win: 1.8, lamp: 1.2, stars: 1, cloud: 0x5a5098, water: 0x3a3a88 },
+  evening: { top: 0x10163a, hor: 0x3a4080, sun: 0x8fa8ff, si: 1.25, dir: [0.4, 0.7, -0.4], hs: 0x7888d8, hg: 0x3a3a60, hi: 1.55, fog: 0x283060, fn: 45, ff: 240, win: 1.5, lamp: 1, stars: 1, cloud: 0x4a5088, water: 0x2a3a78 },
+  festival: { top: 0x161a48, hor: 0x6a4a98, sun: 0xa8b0ff, si: 1.3, dir: [0.4, 0.7, -0.4], hs: 0x9088e0, hg: 0x5a4a68, hi: 1.65, fog: 0x3a3070, fn: 50, ff: 260, win: 1.8, lamp: 1.2, stars: 1, cloud: 0x5a5098, water: 0x3a3a88 },
 };
 const LEVELS = [{ pr: 2, sh: 2048 }, { pr: 1.5, sh: 2048 }, { pr: 1.5, sh: 1024 }, { pr: 1.25, sh: 1024 }, { pr: 1, sh: 0 }];
 export type Quality = 'auto' | 'high' | 'low';
 export interface Cine { at: V3; yaw: number; dist: number; pitch: number }
 
+const fogToBlack = <T extends THREE.Material>(m: T): T => { m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <fog_fragment>', '#ifdef USE_FOG\n gl_FragColor.rgb *= 1.0 - smoothstep(fogNear, fogFar, vFogDepth);\n#endif'); }; return m; };
+
 export class Gfx {
   renderer: THREE.WebGLRenderer; scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(52, 1.6, 0.15, 1400);
   M: EMats & { glass: THREE.MeshLambertMaterial; opaque: THREE.MeshLambertMaterial; lit: THREE.MeshLambertMaterial };
-  ents: EntViews; fx: Particles; yaw = 0.6; pitch = 0.42; cine: Cine | null = null; lightsOn = false; inside = false;
+  ents: EntViews; fx: Particles; yaw = 0.6; pitch = 0.26; cine: Cine | null = null; lightsOn = false; inside = false;
   private sun = new THREE.DirectionalLight(0xffffff, 2.5); private hemi = new THREE.HemisphereLight(0xffffff, 0x888888, 1.2); private sky: THREE.Mesh; private skyU: any; private water: THREE.Mesh; private waterU = { uT: { value: 0 } };
   private cond: CondMesh[] = []; private hollow: HollowView[] = []; private lampPts: THREE.Points[] = []; private pools: THREE.Mesh[] = []; private garland: THREE.Points[] = []; private clouds: THREE.Group;
   private cur: Record<string, any> = {}; private tgt: TodDef = TOD.morning; private todName = 'morning'; private condT = 0; private fwT = 0;
@@ -34,7 +36,7 @@ export class Gfx {
 
   constructor(public canvas: HTMLCanvasElement, private sim: Sim) {
     const r = (this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', alpha: false, stencil: false }));
-    r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.localClippingEnabled = true; r.outputColorSpace = THREE.SRGBColorSpace; r.info.autoReset = true;
+    r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.localClippingEnabled = true; r.outputColorSpace = THREE.SRGBColorSpace; r.info.autoReset = true;
     const glowTex = glowTexture();
     const opaque = new THREE.MeshLambertMaterial({ vertexColors: true }); const lit = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0xffc468, emissiveIntensity: 0 });
     const glass = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.32, depthWrite: false });
@@ -60,14 +62,14 @@ export class Gfx {
       const dv = buildDistrict(d, this.M, (x, z) => sim.w.cellAt(x, z)); sc.add(dv.group); this.cond.push(...dv.cond); this.hollow.push(...dv.hollow);
       if (dv.lamps.length) {
         const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.Float32BufferAttribute(dv.lamps.flat(), 3));
-        const pts = new THREE.Points(pg, new THREE.PointsMaterial({ map: glowTex, size: 5.5, sizeAttenuation: true, color: 0xffcf80, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending })); pts.renderOrder = 7; pts.visible = false; sc.add(pts); this.lampPts.push(pts);
+        const pts = new THREE.Points(pg, fogToBlack(new THREE.PointsMaterial({ map: glowTex, size: 5.5, sizeAttenuation: true, color: 0xffcf80, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }))); pts.renderOrder = 7; pts.visible = false; sc.add(pts); this.lampPts.push(pts);
         const pool = new GB(); for (const l of dv.lamps) { const y = l[1] - 3.85 + 0.04; for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2, b = ((i + 1) / 12) * Math.PI * 2; pool.tri([l[0], y, l[2]], [l[0] + Math.sin(a) * 5.5, y, l[2] + Math.cos(a) * 5.5], [l[0] + Math.sin(b) * 5.5, y, l[2] + Math.cos(b) * 5.5], 0); } }
         const geo = pool.geo(); const col = geo.attributes.color as THREE.BufferAttribute; for (let i = 0; i < col.count; i += 3) col.setXYZ(i, 0.5, 0.36, 0.16);
-        const pm = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })); pm.visible = false; pm.renderOrder = 3; sc.add(pm); this.pools.push(pm);
+        const pm = new THREE.Mesh(geo, fogToBlack(new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }))); pm.visible = false; pm.renderOrder = 3; sc.add(pm); this.pools.push(pm);
         // праздничные гирлянды между соседними фонарями
         const gp: number[] = [], gc: number[] = []; const cols = [[1, 0.35, 0.3], [1, 0.8, 0.3], [0.3, 0.7, 1], [0.45, 0.9, 0.45], [1, 0.55, 0.75]];
         for (let i = 0; i < dv.lamps.length; i++) for (let j = i + 1; j < dv.lamps.length; j++) { const A = dv.lamps[i], B = dv.lamps[j]; const L = Math.hypot(A[0] - B[0], A[2] - B[2]); if (L > 24 || L < 4) continue; const n = Math.round(L / 0.9); for (let k = 1; k < n; k++) { const t = k / n; gp.push(A[0] + (B[0] - A[0]) * t, A[1] - 0.2 - Math.sin(t * Math.PI) * 1.1, A[2] + (B[2] - A[2]) * t); gc.push(...cols[k % 5]); } }
-        if (gp.length) { const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.Float32BufferAttribute(gp, 3)); gg.setAttribute('color', new THREE.Float32BufferAttribute(gc, 3)); const g = new THREE.Points(gg, new THREE.PointsMaterial({ map: glowTex, size: 0.9, sizeAttenuation: true, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); g.visible = false; g.renderOrder = 7; sc.add(g); this.garland.push(g); }
+        if (gp.length) { const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.Float32BufferAttribute(gp, 3)); gg.setAttribute('color', new THREE.Float32BufferAttribute(gc, 3)); const g = new THREE.Points(gg, fogToBlack(new THREE.PointsMaterial({ map: glowTex, size: 0.9, sizeAttenuation: true, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }))); g.visible = false; g.renderOrder = 7; sc.add(g); this.garland.push(g); }
       }
     }
     // дальние холмы и облака
@@ -115,12 +117,15 @@ export class Gfx {
   /** Мировая точка → координаты на экране в пикселях CSS. */
   project(p: V3, out: { x: number; y: number; on: boolean; behind: boolean }) { const v = this.v.set(p[0], p[1], p[2]).project(this.camera); out.behind = v.z > 1; out.x = (v.x * 0.5 + 0.5) * this.w; out.y = (-v.y * 0.5 + 0.5) * this.h; out.on = !out.behind && v.x > -1 && v.x < 1 && v.y > -1 && v.y < 1; return out; }
   swapFly() { this.swapT = 0.4; }
+  /** Мгновенный перенос камеры к точке сценки. */
+  cut() { if (this.cine) { this.ct.set(this.cine.at[0], this.cine.at[1], this.cine.at[2]); this.dist = this.cine.dist; } }
+  get eye() { return this.camera.position; }
   snapCamera() { const h = this.sim.cur; this.ct.set(h.x, h.y + (h.who === 'cat' ? 0.55 : 1.1), h.z); this.dist = h.who === 'cat' ? 4.8 : 6.4; }
   burst(kind: Parameters<Particles['burst']>[0], p: V3, col?: number, n?: number) { this.fx.burst(kind, p[0], p[1], p[2], col, n); }
   private camRay(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, max: number): number {
     let best = max; const mx = ox + dx * max * 0.5, mz = oz + dz * max * 0.5;
     for (const b of this.sim.w.near(mx, mz, max * 0.5 + 1)) {
-      if (b.g !== 'w' || b.gable) continue; if (b.y1 - b.y0 < 1.3 && (b.x1 - b.x0) * (b.z1 - b.z0) < 6) continue;
+      if (b.g !== 'w' || b.gable) continue; if ((b.y1 - b.y0 < 1.3 && (b.x1 - b.x0) * (b.z1 - b.z0) < 6) || Math.min(b.x1 - b.x0, b.z1 - b.z0) < 0.75) continue;
       let t0 = 0, t1 = best; const o = [ox, oy, oz], d = [dx, dy, dz], lo = [b.x0 - 0.2, b.y0, b.z0 - 0.2], hi = [b.x1 + 0.2, b.y1 + 0.15, b.z1 + 0.2]; let ok = true;
       for (let i = 0; i < 3; i++) { if (Math.abs(d[i]) < 1e-6) { if (o[i] < lo[i] || o[i] > hi[i]) { ok = false; break; } } else { let a = (lo[i] - o[i]) / d[i], c = (hi[i] - o[i]) / d[i]; if (a > c) { const s = a; a = c; c = s; } if (a > t0) t0 = a; if (c < t1) t1 = c; if (t0 > t1) { ok = false; break; } } }
       if (ok && t0 < best) best = t0;
@@ -131,18 +136,19 @@ export class Gfx {
     const sim = this.sim, h = sim.cur, cam = this.camera; this.time += dt; this.autoQuality(dtReal);
     // внутри ли герой пустотелого дома
     let clip: { x0: number; z0: number; x1: number; z1: number; y: number } | null = null; this.inside = false;
-    for (const hv of this.hollow) { const b = hv.b; const ins = !this.cine && h.x > b.x0 && h.x < b.x1 && h.z > b.z0 && h.z < b.z1 && h.y < hv.H - 0.4 && h.y > -0.2; hv.plane.constant = ins ? h.y + 2.25 : 1e6; if (ins) { this.inside = true; clip = { x0: b.x0, z0: b.z0, x1: b.x1, z1: b.z1, y: h.y + 2.25 }; } }
+    const fx = this.cine ? this.cine.at[0] : h.x, fy = this.cine ? this.cine.at[1] - 0.6 : h.y, fz = this.cine ? this.cine.at[2] : h.z; this.ents.marksOn = !this.cine;
+    for (const hv of this.hollow) { const b = hv.b; const ins = fx > b.x0 && fx < b.x1 && fz > b.z0 && fz < b.z1 && fy < hv.H - 0.4 && fy > -0.7; hv.plane.constant = ins ? Math.max(0, fy) + 2.25 : 1e6; if (ins) { this.inside = true; clip = { x0: b.x0, z0: b.z0, x1: b.x1, z1: b.z1, y: Math.max(0, fy) + 2.25 }; } }
     if ((this.condT -= dt) <= 0) { this.condT = 0.2; for (const c of this.cond) c.obj.visible = evalExpr(c.when, sim.flags); }
     // камера
     this.yaw -= look.dx; this.pitch = Math.max(-0.2, Math.min(1.3, this.pitch + look.dy));
     let ty = this.yaw, tp = this.pitch, td = h.who === 'cat' ? 4.8 : 6.4; const want = this.v;
-    if (this.cine) { want.set(this.cine.at[0], this.cine.at[1], this.cine.at[2]); ty = this.cine.yaw; tp = this.cine.pitch; td = this.cine.dist; }
+    if (this.cine) { want.set(this.cine.at[0], this.cine.at[1], this.cine.at[2]); ty = this.cine.yaw; tp = this.cine.pitch; td = this.cine.dist; if (this.inside) { tp = Math.max(tp, 0.95); td = Math.max(td, 6.5); } }
     else { want.set(h.x, h.y + (h.who === 'cat' ? 0.55 : 1.1), h.z); if (this.inside) { tp = Math.max(tp, 1.08); td = 8.5; } }
     this.swapT = Math.max(0, this.swapT - dt); const k = 1 - Math.exp(-dt * (this.cine ? 3 : this.swapT > 0 ? 7 : 16)); this.ct.lerp(want, k);
     const cp = Math.cos(tp), dx = Math.sin(ty) * cp, dy = Math.sin(tp), dz = Math.cos(ty) * cp;
     let d = td; if (!this.inside && !this.cine) d = Math.max(1.3, this.camRay(this.ct.x, this.ct.y, this.ct.z, dx, dy, dz, td) - 0.35);
     this.dist += (d - this.dist) * Math.min(1, dt * (d < this.dist ? 18 : 3.5));
-    cam.position.set(this.ct.x + dx * this.dist, Math.max(this.ct.y + dy * this.dist, 0.25), this.ct.z + dz * this.dist); cam.lookAt(this.ct.x, this.ct.y + (this.cine ? 0 : 0.25), this.ct.z);
+    cam.position.set(this.ct.x + dx * this.dist, Math.max(this.ct.y + dy * this.dist, 0.25), this.ct.z + dz * this.dist); cam.lookAt(this.ct.x, this.ct.y + (this.cine || this.inside ? 0 : 0.6 * Math.max(0, Math.min(1, (this.dist - 1.6) / 2.5))), this.ct.z);
     // солнце и тень следуют за героем
     this.applyTod(dt); const sd = this.cur.dir as THREE.Vector3; const sx = Math.round(this.ct.x / 2) * 2, sz = Math.round(this.ct.z / 2) * 2;
     this.sun.target.position.set(sx, this.ct.y, sz); this.sun.position.set(sx + sd.x * 110, this.ct.y + sd.y * 110, sz + sd.z * 110); this.sun.target.updateMatrixWorld();

@@ -104,7 +104,7 @@ const pose = (): Pose => ({ state: 'move', speed: 0, ground: true, vy: 0, carry:
 export class EntViews {
   group = new THREE.Group(); private views: View[] = []; private movers: { st: MoverState; obj: THREE.Object3D; spin?: THREE.Object3D }[] = []; private wheel: { obj: THREE.Object3D; id: string }[] = [];
   mira: Rig; cat: Rig; private mp = pose(); private cp = pose(); private carried = new THREE.Group(); private itemViews = new Map<string, View>(); private wearKey = '';
-  spirit: THREE.Group; beacon: THREE.Mesh; private markTex: Record<string, THREE.Texture> = {};
+  spirit: THREE.Group; beacon: THREE.Mesh; marksOn = true; private markTex: Record<string, THREE.Texture> = {};
   constructor(private sim: Sim, private M: EMats, private fx: Particles) {
     this.mira = miraRig(M); this.cat = mrakRig(M); this.group.add(this.mira.root, this.cat.root, this.carried);
     this.markTex.mira = this.icon('mira'); this.markTex.cat = this.icon('cat'); this.markTex.any = this.icon('any');
@@ -192,7 +192,7 @@ export class EntViews {
       if (e.t === 'spark' || e.t === 'pick') vis = vis && !got;
       if (e.t === 'pot') st = got; if (e.t === 'biglight') st = !!f[`o${e.o.n}.done`] || lightsOn; if (e.t === 'spirit') vis = false; if (e.t === 'photo') vis = vis && (e.o.grp === 'bird');
       if (e.t === 'latch' && e.o.look === 'gull' && st) vis = false;
-      if (v.mark) { const u = !far && sim.shown(e) && dx * dx + dz * dz < 500 && !(e.t === 'photo' && got) && !(e.t === 'pot') && !(e.t === 'nap') && (e.t === 'npc' ? this.npcBusy(e) : !!sim.usable(e, e.who === 'cat' ? sim.cat : e.who === 'mira' ? sim.mira : a) || (e.t === 'push' && !st)); v.mark.visible = u; if (u) { const it = sim.items[e.id]; const ip = it && it.s >= 1 ? sim.itemPos(e.id) : e.p; const hh = e.t === 'npc' ? (v.rig?.height ?? 1.7) + 0.45 : e.t === 'photo' ? 1.9 : 0.75; v.mark.position.set(ip[0], ip[1] + hh + Math.sin(time * 2.4 + v.t) * 0.06, ip[2]); const near = Math.hypot(ip[0] - a.x, ip[2] - a.z); const mine = e.who === 'any' || e.who === a.who; v.mark.scale.setScalar((mine ? 0.5 : 0.36) * Math.min(1.6, Math.max(1, near / 9))); (v.mark.material as THREE.SpriteMaterial).opacity = mine ? 1 : 0.6; } }
+      if (v.mark) { const u = !far && this.marksOn && sim.shown(e) && dx * dx + dz * dz < 500 && !(e.t === 'photo' && got) && !(e.t === 'pot') && !(e.t === 'nap') && (e.t === 'npc' ? this.npcBusy(e) : !!sim.usable(e, e.who === 'cat' ? sim.cat : e.who === 'mira' ? sim.mira : a) || (e.t === 'push' && !st)); v.mark.visible = u; if (u) { const it = sim.items[e.id]; const ip = it && it.s >= 1 ? sim.itemPos(e.id) : e.p; const hh = e.t === 'npc' ? (v.rig?.height ?? 1.7) + 0.45 : e.t === 'photo' ? 1.9 : 0.75; v.mark.position.set(ip[0], ip[1] + hh + Math.sin(time * 2.4 + v.t) * 0.06, ip[2]); const near = Math.hypot(ip[0] - a.x, ip[2] - a.z); const mine = e.who === 'any' || e.who === a.who; v.mark.scale.setScalar((mine ? 0.5 : 0.36) * Math.min(1.6, Math.max(1, near / 9))); (v.mark.material as THREE.SpriteMaterial).opacity = mine ? 1 : 0.6; } }
       r.visible = vis; if (!vis) continue;
       v.t += dt;
       if (v.on) v.on.visible = st; if (v.off) v.off.visible = !st;

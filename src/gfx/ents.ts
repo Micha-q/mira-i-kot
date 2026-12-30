@@ -207,7 +207,7 @@ export class EntViews {
     };
     for (const [h, rig, p] of [[sim.mira, this.mira, this.mp], [sim.cat, this.cat, this.cp]] as const) {
       rig.root.visible=h===sim.cur || !occludes(h.x,h.y,h.z,rig.height,h.who==='cat'?.24:.42);
-      rig.root.position.set(h.x, h.y, h.z); rig.root.rotation.set(0, h.yaw, 0); p.state = h.state; p.speed = h.speed; p.ground = h.ground || h.state !== 'move'; p.vy = h.vy; p.carry = !!h.carry; p.act = h.actT; p.time = time; p.sit = h.state === 'sit' || (h.who === 'cat' && h !== sim.cur && h.mode === 'wait' && h.speed < 0.1 && h.ground); p.air=h.air; p.prep=h.prep/(h.speed>3.2?.05:.1);
+      rig.root.position.set(h.x, h.y, h.z); rig.root.rotation.set(0, h.yaw, 0); p.state = h.state; p.speed = h.speed; p.ground = h.ground || h.state !== 'move'; p.vy = h.vy; p.carry = !!h.carry; p.act = h.actT; p.time = time; p.sit = h.state === 'sit' || (h.who === 'cat' && h !== sim.cur && h.mode === 'wait' && h.speed < 0.1 && h.ground); p.air=h.air; p.prep=h.prep/(h.speed>3.2?.05:.1); if(h.who==='cat'){const o=sim.mira,ox=o.x-h.x,oz=o.z-h.z,od=Math.hypot(ox,oz);if(od>.7&&od<9&&h.aim<=0){let a=Math.atan2(ox,oz)-h.yaw;a=Math.atan2(Math.sin(a),Math.cos(a));p.look=Math.abs(a)<2.2?a:undefined;}else p.look=undefined;}
       const floor=sim.w.support(h.who,h.x,h.z,h.r,h.y,.001,{y:0,box:null,wire:false});
       p.clearance=Math.max(0,h.y-floor.y);
       const shadow=this.contact[h.who];

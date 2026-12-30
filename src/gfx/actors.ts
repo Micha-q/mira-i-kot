@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { SkinCat, SkinHuman, hasCat, hasChar } from './chars';
 import { GB, mix, shade } from './gb';
 
-export interface Pose { state: string; speed: number; ground: boolean; vy: number; carry: boolean; act: number; sit?: boolean; time: number; climbV?: number; wave?: boolean; clearance?: number; air?: number; prep?: number }
+export interface Pose { state: string; speed: number; ground: boolean; vy: number; carry: boolean; act: number; sit?: boolean; time: number; climbV?: number; wave?: boolean; clearance?: number; air?: number; prep?: number; idle?: string; idleT?: number; look?: number }
 export interface ActorMats { body: THREE.Material; cat: THREE.Material; glow: THREE.Material }
 export interface Rig { root: THREE.Group; update(dt: number, p: Pose): void; height: number; setWear?(hat: Wear | null, neck: Wear | null, jacket: number | null, w?: Record<string,string>): void }
 export interface Wear { shape: string; col: number }

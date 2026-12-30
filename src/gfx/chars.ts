@@ -1,6 +1,7 @@
 // Готовые модели героев и жителей со скелетом: Мира, Мрак, люди и коты.
 // Движения ходьбы, бега и покоя взяты из готовых наборов; лазание, прыжок, сидение и ношение
 // задаются позами костей поверх них, чтобы совпадать с игровой физикой.
+import { IDLE_DUR, IdleBrain, SEATED, floorPose, standAdd, type IdleKind, type PoseMap } from './catidle';
 import { see } from './see';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -124,28 +125,32 @@ export interface CatOpt { s: number; coat?: string; glow?: boolean; hat?: Wear; 
 let furMat: THREE.MeshStandardMaterial | null = null;
 
 /** Кот со скелетом и готовыми движениями: шаг, рысь, бег, удар лапой; сидит, спит и лезет позами костей. */
+/** Пропорции Мрака: голова и лапы крупнее, корпус короче, как у подростка-котёнка. Уличные коты остаются взрослыми. */
+export const CAT_ADULT={head:1.11/1,wide:1.26,long:1.55,paw:1};
+export const CAT_TUNE={head:1.28,wide:1.29,long:1.42,paw:1.2};
 export class SkinCat implements Rig {
   root = new THREE.Group(); height: number;
   private model: THREE.Object3D; private B: Record<string, THREE.Bone>; private mixer: THREE.AnimationMixer; private act: Record<string, THREE.AnimationAction> = {};
-  private hatG = new THREE.Group(); private neckG = new THREE.Group(); private wt: Record<string, number> = { Idle: 1, LookAround: 0, Walk: 0, Trot: 0, Run: 0, Attack: 0, Jump: 0 };
-  private wP = 0; private st = ''; private look = 3 + Math.random() * 6; private lookOn = 0; private ph = Math.random() * 6; private hip0: THREE.Vector3; private sc: number;
+  private hatG = new THREE.Group(); private neckG = new THREE.Group(); private wt: Record<string, number> = { Idle: 1, LookAround: 0, Eat: 0, Call: 0, Walk: 0, Trot: 0, Run: 0, Attack: 0, Jump: 0 };
+  private wP = 0; private st = ''; private brain = new IdleBrain(); private fk: IdleKind = 'sit'; private fkT = 0; private sm: PoseMap = {}; private smSt = ''; private smH = new THREE.Vector3(); private add: PoseMap = {}; private lookY = 0; private ph = Math.random() * 6; private hip0: THREE.Vector3; private sc: number;
   private eyelids?:number[];private blink=2.8;
-  private motion: CatMotion; private airT=0; private stride=0;
+  private motion: CatMotion; private airT=0; private stride=0; private long=1.55;
   private rest: {joint:THREE.Bone;rot:THREE.Quaternion;pos:THREE.Vector3}[]=[];
   private pose: Record<string, [number, number, number]> = {}; private hipT = new THREE.Vector3();
   constructor(private o: CatOpt, private M: ActorMats) {
     const md=LIB.cat!; this.sc=1.03*o.s; this.height=.38*o.s; this.model=cloneSkinned(md.scene);
-    this.model.scale.set(1.26*o.s,this.sc,1.55*o.s); this.root.add(this.model); this.B=bones(this.model);
-    this.B.Head.scale.set(1.11,1.11,.99); if(!o.coat)whiskers(this.B.Head); this.hip0=this.B.Hips.position.clone(); this.motion=new CatMotion(this.B);
+    const tn=o.coat?CAT_ADULT:CAT_TUNE; this.long=tn.long;
+    this.model.scale.set(tn.wide*o.s,this.sc,tn.long*o.s); this.root.add(this.model); this.B=bones(this.model);
+    this.B.Head.scale.set(tn.head,tn.head,tn.head*.9); for(const n of ['FrontLeft','FrontRight','HindLeft','HindRight']){this.B[n+'Foot']?.scale.setScalar(tn.paw);} if(!o.coat)whiskers(this.B.Head); this.hip0=this.B.Hips.position.clone(); this.motion=new CatMotion(this.B);
     this.model.traverse((ob) => { const m = ob as THREE.SkinnedMesh; if (!m.isSkinnedMesh) return; const src = m.material as THREE.MeshStandardMaterial;
       this.eyelids=m.morphTargetInfluences;
       if (!o.coat) { // чёрная шерсть Мрака: мягкий отлив по краю и блики от солнца
         if (!furMat) {
-          furMat = new THREE.MeshStandardMaterial({ map:src.map, normalMap:src.normalMap, normalScale:new THREE.Vector2(.78,.78), roughness:.83, metalness:0, emissiveMap:src.emissiveMap, emissive:0xffffff, emissiveIntensity:.23 });
+          furMat = new THREE.MeshStandardMaterial({ map:src.map, normalMap:src.normalMap, normalScale:new THREE.Vector2(.78,.78), roughness:.83, metalness:0, emissiveMap:src.emissiveMap, emissive:0xffffff, emissiveIntensity:.36 });
           furMat.onBeforeCompile = sh => { see(sh);
             sh.fragmentShader=sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
               float edge = pow(max(0.,1.0-abs(dot(normalize(normal),normalize(vViewPosition)))),2.7);
-              totalEmissiveRadiance += vec3(.0016,.0014,.002)+vec3(.030,.033,.046)*edge;
+              totalEmissiveRadiance += vec3(.0026,.0024,.0034)+vec3(.058,.064,.088)*edge;
             `);
           };
         }
@@ -163,23 +168,30 @@ export class SkinCat implements Rig {
   }
   update(dt: number, p: Pose) {
     const B = this.B, sp = p.speed, k = Math.min(1, dt * 9), w = this.wt, A = this.act;
-    const st = p.state === 'sleep' ? 'sleep' : p.sit ? 'sit' : p.state === 'climb' ? 'climb' : p.state === 'mantle' ? 'climb' : '';
+    const st0 = p.state === 'sleep' ? 'sleep' : p.sit ? 'sit' : p.state === 'climb' ? 'climb' : p.state === 'mantle' ? 'climb' : '';
+    const air0 = !p.ground && !st0, calm = sp <= 0.2 && !air0 && (st0 === '' || st0 === 'sit') && p.act <= 0 && !(p.prep! > 0) && p.state !== 'hold';
+    // Чем кот занят в покое: выбирает сам, в мастерской задаётся снаружи.
+    let ik: IdleKind = this.brain.update(dt, calm, st0 === 'sit', Math.random), it = this.brain.t; if (p.idle !== undefined) { ik = p.idle as IdleKind; it = p.idleT ?? 0; }
+    const floor = ik === 'sit' || ik === 'loaf' || ik === 'nap' || SEATED.includes(ik); if (floor) { this.fk = ik; this.fkT = it; } else if (st0 === 'sit') { this.fk = 'sit'; this.fkT = 0; }
+    const st = st0 || (floor ? 'sit' : '');
     const air = !p.ground && !st, mv = sp > 0.2 && !st && !air; const v = sp / this.o.s;
     // --- готовые движения ---
-    this.look -= dt; if (this.look < 0) { this.lookOn = this.lookOn ? 0 : 1; this.look = this.lookOn ? 5 : 4 + Math.random() * 8; if (this.lookOn && A.LookAround) A.LookAround.time = 0; }
+    const clip = ik === 'look' ? 'LookAround' : ik === 'sniff' ? 'Eat' : ik === 'meow' ? 'Call' : '';
     const run = sstep(2.05, 2.86, v), trot = sstep(.69, 1.1, v) * (1 - run), walk = 1 - run - trot, atk = p.act > 0 ? 1 : 0;
-    const T: Record<string, number> = { Idle: !mv && !air && !this.lookOn ? 1 : 0, LookAround: !mv && !air && this.lookOn ? 1 : 0, Walk: mv ? walk : 0, Trot: mv ? trot : 0, Run: mv ? run : 0, Jump: air ? 1 : 0, Attack: 0 };
+    const T: Record<string, number> = { Idle: !mv && !air && !clip ? 1 : 0, LookAround: clip === 'LookAround' ? 1 : 0, Eat: clip === 'Eat' ? 1 : 0, Call: clip === 'Call' ? 1 : 0, Walk: mv ? walk : 0, Trot: mv ? trot : 0, Run: mv ? run : 0, Jump: air ? 1 : 0, Attack: 0 };
     if (atk && !air) { for (const n in T) T[n] *= 0.15; T.Attack = 1; }
     for (const n in w) { w[n] = ease(w[n], T[n], n === 'Jump' || n === 'Attack' ? Math.min(1, dt * 16) : k); A[n]?.setEffectiveWeight(w[n]); }
     // Дистанция шага из траектории пальцев (в локальных метрах за цикл).
-    const metres=1.55*(.22*walk+.39*trot+.77*run);
-    if(mv)this.stride=(this.stride+dt*Math.min(4.45,v/metres))%1;
+    const metres=this.long*(.187*walk+.338*trot+.585*run);
+    if(mv)this.stride=(this.stride+dt*Math.min(5.1,v/metres))%1;
     this.blink-=dt;
     if(this.blink<-.12)this.blink=2.55+Math.random()*4;
-    if(this.eyelids)this.eyelids[0]=st==='sleep'?1:air?0:sstep(0,1,1-Math.abs(this.blink)/.105);
+    const nap=st0==='sleep'||(st==='sit'&&this.fk==='nap'),doze=st==='sit'&&this.fk==='loaf'?.42+.3*sstep(.55,1,Math.sin(p.time*.7)):0;
+    if(this.eyelids)this.eyelids[0]=nap?1:air?0:doze?doze:sstep(0,1,1-Math.abs(this.blink)/.105);
     for(const name of ['Walk','Trot','Run']) { const a=A[name]; if(a){a.timeScale=0;a.time=this.stride*a.getClip().duration;} }
     this.airT=air?this.airT+dt:0;
     if(A.Jump) { A.Jump.timeScale=0; A.Jump.time=jumpPhase(p.vy,p.air??this.airT,p.clearance??2)*A.Jump.getClip().duration; }
+    if (clip && A[clip]) { const a = A[clip], d = a.getClip().duration; a.timeScale = 0; a.time = Math.min(d - 0.01, (it / IDLE_DUR[ik]) * d); }
     if (A.Attack) { A.Attack.timeScale = 0; A.Attack.time = A.Attack.getClip().duration * (0.3 + 0.25 * (0.5 + 0.5 * Math.sin(p.act * 16))); }
     // Смеситель может не переписать неизменившуюся кость. Убираем поправки
     // прошлого кадра до смешивания, в том числе во время паузы и в полёте.
@@ -191,18 +203,25 @@ export class SkinCat implements Rig {
     if (st) { this.st = st; this.ph += dt * (st === 'climb' ? 9 : 0); }
     this.wP = ease(this.wP, st ? 1 : 0, Math.min(1, dt * (st ? 10 : 7))); const wp = this.wP;
     if (wp > 0.002) { const P = this.pose; for (const n in P) delete P[n]; const h = this.hip0; let hy = h.y, hz = h.z, hx = 0;
-      if (this.st === 'sit') { const br = Math.sin(p.time * 1.7) * 0.01; hy = 0.085; hz = h.z + 0.02; P.Hips = [-0.92, 0, 0]; P.Spine = [-0.1 + br, 0, 0]; P.Chest = [0.22, 0, 0]; P.Neck = [0.5, 0, 0]; P.Head = [0.38 + br, Math.sin(p.time * 0.45) * 0.3, 0];
-        for (const s of ['Left', 'Right']) { P[`Front${s}UpperLeg`] = [0.86, 0, 0]; P[`Front${s}LowerLeg`] = [0.06, 0, 0]; P[`Front${s}Foot`] = [-0.08, 0, 0]; P[`Front${s}Toes`] = [0, 0, 0]; P[`Hind${s}UpperLeg`] = [-0.62, 0, s === 'Left' ? -0.3 : 0.3]; P[`Hind${s}LowerLeg`] = [2.35, 0, 0]; P[`Hind${s}Foot`] = [-1.5, 0, 0]; P[`Hind${s}Toes`] = [0.5, 0, 0]; }
-        P.Tail1 = [1.25, 0.5, 0]; P.Tail2 = [0.25, 0.7, 0]; P.Tail3 = [0, 0.7 + Math.sin(p.time * 1.3) * 0.25, 0]; }
-      else if (this.st === 'sleep') { const br = Math.sin(p.time * 1.2) * 0.012; hy = 0.058 + br * 0.2; P.Hips = [0.02, 0.5, 0]; P.Spine = [0.05 + br, -0.5, 0]; P.Chest = [0.05, -0.55, 0]; P.Neck = [0.25, -0.55, 0]; P.Head = [0.3, -0.5, 0.2];
-        for (const s of ['Left', 'Right']) { P[`Front${s}UpperLeg`] = [-1.25, 0, 0]; P[`Front${s}LowerLeg`] = [2.3, 0, 0]; P[`Front${s}Foot`] = [-1.9, 0, 0]; P[`Front${s}Toes`] = [0, 0, 0]; P[`Hind${s}UpperLeg`] = [-1.3, 0, s === 'Left' ? -0.35 : 0.35]; P[`Hind${s}LowerLeg`] = [2.5, 0, 0]; P[`Hind${s}Foot`] = [-1.45, 0, 0]; P[`Hind${s}Toes`] = [0.3, 0, 0]; }
-        P.Tail1 = [0.9, 1.0, 0]; P.Tail2 = [0, 1.1, 0]; P.Tail3 = [0, 1.0, 0]; }
+      if (this.st !== 'climb') { const f = floorPose(P, this.st === 'sleep' ? 'nap' : this.fk, p.time, this.fkT, h.z); hx = f[0]; hy = f[1]; hz = f[2]; }
       else { const q = Math.sin(this.ph), c = Math.cos(this.ph); hy = 0.2; hz = h.z - 0.1; P.Hips = [-1.42, 0, 0]; P.Spine = [0.05, 0, q * 0.06]; P.Chest = [0.05, 0, 0]; P.Neck = [0.35, 0, 0]; P.Head = [0.5, 0, 0];
         P.FrontLeftUpperLeg = [-0.9 + q * 0.5, 0, 0]; P.FrontRightUpperLeg = [-0.9 - q * 0.5, 0, 0]; P.FrontLeftLowerLeg = [0.5 - q * 0.3, 0, 0]; P.FrontRightLowerLeg = [0.5 + q * 0.3, 0, 0];
         P.HindLeftUpperLeg = [-0.5 - c * 0.5, 0, 0]; P.HindRightUpperLeg = [-0.5 + c * 0.5, 0, 0]; P.HindLeftLowerLeg = [1.2 + c * 0.4, 0, 0]; P.HindRightLowerLeg = [1.2 - c * 0.4, 0, 0]; P.Tail1 = [0.9, 0, q * 0.3]; P.Tail2 = [0.2, 0, 0]; }
+      // Позы перетекают одна в другую: сел, лёг буханкой, свернулся.
+      const S = this.sm, ks = dt > 0 && this.smSt === this.st ? 1 - Math.exp(-dt * 7) : 1; this.smSt = this.st;
+      for (const n in S) if (!P[n]) delete S[n];
+      for (const n in P) { const t = P[n], c = S[n]; if (!c) S[n] = [t[0], t[1], t[2]]; else { c[0] += (t[0] - c[0]) * ks; c[1] += (t[1] - c[1]) * ks; c[2] += (t[2] - c[2]) * ks; t[0] = c[0]; t[1] = c[1]; t[2] = c[2]; } }
+      this.smH.x += (hx - this.smH.x) * ks; this.smH.y += (hy - this.smH.y) * ks; this.smH.z += (hz - this.smH.z) * ks; hx = this.smH.x; hy = this.smH.y; hz = this.smH.z;
       for (const n in P) { const b = B[n]; if (b) b.quaternion.slerp(qe(P[n][0], P[n][1], P[n][2]), wp); }
       this.hipT.set(hx, hy, hz); B.Hips.position.lerp(this.hipT, wp);
     }
+    // Занятия стоя, взгляд на Миру и раскачка перед прицельным прыжком.
+    const Ad = this.add; for (const n in Ad) delete Ad[n]; const free = 1 - wp;
+    if (!floor && ik && !clip && !mv && !air) { B.Hips.position.y += standAdd(Ad, ik, it) * free; for (const n in Ad) { const b = B[n], a = Ad[n]; if (b) { b.rotation.x += a[0] * free; b.rotation.y += a[1] * free; b.rotation.z += a[2] * free; } } }
+    const busy = ik === 'lick' || ik === 'wash' || ik === 'scratch' || ik === 'shake' || ik === 'nap' || st === 'climb' || nap;
+    this.lookY = ease(this.lookY, busy || air || p.look === undefined ? 0 : Math.max(-1.15, Math.min(1.15, p.look)) * (1 - sstep(1.2, 3.4, v)), Math.min(1, dt * 5) || 1);
+    if (Math.abs(this.lookY) > 0.003) { B.Neck.rotation.y += this.lookY * 0.42; B.Head.rotation.y += this.lookY * 0.5; B.Chest.rotation.y += this.lookY * 0.1; }
+    if (p.prep! > 0.95 && !air && !st) { const wg = Math.sin(p.time * 15) * Math.min(1, p.prep! - 0.95); B.Hips.rotation.y += wg * 0.075; B.Hips.rotation.z += wg * 0.04; }
     // Компенсация качания головы, складывание поясницы при выносе задних лап.
     const gait=(1-wp)*(1-w.Attack), phase=this.stride*Math.PI*2;
     const flex=Math.cos(phase+.5)*w.Run*gait;

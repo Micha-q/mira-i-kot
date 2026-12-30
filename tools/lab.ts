@@ -5,7 +5,7 @@ import { GB } from '../src/gfx/gb';
 import { drawCar } from '../src/gfx/cars';
 import { CARS, CAR_COLS } from '../src/world/dress';
 import { animalRig, miraRig, mrakRig, npcRig, type Pose, type Rig } from '../src/gfx/actors';
-import { loadChars } from '../src/gfx/chars';
+import { CAT_TUNE, loadChars } from '../src/gfx/chars';
 import { KIT, KitBatch, loadKit } from '../src/gfx/kit';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
@@ -22,7 +22,7 @@ const rigs: { rig: Rig; pose: Pose }[] = [];
 const pose = (state: string, speed = 0, extra: Partial<Pose> = {}): Pose => ({ state, speed, ground: true, vy: 0, carry: false, act: 0, time: 0, ...extra });
 const add = (rig: Rig, x: number, z: number, yaw: number, p: Pose) => { rig.root.position.set(x, 0, z); rig.root.rotation.y = yaw; rig.root.traverse((o) => { o.castShadow = true; }); scene.add(rig.root); rigs.push({ rig, pose: p }); };
 let target = new THREE.Vector3(0, 0.8, 0), dist = 9;
-let pending = 0;
+let pending = 0; (window as any).__rigs = rigs; (window as any).__THREE = THREE;
 if (!q.has('old')) await loadChars('/mira-i-kot/');
 if (show === 'glb') {
   const files = (q.get('files') ?? '').split(','); const cols = num('cols', files.length); const gap = num('gap', 1.1); pending = files.length; const info: string[] = [];
@@ -50,6 +50,16 @@ if (show === 'glb') {
   sel.forEach((pi, i) => add(mk(), (i - (sel.length - 1) / 2) * gap, 0, num('ryaw', 0.5), P[pi])); dist = sel.length * gap * 1.25; target.set(0, who === 'cat' ? 0.2 : 0.65, 0);
   const w = q.get('wear'); if (w) for (const o of rigs) o.rig.setWear?.({ shape: w.split(':')[0], col: 0xe85d4a }, { shape: w.split(':')[1] ?? 'scarf', col: 0x4aa3df }, w.split(':')[2] ? parseInt(w.split(':')[2], 16) : null);
   if(q.has('style'))rigs.forEach(({rig},i)=>rig.setWear?.(null,null,null,{'look.style':String(i%3),'look.length':String((i+1)%3),'look.hair':String(i),'look.shirt':String(i%4),'look.fabric':String(i),'look.shoes':String(i%3),'look.leather':String(i),'look.pants':String(i%4)}));
+} else if (show === 'tune') {
+  // Кандидаты пропорций Мрака рядом: ?show=tune&c=1.11:1.26:1.55:1,1.24:1.28:1.44:1.16,...
+  const cs = (q.get('c') ?? '1.11:1.26:1.55:1').split(',').map((c) => c.split(':').map(Number)), gap = num('gap', 0.62), kind = q.get('idle') ?? '';
+  cs.forEach((c, i) => { Object.assign(CAT_TUNE, { head: c[0], wide: c[1], long: c[2], paw: c[3] }); add(mrakRig(M), (i - (cs.length - 1) / 2) * gap, 0, num('ryaw', 0.75), pose('move', num('v', 0), { idle: kind, idleT: 1.5 })); });
+  dist = num('dist', 1.6); target.set(0, 0.16, 0);
+} else if (show === 'idle') {
+  // Занятия Мрака в покое: ?show=idle&t=0.5 (доля от длительности), &sel=lick,wash, &look=0.8
+  const kinds = q.has('sel') ? q.get('sel')!.split(',') : ['', 'look', 'sniff', 'meow', 'shake', 'bow', 'arch', 'sit', 'lick', 'wash', 'scratch', 'watch', 'loaf', 'nap']; const cols = num('cols', 7), gap = num('gap', 0.62), D: Record<string, number> = { look: 3.6, sniff: 2.8, meow: 1.7, shake: 1.05, bow: 2.9, arch: 2.6, lick: 3.6, wash: 3.3, scratch: 2.3, watch: 3.1 };
+  kinds.forEach((k, i) => add(mrakRig(M), (i % cols - (Math.min(cols, kinds.length) - 1) / 2) * gap, Math.floor(i / cols) * gap * 1.25, num('ryaw', 0.75), pose('move', 0, { idle: k, idleT: (D[k] ?? 1) * num('t', 0.5), time: num('time', 1), look: q.has('look') ? num('look', 0) : undefined })));
+  dist = num('dist', 2.9); target.set(0, 0.16, Math.floor((kinds.length - 1) / cols) * gap * 0.6);
 } else if (show === 'cat') {
   add(mrakRig(M), -0.9, 0, 0.6, pose('idle')); add(mrakRig(M), 0, 0, Math.PI / 2, pose('walk', 2.2)); add(mrakRig(M), 0.9, 0, -0.5, pose('idle', 0, { sit: true })); add(animalRig('cat2', 1, M), 1.7, 0, 2.4, pose('walk', 5)); add(animalRig('kitten', 2, M), -1.6, 0.3, 1, pose('idle'));
   dist = 2.6; target.set(0, 0.25, 0);

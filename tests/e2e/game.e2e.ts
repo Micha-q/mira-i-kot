@@ -105,8 +105,16 @@ test('управление: стик двигает героя, кнопки п�
   await page.dispatchEvent('.touch', 'pointerup', { pointerId: 5, pointerType: 'touch', clientX: 60, clientY: 250, isPrimary: true, bubbles: true });
   await page.locator('.b-swap').click(); await page.waitForFunction((who) => (window as any).__mira.sim.active !== who, a.who, { timeout: 30_000 });
   await page.locator('.b-jump').dispatchEvent('pointerdown', { pointerId: 7, pointerType: 'touch', isPrimary: true, bubbles: true });
-  await page.waitForFunction(() => (window as any).__mira.sim.cur.y > 0.15, null, { timeout: 30_000 });
+  // Мрак: пока палец держит кнопку, видна дуга прицельного прыжка; отпускание прыгает.
+  await page.waitForFunction(() => { const s = (window as any).__mira.sim; return s.active === 'cat' && s.cat.aim > 0 && s.aimN > 3; }, null, { timeout: 30_000 });
+  expect(await page.evaluate(() => (window as any).__mira.sim.cur.y)).toBeLessThan(0.15);
   await page.locator('.b-jump').dispatchEvent('pointerup', { pointerId: 7, pointerType: 'touch', isPrimary: true, bubbles: true });
+  await page.waitForFunction(() => (window as any).__mira.sim.cur.y > 0.15, null, { timeout: 30_000 });
+  // Короткое нажатие прыгает сразу, без прицела.
+  await page.waitForFunction(() => { const s = (window as any).__mira.sim; return s.cur.ground && s.aimN === 0; }, null, { timeout: 30_000 });
+  await page.locator('.b-jump').dispatchEvent('pointerdown', { pointerId: 8, pointerType: 'touch', isPrimary: true, bubbles: true });
+  await page.locator('.b-jump').dispatchEvent('pointerup', { pointerId: 8, pointerType: 'touch', isPrimary: true, bubbles: true });
+  await page.waitForFunction(() => (window as any).__mira.sim.cur.y > 0.15, null, { timeout: 30_000 });
   expect(w.errors).toEqual([]);
 });
 

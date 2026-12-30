@@ -68,13 +68,18 @@ test('примерка: все группы внешности, поворот, 
   for(const name of ['Причёска: дальше','Длина: дальше','Волосы: Медные','Верх: дальше','Цвет верха: Коралл','Брюки: дальше','Обувь: дальше','Цвет обуви: Вишня']){
     await page.getByRole('button',{name,exact:true}).click();
   }
+  const selected={'look.style':'1','look.length':'2','look.hair':'3','look.shirt':'1','look.fabric':'1','look.pants':'1','look.shoes':'1','look.leather':'1'};
+  await expect.poll(()=>page.evaluate(async()=>{
+    const m=(window as any).__mira;
+    return {slot:m.ui.slot,wear:(await m.store.read(m.ui.slot))?.wear};
+  }),{timeout:30_000}).toMatchObject({slot:1,wear:selected});
+  await page.evaluate(()=>new Promise<void>(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())))));
   await shot(page,'14-styled');
   await page.locator('.tab').last().click();await expect(page.locator('.features')).toHaveCount(0);
   await page.locator('.tab').first().click();await expect(page.getByText('До лопаток')).toBeVisible();
-  await page.waitForFunction(async()=>Object.keys((await (window as any).__mira.store.read(0))?.wear??{}).filter(k=>k.startsWith('look.')).length===8);
   await page.reload();await page.getByText('Играть').click();await page.getByText('Продолжить').first().click();
   await page.waitForFunction(()=>(window as any).__mira.mode==='play');
-  expect(await page.evaluate(()=>(window as any).__mira.sim.wear)).toMatchObject({'look.style':'1','look.length':'2','look.hair':'3','look.shirt':'1','look.fabric':'1','look.pants':'1','look.shoes':'1','look.leather':'1'});
+  expect(await page.evaluate(()=>(window as any).__mira.sim.wear)).toMatchObject(selected);
   expect(w.errors).toEqual([]);
 });
 
@@ -111,8 +116,13 @@ test('весь сюжет проходится в браузере; сохран
   const again = await page.evaluate(() => { const s = (window as any).__mira.sim; return { epi: !!s.flags['epi.done'], pct: s.percent() }; });
   expect(again).toEqual({ epi: true, pct: done.pct });
   // без сети: игра открывается из памяти устройства и сохранение читается
-  await page.waitForFunction(async () => !!(await navigator.serviceWorker.getRegistration())?.active, null, { timeout: 60_000 });
-  await page.waitForFunction(async () => (await caches.keys()).length > 0 && (await (await caches.open((await caches.keys())[0])).keys()).length > 5, null, { timeout: 60_000 });
+  await expect.poll(()=>page.evaluate(async()=>!!(await navigator.serviceWorker.getRegistration())?.active),{timeout:60_000}).toBe(true);
+  await expect.poll(()=>page.evaluate(async()=>{
+    const key=(await caches.keys()).find(k=>k.startsWith('mira-shell-'));
+    if(!key)return false;
+    const cache=await caches.open(key);
+    return (await Promise.all(['./','chars/cat.glb','chars/mira.glb','kit.glb','meadow.webp'].map(file=>cache.match(file)))).every(Boolean);
+  }),{timeout:60_000}).toBe(true);
   await context.setOffline(true); await page.reload(); await page.waitForFunction(() => (window as any).__mira, null, { timeout: 90_000 });
   await page.getByText('Играть').click(); await expect(page.getByText('Продолжить').first()).toBeVisible({ timeout: 30_000 }); await shot(page, '12-offline');
   await context.setOffline(false);

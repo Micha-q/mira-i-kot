@@ -64,7 +64,7 @@ const ui = new UI(root, sim, gfx, snd, ctl, st, {
     enter(); if (!data) { wantSave = true; }
   },
   resume() { held = false; snd.duck(cs ? 0.5 : 1); },
-  pause() { held = true; snd.duck(0.45); ctl.release(); },
+  pause() { held = true; snd.duck(0.45); ctl.release(); sim.cancelAim(); },
   async quit() { await save(); toTitle(); },
   slots: () => store.list(),
   remove: async (s) => { await store.remove(s); try { for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i)!; if (k.startsWith(`mira.photo.${s}.`)) localStorage.removeItem(k); } } catch { /* нет хранилища */ } },
@@ -98,7 +98,7 @@ function beat() {
   if (b.fx === 'light') { gfx.burst('light', p, 0xffe9a0, 40); snd.play('spark'); snd.play('win', 0.6); } if (b.fx === 'lights') { gfx.lightsOn = true; snd.play('firework'); snd.play('bell', 0.7); }
   if (b.who) { const e = sim.ents.get(b.who); const k = e?.o.k; snd.play(b.who === 'cat' ? 'meow' : 'talk', 0.9, k === 'papa' ? 'low' : ''); } else if (b.at === 'ctbell') snd.play('bell');
 }
-function startCs(id: string) { const beats = CUTSCENES[id]; if (!beats?.length) return; cs = { beats, i: 0, t: 0, id }; ui.cine(true); ctl.release(); snd.duck(0.5); beat(); }
+function startCs(id: string) { const beats = CUTSCENES[id]; if (!beats?.length) return; cs = { beats, i: 0, t: 0, id }; ui.cine(true); ctl.release(); sim.cancelAim(); snd.duck(0.5); beat(); }
 function endCs() {
   const id = cs!.id; cs = null; ui.clearBubbles(); gfx.ents.spirit.visible = false; gfx.lightsOn = false;
   if (csQueue.length) { startCs(csQueue.shift()!); return; }
@@ -158,7 +158,7 @@ function frame(now: number) {
   if (held || ui.panel) { if(wantSave && !saving)void save(); gfx.frame(viewing ? dtReal : 0, dtReal, noLook); ui.update(dtReal, false); return; }
   if (p.pause) { ui.openPause(); return; } if (p.map) { ui.openMap(false); return; }
   // джойстик → направление в мире относительно камеры
-  const s = Math.sin(gfx.yaw), c = Math.cos(gfx.yaw); inp.mx = -s * p.y + c * p.x; inp.mz = -c * p.y - s * p.x; inp.jump = p.jump; inp.jumpHeld = p.jumpHeld; inp.act = p.act; inp.swap = p.swap; inp.call = p.call;
+  const s = Math.sin(gfx.yaw), c = Math.cos(gfx.yaw); inp.mx = -s * p.y + c * p.x; inp.mz = -c * p.y - s * p.x; inp.jump = p.jump; inp.jumpHeld = p.jumpHeld; inp.act = p.act; inp.swap = p.swap; inp.call = p.call; inp.assist = true;
   acc += dtReal; let n = 0;
   while (acc >= STEP && n < 4) { sim.tick(STEP, inp); inp.jump = inp.act = inp.swap = inp.call = false; acc -= STEP; n++; } if (n === 4) acc = 0;
   if (n === 0 && (p.jump || p.act || p.swap || p.call)) { sim.tick(STEP, inp); n = 1; }

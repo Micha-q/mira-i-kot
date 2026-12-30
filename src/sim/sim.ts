@@ -2,15 +2,17 @@
 // Работает одинаково в браузере и в автотестах.
 import type { District, Ent, V3, Who, Zone } from '../world/defs';
 import { evalExpr } from '../world/layout';
-import { World, type Body, type Box } from './phys';
+import { World, type Body, type Box, type Support } from './phys';
 import { CUTSCENES, MAIN, OUTFITS, QBY, QUESTS, SAY, THANKS, type Quest, type Step, type Tod } from '../quests/quests';
 
-export interface Input { mx: number; mz: number; jump: boolean; jumpHeld: boolean; act: boolean; swap: boolean; call: boolean }
+export interface Input { mx: number; mz: number; jump: boolean; jumpHeld: boolean; act: boolean; swap: boolean; call: boolean; /** Ввод игрока: удержание прыжка включает прицел, касание ищет ближайшую опору. */ assist?: boolean }
 export const NOINPUT: Input = { mx: 0, mz: 0, jump: false, jumpHeld: false, act: false, swap: false, call: false };
 export type HState = 'move' | 'climb' | 'mantle' | 'hold' | 'sit' | 'sleep';
 export interface Hero extends Body {
   yaw: number; state: HState; ci: number; t: number; from: V3; to: V3; holdId: string | null; carry: string | null;
   prep: number; short: boolean; coy: number; jb: number; safe: V3; mode: 'follow' | 'wait'; stuck: number; fallTop: number; speed: number; onPlate: boolean; air: number; actT: number; jumpT: number; lastX: number; lastZ: number; jmp: boolean; nc: number;
+  /** Прицельный прыжок Мрака: время в прицеле, сила 0..1, полёт по рассчитанной дуге. */
+  aim: number; aimPow: number; lock: boolean;
 }
 export interface Ev { t: string; [k: string]: any }
 export interface ItemState { s: 0 | 1 | 2 | 3; x: number; y: number; z: number }
@@ -20,11 +22,13 @@ export interface SaveData {
 }
 export const SAVE_VERSION = 2;
 const SPEED = { mira: 4.6, cat: 5.6 }, JV = { mira: 7.15, cat: 8.65 };
+/** Прицел: задержка до появления дуги, сила по умолчанию, наибольшая скорость вперёд, число точек дуги. */
+export const AIM_T = 0.2, AIM_POW = 0.55, AIM_V = 6.2, AIM_N = 48;
 const TRANSIENT = new Set<string>();
 
 function mkHero(who: Who, x: number, y: number, z: number): Hero {
   return { who, x, y, z, vx: 0, vy: 0, vz: 0, r: who === 'cat' ? 0.2 : 0.28, h: who === 'cat' ? 0.46 : 1.425, ground: true, gbox: null, gwire: false, hit: null, hnx: 0, hnz: 0,
-    yaw: 0, state: 'move', ci: -1, t: 0, from: [0, 0, 0], to: [0, 0, 0], holdId: null, carry: null, prep: 0, short: false, coy: 0, jb: 0, safe: [x, y, z], mode: 'follow', stuck: 0, fallTop: y, speed: 0, onPlate: false, air: 0, actT: 0, jumpT: 0, lastX: x, lastZ: z, jmp: false, nc: 0 };
+    yaw: 0, state: 'move', ci: -1, t: 0, from: [0, 0, 0], to: [0, 0, 0], holdId: null, carry: null, prep: 0, short: false, coy: 0, jb: 0, safe: [x, y, z], mode: 'follow', stuck: 0, fallTop: y, speed: 0, onPlate: false, air: 0, actT: 0, jumpT: 0, lastX: x, lastZ: z, jmp: false, nc: 0, aim: 0, aimPow: AIM_POW, lock: false };
 }
 
 export class Sim {
@@ -78,7 +82,7 @@ export class Sim {
     for (const f of st.set ?? []) this.set(f);
     if (st.tod) { this.tod = st.tod as Tod; this.ev({ t: 'tod', tod: this.tod }); }
     if (st.give) this.giveOutfit(st.give);
-    if (st.warp) { const m = this.ents.get(st.warp)!; [this.mira, this.cat].forEach((h, k) => { h.x = m.p[0] + k * 1.1; h.y = m.p[1]; h.z = m.p[2] + k * 0.5; h.vx = h.vy = h.vz = 0; h.prep=h.jb=0; h.short=h.jmp=false; h.state = 'move'; h.holdId = null; h.ground = true; h.gbox = null; h.fallTop = h.y; h.safe = [h.x, h.y, h.z]; h.mode = 'follow'; h.yaw = 0; }); }
+    if (st.warp) { const m = this.ents.get(st.warp)!; [this.mira, this.cat].forEach((h, k) => { h.x = m.p[0] + k * 1.1; h.y = m.p[1]; h.z = m.p[2] + k * 0.5; h.vx = h.vy = h.vz = 0; h.prep=h.jb=0; h.aim=0; h.lock=false; h.short=h.jmp=false; h.state = 'move'; h.holdId = null; h.ground = true; h.gbox = null; h.fallTop = h.y; h.safe = [h.x, h.y, h.z]; h.mode = 'follow'; h.yaw = 0; }); }
     this.hintT = 0; this.hintStage = 0; this.dirty = true;
     if (i + 1 < q.steps.length) { this.qs[q.id] = i + 1; this.ev({ t: 'quest', id: q.id, kind: 'step' }); }
     else {
@@ -230,7 +234,7 @@ export class Sim {
   zoneAt(x: number, z: number): number { for (let i = 0; i < this.zones.length; i++) { const q = this.zones[i]; if (x >= q.x0 && x <= q.x1 && z >= q.z0 && z <= q.z1 && !this.is(q.open)) return i; } return -1; }
 
   // ---------- движение ----------
-  private control(h: Hero, mx: number, mz: number, jump: boolean, held: boolean, dt: number) {
+  private control(h: Hero, mx: number, mz: number, jump: boolean, held: boolean, dt: number, assist = false) {
     const w = this.w; const ml = Math.hypot(mx, mz); if (ml > 1) { mx /= ml; mz /= ml; }
     h.actT = Math.max(0, h.actT - dt);
     if (h.state === 'mantle') { h.t += dt / 0.38; const k = Math.min(1, h.t), s = k * k * (3 - 2 * k); h.x = h.from[0] + (h.to[0] - h.from[0]) * s; h.z = h.from[2] + (h.to[2] - h.from[2]) * s; h.y = h.from[1] + (h.to[1] - h.from[1]) * Math.min(1, k * 1.5); if (k >= 1) { h.state = 'move'; h.ground = true; h.vy = 0; h.vx = h.vz = 0; } return; }
@@ -248,8 +252,12 @@ export class Sim {
       if (jump) { h.state = 'move'; h.vx = c.nx * 3; h.vz = c.nz * 3; h.vy = 4; h.jumpT = 0.2; }
       return;
     }
+    assist &&= h.who === 'cat';
+    if (h.aim > 0 && this.aiming(h, mx, mz, ml, held && assist, dt)) return;
+    if (h.lock && h.ground) h.lock = false;
     const sp = SPEED[h.who]; const a = Math.min(1, dt * (h.ground ? 14 : 6));
-    h.vx += (mx * sp - h.vx) * a; h.vz += (mz * sp - h.vz) * a;
+    // В прицельном полёте скорость не меняется: кот приземляется туда, куда показывала дуга.
+    if (!h.lock) { h.vx += (mx * sp - h.vx) * a; h.vz += (mz * sp - h.vz) * a; }
     if (ml > 0.1) { const ty = Math.atan2(mx, mz); let d = ty - h.yaw; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; h.yaw += d * Math.min(1, dt * 12); }
     h.nc -= dt;
     h.coy = h.ground ? 0.15 : h.coy - dt; h.jb = jump ? 0.15 : h.jb - dt; h.jumpT -= dt;
@@ -258,8 +266,14 @@ export class Sim {
       h.prep=dt; h.short=!held;
     } else if(h.prep>0){ h.prep+=dt; h.short ||= !held; }
     const windup=h.speed>3.2?.05:.1;
-    if ((h.jb > 0 && h.coy > 0 && !h.prep) || (h.prep>0 && (!h.ground || h.prep>=windup-1e-6))) {
-      h.prep=0; h.vy = JV[h.who]; h.ground = false; h.coy = 0; h.jb = 0; h.jumpT = 0.25; h.jmp = true; h.fallTop = h.y; this.ev({ t: 'sfx', id: 'jump', who: h.who }); }
+    // Игрок держит кнопку: кот остаётся в приседе, через AIM_T появляется дуга.
+    const wait = assist && h.prep > 0 && h.ground && !h.short;
+    if (wait && h.prep >= AIM_T) { h.aim = dt; h.aimPow = AIM_POW; this.aimN = 0; }
+    else if (!wait && ((h.jb > 0 && h.coy > 0 && !h.prep) || (h.prep>0 && (!h.ground || h.prep>=windup-1e-6)))) {
+      const hop = assist && h.ground ? this.hopTarget(h, mx, mz, ml) : null;
+      if (hop) { h.vx = hop[0]; h.vz = hop[1]; h.yaw = Math.atan2(hop[0], hop[1]); h.lock = true; h.short = false; }
+      else if (assist) h.short = false;
+      h.prep=0; h.vy = JV[h.who]; h.ground = false; h.coy = 0; h.jb = 0; h.jumpT = 0.25; h.jmp = !assist; h.fallTop = h.y; this.ev({ t: 'sfx', id: 'jump', who: h.who }); }
     if ((!held || h.short) && h.jmp && h.vy > 3 && h.who === this.active) { h.vy *= h.who==='cat'?.62:.55; h.short=false; h.jmp = false; }
     this.fall(h, dt);
     h.speed = Math.hypot(h.vx, h.vz);
@@ -280,6 +294,55 @@ export class Sim {
         if (w.free('mira', tx, b.y1, tz, h.r, h.h) && w.free('mira', h.x, h.y + rise, h.z, h.r * 0.8, h.h)) { h.state = 'mantle'; h.t = 0; h.from = [h.x, h.y, h.z]; h.to = [tx, b.y1, tz]; h.vx = h.vy = h.vz = 0; this.ev({ t: 'sfx', id: 'mantle' }); }
       }
     }
+  }
+  // ---------- прицельный прыжок Мрака ----------
+  /** Точки рассчитанной дуги (x, y, z подряд) и их число. Пусто, пока кот не целится. */
+  aimPath = new Float32Array(AIM_N * 3); aimN = 0; aimEnd: V3 = [0, 0, 0];
+  private ghost: Body = { who: 'cat', x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, r: 0.2, h: 0.46, ground: false, gbox: null, gwire: false, hit: null, hnx: 0, hnz: 0 };
+  /** Проиграть полёт той же физикой, что и в игре. Возвращает тело в точке приземления или null, если кот не приземлился за 2,5 с. */
+  private flight(h: Hero, vx: number, vz: number, path: Float32Array | null): Body | null {
+    const g = this.ghost; g.x = h.x; g.y = h.y; g.z = h.z; g.vx = vx; g.vz = vz; g.vy = JV.cat; g.r = h.r; g.h = h.h; g.ground = false; g.gbox = null; g.gwire = false; g.hit = null;
+    let n = 0; if (path) { path[0] = g.x; path[1] = g.y; path[2] = g.z; n = 1; }
+    for (let i = 1; i <= 150; i++) {
+      const imp = this.w.move(g, 1 / 60);
+      if (path && (i % 3 === 0 || g.ground) && n < AIM_N) { path[n * 3] = g.x; path[n * 3 + 1] = g.y; path[n * 3 + 2] = g.z; n++; }
+      if (g.ground && imp >= 0) { if (path) this.aimN = n; return g; }
+    }
+    if (path) this.aimN = n; return null;
+  }
+  /** Кот стоит в приседе, стик поворачивает его и меняет дальность. Отпускание кнопки запускает прыжок. true — ход занят прицелом. */
+  private aiming(h: Hero, mx: number, mz: number, ml: number, held: boolean, dt: number): boolean {
+    if (!h.ground || h.state !== 'move') { h.aim = 0; h.prep = 0; this.aimN = 0; return false; }
+    if (!held) {
+      const v = h.aimPow * AIM_V; h.aim = 0; h.prep = 0; this.aimN = 0; h.vx = Math.sin(h.yaw) * v; h.vz = Math.cos(h.yaw) * v; h.vy = JV.cat; h.ground = false; h.coy = 0; h.jb = 0; h.jumpT = 0.25; h.jmp = false; h.short = false; h.lock = true; h.fallTop = h.y;
+      this.ev({ t: 'sfx', id: 'jump', who: h.who }); this.fall(h, dt); h.speed = Math.hypot(h.vx, h.vz); return true;
+    }
+    h.aim += dt; h.prep += dt; h.vx = h.vz = 0; h.speed = 0;
+    if (ml > 0.15) {
+      const ty = Math.atan2(mx, mz); let d = ty - h.yaw; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; h.yaw += d * Math.min(1, dt * 9);
+      h.aimPow += (0.18 + 0.82 * Math.min(1, (ml - 0.15) / 0.8) - h.aimPow) * Math.min(1, dt * 10);
+    }
+    this.fall(h, dt); if (!h.ground) { h.aim = 0; h.prep = 0; this.aimN = 0; return true; }
+    const v = h.aimPow * AIM_V, g = this.flight(h, Math.sin(h.yaw) * v, Math.cos(h.yaw) * v, this.aimPath);
+    if (g) { this.aimEnd[0] = g.x; this.aimEnd[1] = g.y; this.aimEnd[2] = g.z; } else if (this.aimN) { const i = (this.aimN - 1) * 3, q = this.aimPath; this.aimEnd[0] = q[i]; this.aimEnd[1] = q[i + 1]; this.aimEnd[2] = q[i + 2]; }
+    return true;
+  }
+  /** Сбросить прицел без прыжка: пауза, сценка, смена героя. */
+  cancelAim() { const c = this.cat; c.aim = 0; c.prep = 0; c.jb = 0; this.aimN = 0; }
+  /** Быстрый прыжок: ближайшая опора впереди, на которую кот долетает. Возвращает скорость по x и z или null, если подходящей опоры нет. */
+  private hopTarget(h: Hero, mx: number, mz: number, ml: number): [number, number] | null {
+    const base = ml > 0.3 ? Math.atan2(mx, mz) : h.yaw, sup: Support = { y: 0, box: null, wire: false }; let best: [number, number] | null = null, cost = 1e9;
+    for (const da of [0, -0.2, 0.2, -0.4, 0.4]) for (const v of [h.speed, 1.3, 2.4, 3.6, 4.8, AIM_V]) {
+      if (v < 0.9) continue; const a = base + da, sx = Math.sin(a), sz = Math.cos(a), g = this.flight(h, sx * v, sz * v, null); if (!g) continue;
+      // Опора — предмет или провод не на уровне старта: бордюр и ровная земля не считаются.
+      if ((!g.gbox && !g.gwire) || g.gbox === h.gbox || g.gbox?.bounce || Math.abs(g.y - h.y) < 0.28) continue;
+      if (this.zoneAt(g.x, g.z) >= 0) continue;
+      const lx = g.x, ly = g.y, lz = g.z; let c = Math.abs(da) * 4 + Math.abs(v - Math.max(1.3, h.speed)) * 0.22 + (ly < h.y ? 1.2 : 0);
+      // Край ненадёжен: за точкой приземления должна оставаться та же поверхность.
+      if (!g.gwire && Math.abs(this.w.support('cat', lx + sx * 0.22, lz + sz * 0.22, h.r, ly, 0.1, sup).y - ly) > 0.12) c += 1.5;
+      if (c < cost) { cost = c; best = [sx * v, sz * v]; }
+    }
+    return best;
   }
   private fall(h: Hero, dt: number) {
     const wasG = h.ground; if (wasG) h.fallTop = h.y; else { h.air += dt; if (h.y > h.fallTop) h.fallTop = h.y; }
@@ -317,7 +380,7 @@ export class Sim {
     if (h.y > -0.25 && !(h.y > -1 && this.w.groundY(h.x, h.z) < -10)) return;
     if (h.y > -0.25) return;
     const water = this.w.groundY(h.x, h.z) > -10;
-    h.x = h.safe[0]; h.y = h.safe[1]; h.z = h.safe[2]; h.vx = h.vy = h.vz = 0; h.prep=h.jb=0; h.short=h.jmp=false; h.state = 'move'; h.holdId = null; h.ground = true; h.gbox = null; h.fallTop = h.y;
+    h.x = h.safe[0]; h.y = h.safe[1]; h.z = h.safe[2]; h.vx = h.vy = h.vz = 0; h.prep=h.jb=0; h.aim=0; h.lock=false; h.short=h.jmp=false; h.state = 'move'; h.holdId = null; h.ground = true; h.gbox = null; h.fallTop = h.y;
     this.ev({ t: 'respawn', who: h.who, water });
   }
   private slow(h: Hero) {
@@ -332,12 +395,12 @@ export class Sim {
 
   tick(dt: number, inp: Input) {
     this.time += dt;
-    if (inp.swap) { this.active = this.active === 'mira' ? 'cat' : 'mira'; this.ev({ t: 'swap', who: this.active }); }
+    if (inp.swap) { this.cancelAim(); this.active = this.active === 'mira' ? 'cat' : 'mira'; this.ev({ t: 'swap', who: this.active }); }
     if (inp.call) { const o = this.other; o.mode = o.mode === 'follow' ? 'wait' : 'follow'; this.ev({ t: 'call', mode: o.mode, who: o.who }); if (o.mode === 'follow' && o.state !== 'move' && o.state !== 'climb' && o.state !== 'mantle') { o.state = 'move'; o.holdId = null; } }
     if (this.flagsDirty) { this.w.refresh(this.flags); this.flagsDirty = false; }
     this.w.stepMovers(dt, this.flags);
     const a = this.cur, o = this.other;
-    this.control(a, inp.mx, inp.mz, inp.jump, inp.jumpHeld, dt);
+    this.control(a, inp.mx, inp.mz, inp.jump, inp.jumpHeld, dt, !!inp.assist);
     this.follow(o, a, dt);
     // удержание и плиты
     const m = this.mira;
@@ -370,7 +433,7 @@ export class Sim {
   travel(d: number) {
     if (!this.canTravel(d)) return; const e = this.ents.get('tram' + d)!;
     this.mira.x = e.p[0]; this.mira.z = e.p[2] + 2.2; this.cat.x = e.p[0] + 1; this.cat.z = e.p[2] + 2.6;
-    for (const h of [this.mira, this.cat]) { h.y = 0; h.vx = h.vy = h.vz = 0; h.prep=h.jb=0; h.short=h.jmp=false; h.state = 'move'; h.holdId = null; h.ground = true; h.gbox = null; h.safe = [h.x, 0, h.z]; h.mode = 'follow'; }
+    for (const h of [this.mira, this.cat]) { h.y = 0; h.vx = h.vy = h.vz = 0; h.prep=h.jb=0; h.aim=0; h.lock=false; h.short=h.jmp=false; h.state = 'move'; h.holdId = null; h.ground = true; h.gbox = null; h.safe = [h.x, 0, h.z]; h.mode = 'follow'; }
     this.ev({ t: 'travel', d });
   }
 
@@ -390,7 +453,7 @@ export class Sim {
     this.got = new Set(s.got.filter((id) => this.ents.has(id))); this.counts = {};
     for (const id of this.got) { const e = this.ents.get(id)!; const g = e.o.grp ?? e.t; this.counts[g] = (this.counts[g] ?? 0) + 1; }
     this.roofs = new Set(s.roofs); this.outfits = new Set(s.outfits); this.wear = { ...s.wear };
-    const put = (h: Hero, v: number[], sf: number[]) => { h.x = v[0]; h.y = v[1]; h.z = v[2]; h.yaw = v[3] ?? 0; h.vx = h.vy = h.vz = 0; h.prep=h.jb=0; h.short=h.jmp=false; h.state = 'move'; h.holdId = null; h.carry = null; h.ground = true; h.gbox = null; h.safe = [sf[0], sf[1], sf[2]]; h.fallTop = h.y; h.stuck = 0; };
+    const put = (h: Hero, v: number[], sf: number[]) => { h.x = v[0]; h.y = v[1]; h.z = v[2]; h.yaw = v[3] ?? 0; h.vx = h.vy = h.vz = 0; h.prep=h.jb=0; h.aim=0; h.lock=false; h.short=h.jmp=false; h.state = 'move'; h.holdId = null; h.carry = null; h.ground = true; h.gbox = null; h.safe = [sf[0], sf[1], sf[2]]; h.fallTop = h.y; h.stuck = 0; };
     put(this.mira, s.heroes[0], s.safe[0]); put(this.cat, s.heroes[1], s.safe[1]);
     this.mira.mode = s.modes?.[0] === 'wait' ? 'wait' : 'follow'; this.cat.mode = s.modes?.[1] === 'wait' ? 'wait' : 'follow';
     this.active = s.active ? 'cat' : 'mira'; this.tod = s.tod as Tod; this.time = s.time; this.spiritIdx = s.spirit?.[0] ?? 0; this.spiritFound = s.spirit?.[1] ?? 0; this.feathers = s.fe ?? 0;

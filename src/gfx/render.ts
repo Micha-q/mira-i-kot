@@ -6,6 +6,7 @@ import type { Sim } from '../sim/sim';
 import { buildDistrict, type CondMesh, type HollowView } from './city';
 import { SIGN_COLS, SIGN_NAMES, type SignQ } from './facade';
 import { EntViews, type EMats } from './ents';
+import { AimArc } from './aim';
 import { Particles, glowTexture } from './fx';
 import { GB } from './gb';
 import { wind, paper } from './garden';
@@ -55,7 +56,7 @@ export class Gfx {
   private lastEye=new THREE.Vector3();private lastQ=new THREE.Quaternion();private lastRoom:object|null=null;
   renderer: THREE.WebGLRenderer; scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(56, 1.6, 0.12, 1400);
   M: EMats & { glass: THREE.MeshLambertMaterial; opaque: THREE.MeshLambertMaterial; lit: THREE.MeshLambertMaterial };
-  ents: EntViews; fx: Particles; yaw = 0.6; pitch = 0.16; cine: Cine | null = null; lightsOn = false; inside = false;
+  ents: EntViews; aim = new AimArc(); fx: Particles; yaw = 0.6; pitch = 0.16; cine: Cine | null = null; lightsOn = false; inside = false;
   private sun = new THREE.DirectionalLight(0xffffff, 2.5); private hemi = new THREE.HemisphereLight(0xffffff, 0x888888, 1.2); private sky: THREE.Mesh; private skyU: any; private water: THREE.Mesh; private waterU = { uT: { value: 0 } };
   private tiles: THREE.Mesh[] = []; private cullT = 0;
   private roomB: { x0: number; z0: number; x1: number; z1: number } | null = null; private cond: CondMesh[] = []; private hollow: HollowView[] = []; private lampPts: THREE.Points[] = []; private pools: THREE.Mesh[] = []; private garland: THREE.Points[] = []; private clouds: THREE.Group;
@@ -111,7 +112,7 @@ export class Gfx {
     const cg = new GB(); for (let i = 0; i < 16; i++) { const a = rr(i + 70) * Math.PI * 2, R = 250 + rr(i + 80) * 600, x = Math.cos(a) * R, z = Math.sin(a) * R, y = 120 + rr(i + 90) * 90, s = 22 + rr(i + 95) * 26; for (let k = 0; k < 4; k++) cg.ball(x + (k - 1.5) * s * 0.75, y + (k % 2) * s * 0.18, z + rr(i * 7 + k) * s * 0.5, s * (0.7 + rr(i + k) * 0.5), s * 0.34, s * 0.6, 0xffffff, 8, 5, 0.12); }
     this.clouds = new THREE.Group(); this.clouds.add(new THREE.Mesh(cg.geo(), new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, transparent: true, opacity: 0.92, depthWrite: false }))); this.clouds.position.set(300, 0, 200); this.clouds.renderOrder = -5; sc.add(this.clouds);
     this.fx = new Particles(glowTex); sc.add(this.fx.points);
-    this.ents = new EntViews(sim, this.M, this.fx); sc.add(this.ents.group);
+    this.ents = new EntViews(sim, this.M, this.fx); sc.add(this.ents.group); sc.add(this.aim.group);
     this.setTod(sim.tod, true); this.snapCamera();
   }
   private jobs: (Generator<void,void>|null)[]=[];
@@ -238,6 +239,7 @@ export class Gfx {
       const lag=cat?.14:.19;
       this.ct.y=Math.min(this.ct.y,want.y+lag);
       if(!room&&!h.ground)td+=Math.min(.42,h.air*2);
+      if(cat&&h.aim>0){const u=Math.min(1,h.aim*3);td+=(room?.25:.95)*u;tp+=.16*u*Math.max(0,1-tp0/.6);}
     }
     const cp = Math.cos(tp), dx = Math.sin(ty) * cp, dy = Math.sin(tp), dz = Math.cos(ty) * cp;
     let d = td; if (!this.cine || room) d = Math.max(room ? 0.7 : 1.3, this.camRay(this.ct.x, this.ct.y, this.ct.z, dx, dy, dz, td) - 0.35);
@@ -270,7 +272,7 @@ export class Gfx {
     this.applyTod(dt); const sd = this.cur.dir as THREE.Vector3; const sx = Math.round(this.ct.x / 2) * 2, sz = Math.round(this.ct.z / 2) * 2;
     this.sun.target.position.set(sx, this.ct.y, sz); this.sun.position.set(sx + sd.x * 110, this.ct.y + sd.y * 110, sz + sd.z * 110); this.sun.target.updateMatrixWorld();
     this.sky.position.copy(cam.position); this.waterU.uT.value = this.time; if (!this.lessMotion) this.clouds.rotation.y += dt * 0.004;
-    this.ents.update(dt, this.time, cam.position, null, this.lightsOn);
+    this.ents.update(dt, this.time, cam.position, null, this.lightsOn); this.aim.update(sim, dtReal, this.time, this.lessMotion);
     // цель: световой столб
     const tg = this.cine ? null : sim.target(); const bc = this.ents.beacon; if (tg) { const p = sim.items[tg.id] && sim.items[tg.id].s ? sim.itemPos(tg.id) : tg.p; const dd = Math.hypot(p[0] - h.x, p[2] - h.z); bc.visible = dd > 7 && !this.inside; bc.position.set(p[0], p[1], p[2]); (bc.material as THREE.MeshBasicMaterial).opacity = Math.min(0.3, (dd - 7) * 0.02) * (0.8 + Math.sin(this.time * 2) * 0.2); } else bc.visible = false;
     // дух прячется после финала

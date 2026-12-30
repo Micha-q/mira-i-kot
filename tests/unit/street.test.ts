@@ -2,11 +2,25 @@ import { expect,it } from 'vitest';
 import { world } from '../../content/world';
 import { Sim, NOINPUT } from '../../src/sim/sim';
 import { World } from '../../src/sim/phys';
-import { CARS } from '../../src/world/dress';
+import { CARS, bend } from '../../src/world/dress';
 import { addShape } from '../../src/world/shapes';
 import type { Solid } from '../../src/world/defs';
 
 const dt=1/60;
+it('стартовый район плотнее 2.5, застройка следует за изгибом улицы',()=>{
+  const d=world()[0];
+  expect(d.blds.length).toBeGreaterThan(206);
+  expect(d.blds.reduce((s,b)=>s+(b.x1-b.x0)*(b.z1-b.z0),0)).toBeGreaterThan(13756);
+  const row=d.blds.filter(b=>(b as any).front && b.angle);
+  expect(row.length).toBeGreaterThan(18);
+  for(const b of row){
+    const x=(b.x0+b.x1)/2,z=(b.z0+b.z1)/2;
+    const sign=(b as any).front==='N'?1:-1;
+    expect(z-100-sign*6.75).toBeCloseTo(bend(x,100),3);
+    const slope=(bend(x+2,100)-bend(x-2,100))/4;
+    expect(Math.tan(b.angle!)).toBeCloseTo(-slope,4);
+  }
+});
 it('различает нажатие и удержание, присяд до отрыва не теряет короткое нажатие',()=>{
   const jump=(held:boolean)=>{
     const s=new Sim(world());s.newGame();s.active='cat';

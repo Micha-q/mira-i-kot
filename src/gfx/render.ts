@@ -8,14 +8,14 @@ import { SIGN_COLS, SIGN_NAMES, type SignQ } from './facade';
 import { EntViews, type EMats } from './ents';
 import { Particles, glowTexture } from './fx';
 import { GB } from './gb';
-import { wind } from './garden';
+import { wind, paper } from './garden';
 import { packVisible } from './kit';
 import { Studio } from './studio';
 
 interface TodDef { top: number; hor: number; sun: number; si: number; dir: V3; hs: number; hg: number; hi: number; fog: number; fn: number; ff: number; win: number; lamp: number; stars: number; cloud: number; water: number }
 const TOD: Record<string, TodDef> = {
-  morning: { top: 0x2f8fee, hor: 0xbfe6ff, sun: 0xfff1d4, si: 3.0, dir: [0.55, 0.62, 0.4], hs: 0xb4ccff, hg: 0x8a86ae, hi: 1.1, fog: 0xcfe8fb, fn: 80, ff: 260, win: 0.12, lamp: 0, stars: 0, cloud: 0xffffff, water: 0x4aa8d8 },
-  day: { top: 0x2386ee, hor: 0xb4e0ff, sun: 0xfffaf0, si: 3.1, dir: [0.35, 0.8, 0.3], hs: 0xb8d0ff, hg: 0x8c8ab0, hi: 1.1, fog: 0xc8e6fb, fn: 85, ff: 270, win: 0, lamp: 0, stars: 0, cloud: 0xffffff, water: 0x45a4d8 },
+  morning: { top: 0x2f8fee, hor: 0xbfe6ff, sun: 0xfff1d4, si: 3.0, dir: [0.55, 0.62, 0.4], hs: 0xbcd6ff, hg: 0xb29b99, hi: 1.1, fog: 0xcfe8fb, fn: 80, ff: 260, win: 0.12, lamp: 0, stars: 0, cloud: 0xffffff, water: 0x4aa8d8 },
+  day: { top: 0x2386ee, hor: 0xb4e0ff, sun: 0xfffaf0, si: 3.1, dir: [0.35, 0.8, 0.3], hs: 0xbddaff, hg: 0xb4a5a1, hi: 1.1, fog: 0xc8e6fb, fn: 85, ff: 270, win: 0, lamp: 0, stars: 0, cloud: 0xffffff, water: 0x45a4d8 },
   afternoon: { top: 0x3c8fe6, hor: 0xffe6bc, sun: 0xffdfa8, si: 3.0, dir: [-0.55, 0.55, 0.35], hs: 0xc0c8ff, hg: 0x9a84a0, hi: 1.05, fog: 0xf2e2c8, fn: 80, ff: 255, win: 0.1, lamp: 0, stars: 0, cloud: 0xfff4e0, water: 0x52a8c8 },
   fog: { top: 0xaab8c2, hor: 0xc8d0d4, sun: 0xdfe6ea, si: 0.7, dir: [0.2, 0.9, 0.2], hs: 0xdde4ea, hg: 0x9aa0a4, hi: 1.7, fog: 0xc6ced2, fn: 9, ff: 72, win: 0.7, lamp: 0.8, stars: 0, cloud: 0xc8d0d4, water: 0x7a9aa4 },
   sunset: { top: 0x4a55b4, hor: 0xff9a58, sun: 0xff9448, si: 2.6, dir: [-0.8, 0.28, 0.3], hs: 0xb8a0e8, hg: 0x7a6078, hi: 0.95, fog: 0xf0a878, fn: 60, ff: 240, win: 0.9, lamp: 0.6, stars: 0.15, cloud: 0xffc0a0, water: 0x7a7ab0 },
@@ -68,13 +68,30 @@ export class Gfx {
     r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.localClippingEnabled = true; r.outputColorSpace = THREE.SRGBColorSpace; r.info.autoReset = true;
     const glowTex = glowTexture();
     const opaque = new THREE.MeshLambertMaterial({ vertexColors: true }); const lit = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0xffc468, emissiveIntensity: 0 });
+    // Штукатурка: мелкое зерно, неоднородность краски, отражение тротуара у основания.
+    // Используем существующую карту фактуры с mip-уровнями, без новых вызовов отрисовки.
+    opaque.onBeforeCompile=sh=>{
+      sh.uniforms.grain={value:paper()};
+      sh.vertexShader='varying vec3 vStreetPos;\n'+sh.vertexShader.replace('#include <begin_vertex>',
+        '#include <begin_vertex>\nvStreetPos=(modelMatrix*vec4(transformed,1.)).xyz;');
+      sh.fragmentShader='varying vec3 vStreetPos;uniform sampler2D grain;\n'+sh.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+        vec3 wallN=normalize(cross(dFdx(vStreetPos),dFdy(vStreetPos)));
+        float plane=1.-smoothstep(.15,.72,abs(wallN.y));
+        vec2 wallUV=vec2(vStreetPos.x+vStreetPos.z,vStreetPos.y);
+        vec3 plaster=texture2D(grain,wallUV*.255).rgb;
+        float paintTone=texture2D(grain,wallUV*vec2(.146,.046)).g;
+        float wear=1.-smoothstep(.04,1.52,vStreetPos.y+.31*(paintTone-.5));
+        diffuseColor.rgb*=mix(vec3(1.),vec3(1.+.17*(plaster.r-.5)+.25*(plaster.g-.5)+.19*(paintTone-.5))*
+          mix(vec3(1.),vec3(.76,.73,.71),wear),plane);
+      `);
+    };
     const glass = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.32, depthWrite: false });
     const cat = new THREE.MeshLambertMaterial({ vertexColors: true }); const ru = this.rimU;
     cat.onBeforeCompile = (s) => { s.uniforms.rimCol = ru; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 rimCol;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n float rimK = pow(1.0 - abs(dot(normalize(normal), normalize(vViewPosition))), 2.2);\n totalEmissiveRadiance += rimCol * rimK * 0.3;'); };
     const glow = new THREE.MeshBasicMaterial({ vertexColors: true }); const ghost = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.82, depthWrite: false });
     this.M = { opaque, lit, glass, body: opaque, cat, glow, glowTex, ghost };
     const sc = this.scene; sc.fog = new THREE.Fog(0xffffff, 60, 300); sc.add(this.hemi, this.sun, this.sun.target);
-    const sh = this.sun.shadow; this.sun.castShadow = true; sh.camera.near = 1; sh.camera.far = 220; sh.camera.left = sh.camera.bottom = -18; sh.camera.right = sh.camera.top = 18; sh.bias = -0.0005; sh.normalBias = 0.015; sh.mapSize.set(2048, 2048);
+    const sh = this.sun.shadow; this.sun.castShadow = true; sh.camera.near = 1; sh.camera.far = 220; sh.camera.left = sh.camera.bottom = -18; sh.camera.right = sh.camera.top = 18; sh.bias = -0.00021; sh.normalBias = 0.011; sh.radius=2.1; sh.mapSize.set(2048, 2048);
     // небо
     this.skyU = { top: { value: new THREE.Color() }, hor: { value: new THREE.Color() }, sunDir: { value: new THREE.Vector3(0, 1, 0) }, sunCol: { value: new THREE.Color() }, stars: { value: 0 } };
     this.sky = new THREE.Mesh(new THREE.SphereGeometry(1200, 24, 12), new THREE.ShaderMaterial({ uniforms: this.skyU, side: THREE.BackSide, depthWrite: false, fog: false,
@@ -146,7 +163,7 @@ export class Gfx {
     for (const n of ['si', 'hi', 'fn', 'ff', 'win', 'lamp', 'stars'] as const) c[n] += (t[n] - c[n]) * k;
     (c.dir as THREE.Vector3).lerp(tc.set(...t.dir).normalize(), k).normalize();
     this.skyU.top.value.copy(c.top); this.skyU.hor.value.copy(c.hor); this.skyU.sunCol.value.copy(c.sun); this.skyU.sunDir.value.copy(c.dir); this.skyU.stars.value = c.stars;
-    this.sun.color.copy(c.sun); this.sun.intensity = c.si * (this.inside ? 0.75 : .86); this.hemi.color.copy(c.hs); this.hemi.groundColor.copy(c.hg); this.hemi.intensity = c.hi * (this.inside ? 1.9 : 1.37);
+    this.sun.color.copy(c.sun); this.sun.intensity = c.si * (this.inside ? 0.75 : .91); this.hemi.color.copy(c.hs); this.hemi.groundColor.copy(c.hg); this.hemi.intensity = c.hi * (this.inside ? 1.9 : 1.32);
     const f = this.scene.fog as THREE.Fog; f.color.copy(c.fog); f.far = Math.min(c.ff, CULL[this.level] - 8); f.near = Math.min(c.fn, f.far * 0.19); this.M.lit.emissiveIntensity = c.win; for (const h of this.hollow) h.lit.emissiveIntensity = c.win;
     (this.water.material as THREE.MeshLambertMaterial).color.copy(c.water); ((this.clouds.children[0] as THREE.Mesh).material as THREE.MeshBasicMaterial).color.copy(c.cloud);
     const lamp = Math.max(c.lamp, this.lightsOn ? 1.2 : 0); for (const p of this.lampPts) { p.visible = lamp > 0.02; (p.material as THREE.PointsMaterial).opacity = Math.min(1, lamp) * 0.9; } for (const p of this.pools) { p.visible = lamp > 0.02; (p.material as THREE.MeshBasicMaterial).opacity = Math.min(1, lamp); }

@@ -6,7 +6,7 @@ export class Studio {
   private scene = new T.Scene();
   private cam = new T.OrthographicCamera(-1,1,1,-1,.01,12);
   private base=new T.Vector3();
-  private rotation=new T.Quaternion();
+  private rotation=new T.Euler();
   private angle=.32; private t=0;
   subject: 'mira'|'cat'|null=null;
   constructor(){
@@ -27,7 +27,7 @@ export class Studio {
   turn(dx:number){this.angle+=dx*.014;}
   draw(renderer:T.WebGLRenderer,rig:Rig,width:number,height:number,dt:number) {
     const cat=this.subject==='cat',root=rig.root, parent=root.parent!;
-    this.rotation.copy(root.quaternion);this.base.copy(root.position);
+    this.rotation.copy(root.rotation);this.base.copy(root.position);
     const center=cat?.27:.74, radius=cat?.5:.95, span=radius*width/height;
     const half=Math.min(width*.52,460)/width, shift=span*half;
     const c=this.cam;
@@ -38,7 +38,7 @@ export class Studio {
     const visible=root.visible;root.visible=true;this.t+=dt;
     rig.update(dt,{time:this.t,ground:true,vy:0,state:'move',speed:0,act:0,carry:false});
     try{renderer.render(this.scene,c);}finally{
-      parent.add(root);root.position.copy(this.base);root.quaternion.copy(this.rotation);root.visible=visible;
+      parent.add(root);root.position.copy(this.base);root.rotation.copy(this.rotation);root.visible=visible;
     }
   }
 }

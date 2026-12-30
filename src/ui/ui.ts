@@ -1,5 +1,6 @@
 // Весь интерфейс игры: заставка, ячейки, кнопки, карта, наряды, альбом, настройки, «Родителям».
 import './style.css';
+import {bend} from '../world/dress';
 import { choices, choice, swatches, type Feature } from '../core/look';
 import type { Sound } from '../core/audio';
 import type { Controls } from '../core/input';
@@ -165,6 +166,19 @@ export class UI {
     for (const d of this.sim.ds) {
       const p = d.def.pal, ox = d.def.ox * K, oz = d.def.oz * K, cs = CELL * K;
       for (let r = 0; r < N; r++) for (let q = 0; q < N; q++) { const ch = d.cells[r][q]; if (ch === ' ') continue; x.fillStyle = ch === '~' ? '#6ab8e0' : ch === '=' ? '#cfbda7' : ch === ',' ? hex(p.grass) : ch === ':' ? hex(p.plaza) : ch === '_' ? '#e6d3a0' : ch === '#' ? '#b8946a' : hex(p.ground); x.fillRect(ox + q * cs, oz + r * cs, cs + 0.5, cs + 0.5); }
+      x.strokeStyle='#958d89';x.lineWidth=3.1*K;
+      for(let r=0;r<N;r++)for(let q=0;q<N;q++){
+        if(d.cells[r][q]!=='=')continue;
+        const row=d.cells[r-1]?.[q]==='=' && d.cells[r+1]?.[q]!=='=';
+        const col=d.cells[r][q-1]==='=' && d.cells[r][q+1]!=='=';
+        if(row===col)continue;
+        const u=row?d.def.ox+q*CELL:d.def.oz+r*CELL,edge=row?d.def.oz+r*CELL:d.def.ox+q*CELL;
+        x.beginPath();
+        for(let t=u;t<=u+CELL;t+=2){
+          const v=edge+bend(t,edge);x.lineTo((row?t:v)*K,(row?v:t)*K);
+        }
+        x.stroke();
+      }
       for (const b of d.blds) {
         x.save();
         if(b.angle){const u=(b.x0+b.x1)*K/2,v=(b.z0+b.z1)*K/2;x.translate(u,v);x.rotate(-b.angle);x.translate(-u,-v);}

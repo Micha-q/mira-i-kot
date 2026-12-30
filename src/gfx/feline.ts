@@ -18,24 +18,62 @@ export function prepareCat(scene:T.Object3D) {
   scene.traverse(o=>{
     const mesh=o as T.SkinnedMesh;if(!mesh.isSkinnedMesh)return;
     const g=mesh.geometry, p=g.getAttribute('position'), j=g.getAttribute('skinIndex'), w=g.getAttribute('skinWeight');
-    const offset=mesh.skeleton.bones.length;
+    const joints=mesh.skeleton.bones,offset=joints.length;
+    const hip=joints.findIndex(o=>o.name==='Hips');
+    const root=joints.findIndex(o=>o.name==='Tail1');
     for(let i=0;i<p.count;i++){
       const x=p.getX(i), y=p.getY(i), z=p.getZ(i);
+      // В исходном риге Tail2 влияет даже на внутреннюю часть бёдер.
+      // На переходе к крестцу плавно отдаём вес тазу.
+      const tailMix=smooth((-z-.106)/.022)*smooth((y-.17)/.018);
+      if(z>=-.128 || y<=.16){
+        for(let k=0;k<4;k++){
+          const id=j.getComponent(i,k);
+          if(!joints[id]?.name.startsWith('Tail'))continue;
+          j.setComponent(i,k,hip);
+        }
+        if(tailMix>0) {
+          j.setXYZW(i,hip,root,0,0);w.setXYZW(i,1-tailMix,tailMix,0,0);
+        }
+      }
       if(z<-.128 && y>.16){
-        const t=clamp((-z-.128)/.07483), a=t*(segments-1), lo=Math.min(segments-2,Math.floor(a));
+        const raw=clamp((-z-.128)/.07483), t=raw+.065*smooth((raw-.48)/.39)*(1-smooth((raw-.87)/.13)), a=t*(segments-1), lo=Math.min(segments-2,Math.floor(a));
         const tip=a-lo;
-        const plume=1+.28*smooth(t*4)+.15*Math.sin(Math.PI*t);
+        const plume=1+.03*Math.sin(Math.PI*t)+.04*smooth((t-.67)/.33);
         p.setXYZ(i,x*plume,.207+(y-.205+.006*Math.sin(Math.PI*t))*plume,-.128-.034*a);
         j.setXYZW(i,offset+lo,offset+lo+1,0,0);w.setXYZW(i,1-tip,tip,0,0);
       } else if(z>.158 && y>.25){
         const dx=x-Math.sign(x)*.025,dy=y-.282;
-        const f=1+.64*smooth(1-Math.hypot(dx,dy)/.026)*smooth((z-.158)/.013);
+        const f=1+.08*smooth(1-Math.hypot(dx,dy)/.026)*smooth((z-.158)/.013);
         p.setXY(i,x+dx*(f-1),y+dy*(f-1));
       }
     }
+    // Локальная морф-цель: веки сдвигаются навстречу, не сплющивая голову.
+    const closed=p.clone();
+    for(let i=0;i<p.count;i++){
+      const x=Math.abs(p.getX(i)), y=p.getY(i), z=p.getZ(i);
+      const h=.282+.115*(x-.024), dx=x-.024;
+      const k=smooth((z-.159)/.014)*smooth((.023-Math.abs(dx))/.011)*smooth((.024-Math.abs(y-h))/.012);
+      closed.setY(i,y+(h-y)*k*.99);
+    }
+    g.morphAttributes.position=[closed as T.BufferAttribute];mesh.updateMorphTargets();
     mesh.bind(new T.Skeleton([...mesh.skeleton.bones,...chain]));
     g.computeVertexNormals();g.computeBoundingSphere();g.computeBoundingBox();
   });
+}
+
+// Вибриссы в локальных координатах Head. Ленты сужаются к кончикам.
+export function whiskers(head:T.Bone){
+  const points:number[]=[];
+  for(const s of [-1,1])for(let i=0;i<6;i++){
+    const v=(t:number,j:number)=>[s*(.012+t*(.063-.003*Math.abs(i-3))),.038+i*.0018+(i-2)*.005*t-.009*t*t+j*.00036*(1-t*.94),.075+.012*t-.032*t*t+.002*Math.sin(i*8)];
+    for(let q=0;q<5;q++){
+      const a=q/5,b=(q+1)/5;
+      points.push(...v(a,1),...v(a,-1),...v(b,-1),...v(a,1),...v(b,-1),...v(b,1));
+    }
+  }
+  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(points,3));
+  head.add(new T.Mesh(geo,new T.MeshBasicMaterial({color:0x847d77,side:T.DoubleSide})));
 }
 
 // Одна координата движения на весь прыжок. Вертикальный сдвиг клипа
@@ -101,11 +139,11 @@ export class CatMotion {
       }
     }
     const run=smooth(sp/4.6), sw=Math.sin(this.phase);
-    const pitch=air ? -.16*Math.tanh(vy/6) : .75-.69*run+.065*sw-.38*load+.25*rear;
+    const pitch=air ? -.16*Math.tanh(vy/6) : .98-1.02*run+.048*sw-.38*load+.25*rear;
     B.Tail1.rotation.set(pitch*(1-pose)+(climb?.6:.55)*pose, .12*sw+.25*this.turn+.82*pose,0);
     for(let i=0;i<segments;i++) {
       const t=i/(segments-1), wave=Math.sin(this.phase-i*.42);
-      const bend=air ? .035*wave+.09*Math.tanh(vy/5) : (.40-.70*t-.56*smooth((t-.48)/.52))*(1-.87*run)+.045*wave;
+      const bend=air ? .035*wave+.09*Math.tanh(vy/5) : (.25-.3*t-.37*smooth((t-.62)/.38))*(1-.91*run)+.032*wave;
       this.tail[i].rotation.set(bend*(1-pose)+pose*(climb?-.02:.06), .065*wave+.052*this.turn+pose*(climb?.02:.22),0);
     }
   }

@@ -20,7 +20,7 @@ export function addShape(out:Solid[],kind:string,x:number,y:number,z:number,yaw:
   const cross=Math.abs(sin)>.707;
   const part=(dx:number,dz:number,base:number,sx:number,sy:number,sz:number,mat=surf)=>{
     out.push({x:x+cos*dx+sin*dz,z:z-sin*dx+cos*dz,y:y+base+sy/2,
-      sx:cross?sz:sx,sy,sz:cross?sx:sz,surf:mat,when,vis:'none',g:'w'});
+      sx:cross?sz:sx,sy,sz:cross?sx:sz,angle:kind==='car'?yaw-Math.round(yaw/(Math.PI/2))*Math.PI/2:undefined,surf:mat,when,vis:'none',g:'w'});
   };
   if(kind==='car'){
     const a=profiles[model]??profiles.sedan;

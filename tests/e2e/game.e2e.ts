@@ -62,6 +62,10 @@ test('примерка: все группы внешности, поворот, 
     const g=(window as any).__mira.gfx;
     return !!(g.ents.cat.root.getObjectByName('Plume7')&&g.ents.mira.root.getObjectByName('Hips')&&g.scene.getObjectByName('bike'));
   }),'игра загрузила обе анимированные модели и набор города').toBe(true);
+  await page.evaluate(()=>{
+    const m=(window as any).__mira;m.sim.active='mira';
+    m.sim.mira.yaw=Math.PI;m.gfx.ents.mira.root.rotation.set(0,Math.PI,0);
+  });
   await page.locator('.b-pause').click();await page.getByText('Наряды').click();
   await expect(page.getByText('Чуть ниже плеч')).toBeVisible();
   await page.mouse.move(110,158);await page.mouse.down();await page.mouse.move(295,158,{steps:6});await page.mouse.up();
@@ -77,6 +81,14 @@ test('примерка: все группы внешности, поворот, 
   await shot(page,'14-styled');
   await page.locator('.tab').last().click();await expect(page.locator('.features')).toHaveCount(0);
   await page.locator('.tab').first().click();await expect(page.getByText('До лопаток')).toBeVisible();
+  const alignment=await page.evaluate(()=>{
+    const m=(window as any).__mira;m.ui.close();
+    const h=m.sim.mira,root=m.gfx.ents.mira.root;
+    m.run(14,{mz:-1});m.gfx.frame(.016,.016,{dx:0,dy:0});
+    const dir=root.getWorldDirection(root.position.clone());
+    return (dir.x*h.vx+dir.z*h.vz)/Math.max(.01,Math.hypot(h.vx,h.vz));
+  });
+  expect(alignment).toBeGreaterThan(.98);
   await page.reload();await page.getByText('Играть').click();await page.getByText('Продолжить').first().click();
   await page.waitForFunction(()=>(window as any).__mira.mode==='play');
   expect(await page.evaluate(()=>(window as any).__mira.sim.wear)).toMatchObject(selected);

@@ -1,6 +1,6 @@
 // Земля районов: мощёные переулки, тротуары с бордюром, дворы, газоны, площади, вода.
 import { CELL, N, type District } from '../world/defs';
-import { KERB } from '../world/dress';
+import { KERB, bend } from '../world/dress';
 import { rng } from '../world/layout';
 import { GB, mix, shade } from './gb';
 
@@ -22,32 +22,45 @@ export function drawGround(g: GB, d: District, cellAt: (x: number, z: number) =>
       const stone=mix(pal.plaza,0x878694,.48);
       pav(x,z,x+CELL,z+CELL,.008,shade(stone,j),1.26);
       const sU = U !== '=' && !wet(U), sD = D !== '=' && !wet(D), sL = L !== '=' && !wet(L), sR = R !== '=' && !wet(R); const SW = KERB, Y = 0.022;
+      const horiz=L==='='&&R==='='&&(U==='=')!==(D==='=');
+      const vert=U==='='&&D==='='&&(L==='=')!==(R==='=');
+      if(horiz||vert){
+        // Обе кромки строит одна сторона. Под дорогой нет прямых бордюров.
+        if(horiz?U==='=':L==='='){
+          const edge=horiz?z:x;
+          const at=(t:number,w:number,y:number)=>{
+            const u=(horiz?x:z)+t,v=edge+bend(u,edge)+w;
+            return horiz?[u,y,v]:[v,y,u];
+          };
+          for(let i=0;i<10;i++){
+            const strip=(a:number,b:number,ya:number,yb:number,color:number)=>{
+              const q=[at(i,a,ya),at(i,b,yb),at(i+1,b,yb),at(i+1,a,ya)];
+              if(vert)q.reverse();g.quad(q[0],q[1],q[2],q[3],color);
+            };
+            strip(-1.97,1.97,.013,.013,asphalt);
+            for(const s of [-1,1]){
+              const band=(a:number,b:number,h:number,k:number,col:number)=>
+                s<0?strip(-b,-a,k,h,col):strip(a,b,h,k,col);
+              band(1.97,2.19,.014,.014,0x797879);
+              band(2.19,2.23,.014,.063,0x88857e);
+              band(2.23,2.4,.063,.063,shade(CURB,.93+.045*(i%3)));
+              band(2.4,2.44,.063,.01,0xb5ab9c);
+              band(1.80,1.86,.016,.016,0xdcdaca);
+            }
+          }
+          if((c+rr)%3===0){
+            const [a,,b]=at(5,1.15,0);
+            for(const [rad,col] of [[.32,0x46454a],[.28,0x77757a],[.21,0x56565d],[.19,0x69686b]])g.disc(a,.021-rad*.019,b,rad,col,16);
+          }
+        }
+        continue;
+      }
       if (sU) { pav(x, z, x + CELL, z + SW, Y, WALK, 1.6); g.box(x, 0, z + SW, x + CELL, 0.06, z + SW + 0.2, CURB, { ao: 0.2, noBot: true }); }
       if (sD) { pav(x, z + CELL - SW, x + CELL, z + CELL, Y, WALK, 1.6); g.box(x, 0, z + CELL - SW - 0.2, x + CELL, 0.06, z + CELL - SW, CURB, { ao: 0.2, noBot: true }); }
       const za = z + (sU ? SW + 0.2 : 0), zb = z + CELL - (sD ? SW + 0.2 : 0);
       if (sL) { pav(x, z + (sU ? SW : 0), x + SW, z + CELL - (sD ? SW : 0), Y, WALK, 1.6); g.box(x + SW, 0, za, x + SW + 0.2, 0.06, zb, CURB, { ao: 0.2, noBot: true }); }
       if (sR) { pav(x + CELL - SW, z + (sU ? SW : 0), x + CELL, z + CELL - (sD ? SW : 0), Y, WALK, 1.6); g.box(x + CELL - SW - 0.2, 0, za, x + CELL - SW, 0.06, zb, CURB, { ao: 0.2, noBot: true }); }
       for (const [dc, dr] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { if (!road(c + dc, rr) || !road(c, rr + dr) || road(c + dc, rr + dr) || wet(cell(c + dc, rr + dr))) continue; const x0 = dc < 0 ? x : x + CELL - SW, z0 = dr < 0 ? z : z + CELL - SW; pav(x0, z0, x0 + SW, z0 + SW, Y, WALK); g.box(x0 - (dc > 0 ? 0.2 : 0), 0, z0 - (dr > 0 ? 0.2 : 0), x0 + SW + (dc < 0 ? 0.2 : 0), 0.06, z0 + SW + (dr < 0 ? 0.2 : 0), CURB, { ao: 0.2, noBot: true, noTop: false }); pav(x0, z0, x0 + SW, z0 + SW, 0.062, WALK); }
-      // Лента тёплой брусчатки, непрерывная на стыках. Изгиб общий для обеих половин улицы.
-      const horiz=L==='='&&R==='='&&(U==='=')!==(D==='=');
-      const vert=U==='='&&D==='='&&(L==='=')!==(R==='=');
-      if(horiz||vert){
-        const positive=horiz?U==='=':L==='=',edge=horiz?(positive?z:z+10):(positive?x:x+10);
-        const at=(t:number,w:number)=>{
-          const u=(horiz?x:z)+t;
-          const v=edge+.91*Math.sin(u*.143)+.36*Math.sin(u*.27)+w;
-          return horiz?[u,.016,v]:[v,.016,u];
-        };
-        for(let i=0;i<10;i++) for(const [a,b,col] of [[-1.52,-1.36,0xe0cba7],[-1.35,1.35,0xb99e84],[1.36,1.52,0xe0cba7]]){
-          const A=at(i,a),B=at(i,b),C=at(i+1,b),D=at(i+1,a);
-          const vs=horiz?[A,B,C,D]:[D,C,B,A];
-          // Одна половина рисует обе кромки, вторая остаётся под ними.
-          if(positive)g.quad(vs[0],vs[1],vs[2],vs[3],shade(col,.95+(i%3)*.026));
-        }
-        if(positive && (c+rr)%3===0){
-          const [u,,v]=at(5,1.93);g.disc(u,.019,v,.31,0x565658,12);g.disc(u,.021,v,.25,0x73747a,12);
-        }
-      }
       continue;
     }
     if (ch === ',' || (ch === '.' && yk(c, rr) === 2)) {

@@ -9,7 +9,7 @@ import { drawHat, drawNeck, type ActorMats, type Pose, type Rig, type Wear } fro
 
 interface HumanModel { scene: THREE.Object3D; clips: THREE.AnimationClip[]; H: number; hipY: number; headC: THREE.Vector3; headR: number; neckR: number }
 import { MiraLook } from './look';
-import { prepareCat, CatMotion, jumpPhase } from './feline';
+import { prepareCat, whiskers, CatMotion, jumpPhase } from './feline';
 interface CatModel { scene: THREE.Object3D; clips: THREE.AnimationClip[]; H: number; len: number; coats: Record<string, THREE.Texture> }
 const HUMANS = ['mira','mama','papa','gran','gramps','baker','sailor','kid','man','woman','visitor','artist'];
 const LIB: { humans: Record<string, HumanModel>; cat: CatModel | null } = { humans: {}, cat: null };
@@ -120,7 +120,7 @@ export class SkinHuman implements Rig {
 }
 
 export interface CatOpt { s: number; coat?: string; glow?: boolean; hat?: Wear; neck?: Wear }
-let furMat: THREE.MeshLambertMaterial | null = null;
+let furMat: THREE.MeshStandardMaterial | null = null;
 
 /** Кот со скелетом и готовыми движениями: шаг, рысь, бег, удар лапой; сидит, спит и лезет позами костей. */
 export class SkinCat implements Rig {
@@ -128,21 +128,23 @@ export class SkinCat implements Rig {
   private model: THREE.Object3D; private B: Record<string, THREE.Bone>; private mixer: THREE.AnimationMixer; private act: Record<string, THREE.AnimationAction> = {};
   private hatG = new THREE.Group(); private neckG = new THREE.Group(); private wt: Record<string, number> = { Idle: 1, LookAround: 0, Walk: 0, Trot: 0, Run: 0, Attack: 0, Jump: 0 };
   private wP = 0; private st = ''; private look = 3 + Math.random() * 6; private lookOn = 0; private ph = Math.random() * 6; private hip0: THREE.Vector3; private sc: number;
+  private eyelids?:number[];private blink=2.8;
   private motion: CatMotion; private airT=0; private stride=0;
   private rest: {joint:THREE.Bone;rot:THREE.Quaternion;pos:THREE.Vector3}[]=[];
   private pose: Record<string, [number, number, number]> = {}; private hipT = new THREE.Vector3();
   constructor(private o: CatOpt, private M: ActorMats) {
-    const md=LIB.cat!; this.sc=1.16*o.s; this.height=.44*o.s; this.model=cloneSkinned(md.scene);
-    this.model.scale.set(1.33*o.s,this.sc,1.44*o.s); this.root.add(this.model); this.B=bones(this.model);
-    this.B.Head.scale.set(1.35,1.25,1.17); this.hip0=this.B.Hips.position.clone(); this.motion=new CatMotion(this.B);
+    const md=LIB.cat!; this.sc=1.03*o.s; this.height=.38*o.s; this.model=cloneSkinned(md.scene);
+    this.model.scale.set(1.26*o.s,this.sc,1.55*o.s); this.root.add(this.model); this.B=bones(this.model);
+    this.B.Head.scale.set(1.11,1.11,.99); if(!o.coat)whiskers(this.B.Head); this.hip0=this.B.Hips.position.clone(); this.motion=new CatMotion(this.B);
     this.model.traverse((ob) => { const m = ob as THREE.SkinnedMesh; if (!m.isSkinnedMesh) return; const src = m.material as THREE.MeshStandardMaterial;
+      this.eyelids=m.morphTargetInfluences;
       if (!o.coat) { // чёрная шерсть Мрака: мягкий отлив по краю и блики от солнца
         if (!furMat) {
-          furMat = new THREE.MeshLambertMaterial({ map:src.map, color:0xffffff, emissiveMap:src.emissiveMap, emissive:0xffffff, emissiveIntensity:.68 });
+          furMat = new THREE.MeshStandardMaterial({ map:src.map, normalMap:src.normalMap, normalScale:new THREE.Vector2(.78,.78), roughness:.83, metalness:0, emissiveMap:src.emissiveMap, emissive:0xffffff, emissiveIntensity:.23 });
           furMat.onBeforeCompile = sh => {
             sh.fragmentShader=sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
               float edge = pow(max(0.,1.0-abs(dot(normalize(normal),normalize(vViewPosition)))),2.7);
-              totalEmissiveRadiance += vec3(.003,.003,.005)+vec3(.023,.025,.045)*edge;
+              totalEmissiveRadiance += vec3(.0016,.0014,.002)+vec3(.030,.033,.046)*edge;
             `);
           };
         }
@@ -164,11 +166,16 @@ export class SkinCat implements Rig {
     const air = !p.ground && !st, mv = sp > 0.2 && !st && !air; const v = sp / this.o.s;
     // --- готовые движения ---
     this.look -= dt; if (this.look < 0) { this.lookOn = this.lookOn ? 0 : 1; this.look = this.lookOn ? 5 : 4 + Math.random() * 8; if (this.lookOn && A.LookAround) A.LookAround.time = 0; }
-    const run = sstep(3.0, 4.2, v), trot = sstep(1.1, 1.9, v) * (1 - run), walk = 1 - run - trot, atk = p.act > 0 ? 1 : 0;
+    const run = sstep(2.05, 2.86, v), trot = sstep(.69, 1.1, v) * (1 - run), walk = 1 - run - trot, atk = p.act > 0 ? 1 : 0;
     const T: Record<string, number> = { Idle: !mv && !air && !this.lookOn ? 1 : 0, LookAround: !mv && !air && this.lookOn ? 1 : 0, Walk: mv ? walk : 0, Trot: mv ? trot : 0, Run: mv ? run : 0, Jump: air ? 1 : 0, Attack: 0 };
     if (atk && !air) { for (const n in T) T[n] *= 0.15; T.Attack = 1; }
     for (const n in w) { w[n] = ease(w[n], T[n], n === 'Jump' || n === 'Attack' ? Math.min(1, dt * 16) : k); A[n]?.setEffectiveWeight(w[n]); }
-    this.stride=(this.stride+dt*v/(.48+.43*trot+.85*run))%1;
+    // Дистанция шага из траектории пальцев (в локальных метрах за цикл).
+    const metres=1.55*(.22*walk+.39*trot+.77*run);
+    if(mv)this.stride=(this.stride+dt*Math.min(4.45,v/metres))%1;
+    this.blink-=dt;
+    if(this.blink<-.12)this.blink=2.55+Math.random()*4;
+    if(this.eyelids)this.eyelids[0]=st==='sleep'?1:air?0:sstep(0,1,1-Math.abs(this.blink)/.105);
     for(const name of ['Walk','Trot','Run']) { const a=A[name]; if(a){a.timeScale=0;a.time=this.stride*a.getClip().duration;} }
     this.airT=air?this.airT+dt:0;
     if(A.Jump) { A.Jump.timeScale=0; A.Jump.time=jumpPhase(p.vy,p.air??this.airT,p.clearance??2)*A.Jump.getClip().duration; }
@@ -194,6 +201,20 @@ export class SkinCat implements Rig {
         P.HindLeftUpperLeg = [-0.5 - c * 0.5, 0, 0]; P.HindRightUpperLeg = [-0.5 + c * 0.5, 0, 0]; P.HindLeftLowerLeg = [1.2 + c * 0.4, 0, 0]; P.HindRightLowerLeg = [1.2 - c * 0.4, 0, 0]; P.Tail1 = [0.9, 0, q * 0.3]; P.Tail2 = [0.2, 0, 0]; }
       for (const n in P) { const b = B[n]; if (b) b.quaternion.slerp(qe(P[n][0], P[n][1], P[n][2]), wp); }
       this.hipT.set(hx, hy, hz); B.Hips.position.lerp(this.hipT, wp);
+    }
+    // Компенсация качания головы, складывание поясницы при выносе задних лап.
+    const gait=(1-wp)*(1-w.Attack), phase=this.stride*Math.PI*2;
+    const flex=Math.cos(phase+.5)*w.Run*gait;
+    B.Hips.rotation.x-=.10*flex;
+    B.Spine.rotation.x+=.24*flex;
+    B.Chest.rotation.x-=.14*flex;
+    B.Neck.rotation.x+=gait*(.14*w.Walk+.19*w.Trot+.24*w.Run)+.078*flex;
+    B.Head.rotation.x-=gait*(.105*w.Walk+.14*w.Trot+.18*w.Run)+.069*flex;
+    // Немного опускаем плечи и удлиняем вынос передней лапы в галопе.
+    for(const side of ['Left','Right']){
+      const limb=B['Front'+side+'UpperLeg'];
+      limb.rotation.x+=.16*w.Run*gait*Math.sin(phase+2.12+(side==='Right'?.55:0));
+      B['Hind'+side+'UpperLeg'].rotation.x+=.1*flex;
     }
     // хвост живёт сам по себе
     this.motion.update(dt,air,p.vy,sp,this.root.rotation.y,wp,this.st==='climb',p.prep,p.clearance,p.air??this.airT);

@@ -157,7 +157,9 @@ export function streetSurface(d:District,base:T.MeshLambertMaterial){
         block.x+=.5*mod(floor(block.y),2.);
         vec2 border=abs(fract(block)-.5)*vec2(1.,.54);
         float stoneEdge=max(border.x-.47,border.y-.245);
-        float line=smoothstep(-.016,.023,stoneEdge);
+        float asphalt=1.-smoothstep(.012,.052,diffuseColor.r-diffuseColor.b);
+        float line=smoothstep(-.016,.023,stoneEdge)*(1.-.92*asphalt);
+        mineral*=1.+asphalt*(.16*(ink.r-.5)+.13*(cloud-.5));
         float tone=fract(dot(floor(block),vec2(.618,.387)));
         mineral*=1.+(.085*(tone-.5)-.23*line)*(1.-smoothstep(.08,.32,footprint));
         vec3 grass=mix(vec3(.064,.205,.11),vec3(.36,.58,.158),clamp(ink.g*.74+cloud*.73-.21,0.,1.))*(.74+ink.b*.52);

@@ -187,8 +187,11 @@ export class Gfx {
     for (const b of this.sim.w.near(mx, mz, max * 0.5 + 1)) {
       if (b.g !== 'w' || b.gable) continue; const w=b.x1-b.x0,l=b.z1-b.z0;
       const bodywork=b.surf==='metal' && b.y0<.05 && b.y1>.69 && Math.max(w,l)>1.21 && Math.min(w,l)>.29;
-      if (!bodywork && ((b.y1-b.y0<1.3 && w*l<6) || Math.min(w,l)<.75))continue;
-      let t0 = 0, t1 = best; const o = [ox, oy, oz], d = [dx, dy, dz], lo = [b.x0 - 0.2, b.y0, b.z0 - 0.2], hi = [b.x1 + 0.2, b.y1 + 0.15, b.z1 + 0.2]; let ok = true;
+      const trunk=b.surf==='wood' && b.y1-b.y0>3.5 && Math.min(w,l)>.38 && Math.max(w,l)<1;
+      if (!bodywork && !trunk && ((b.y1-b.y0<1.3 && w*l<6) || Math.min(w,l)<.75))continue;
+      // Запас для наклона ствола и расширения у корней, не для всей кроны.
+      const pad=trunk?.47:.2;
+      let t0 = 0, t1 = best; const o = [ox, oy, oz], d = [dx, dy, dz], lo = [b.x0 - pad, b.y0, b.z0 - pad], hi = [b.x1 + pad, b.y1 + 0.15, b.z1 + pad]; let ok = true;
       for (let i = 0; i < 3; i++) { if (Math.abs(d[i]) < 1e-6) { if (o[i] < lo[i] || o[i] > hi[i]) { ok = false; break; } } else { let a = (lo[i] - o[i]) / d[i], c = (hi[i] - o[i]) / d[i]; if (a > c) { const s = a; a = c; c = s; } if (a > t0) t0 = a; if (c < t1) t1 = c; if (t0 > t1) { ok = false; break; } } }
       if(ok && t0<best && (t0>.01 || t1>.36))best=t0;
     }

@@ -11,7 +11,7 @@ export type FSet = DSet & { signs: SignQ[] };
 type R = () => number;
 export const SIGN_NAMES = ['БУЛОЧНАЯ', 'ЦВЕТЫ', 'КНИГИ', 'МОЛОКО', 'РЫБА', 'ЧАЙ', 'ИГРУШКИ', 'ПОЧТА', 'АПТЕКА', 'КАФЕ', 'ФРУКТЫ', 'ПЕКАРНЯ', 'ЛАПША', 'МОРОЖЕНОЕ', 'ОВОЩИ', 'ЗООМАГАЗИН', 'ПРАЧЕЧНАЯ', 'ВЕЛОСИПЕДЫ', 'ТКАНИ', 'ЧАСЫ', 'СЫР', 'ПИРОЖКИ', 'РЕМОНТ', 'НИТКИ', 'КАКАО', 'МЁД', 'ФОТО', 'КРАСКИ', 'ПОНЧИКИ', 'СУВЕНИРЫ', 'МАСТЕРСКАЯ', 'ГАЗЕТЫ'];
 export const SIGN_COLS = [0xd8493c, 0x2f7fb8, 0x3f9a6a, 0xf2b63c, 0x8a5fb0, 0xe8734a, 0x2f9aa0, 0xf4f1e8, 0x3d4a5c, 0xe86a92, 0x7a5a3e, 0x58a84a];
-const GLASS = [0xbfe0f4, 0xa9d2ee, 0xc9e6f2, 0x9ec6e6], CURT = [0xfff6e6, 0xf6d9c4, 0xd9e8f2, 0xf2e3a8, 0xe3d2f0, 0xcfe6d2, 0xffffff];
+const GLASS = [0x86b5cc, 0x668da8, 0x9bb7c7, 0x7695b5], CURT = [0xfff6e6, 0xf6d9c4, 0xd9e8f2, 0xf2e3a8, 0xe3d2f0, 0xcfe6d2, 0xffffff];
 const DOORS = [0x7a5a3c, 0x4f6a8a, 0x8a4a3a, 0x4f7a5a, 0x3d4a5c, 0xb8553e, 0x2f6f73, 0xe8c15a], AWN = [0xe85d4a, 0x4aa3df, 0x6cc070, 0xf2b63c, 0xe86a92, 0x2f9aa0, 0x8a5fb0];
 const pick = <T,>(r: R, a: T[]): T => a[(r() * a.length) | 0];
 const sync = (S: DSet) => { S.lit.like(S.g); S.gl.like(S.g); };
@@ -26,7 +26,19 @@ function ring(g: GB, x0: number, y0: number, x1: number, y1: number, F: number, 
 function glass(S: DSet, r: R, x0: number, y0: number, x1: number, y1: number, z = 0.035, streak = true) {
   const c = pick(r, GLASS); S.lit.quad([x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z], c, 0.5, 0.56, 1, 0.9);
   const w = x1 - x0, h = y1 - y0;
-  if (streak && w > 0.5 && h > 0.6) { const a = x0 + w * (0.12 + r() * 0.3), sw = w * 0.16, sl = h * 0.5; const hc = mix(c, 0xffffff, 0.65); S.lit.quad([a, y0 + h * 0.2, z + 0.004], [a + sw, y0 + h * 0.2, z + 0.004], [a + sw + sl * 0.5, y0 + h * 0.2 + sl, z + 0.004], [a + sl * 0.5, y0 + h * 0.2 + sl, z + 0.004], hc, 0.86, 0.86, 1, 1); }
+  if(streak && w>.5 && h>.6){
+    // Отражённая линия соседних крыш, тёмная глубина проёма, светлый край.
+    const bias=r(),hz=z+.001;
+    const line=y0+h*(.38+.16*bias);
+    const tint=mix(c,0x23314a,.56);
+    S.lit.quad([x0,y0,hz],[x1,y0,hz],[x1,line+.09,hz],[x0,line-.05,hz],tint,.64,.69,1,.84);
+    const split=x0+w*(.3+.4*bias);
+    S.lit.quad([split,line-.04,hz+.001],[x1,line-.04,hz+.001],[x1,line+.16,hz+.001],[split,line+.12,hz+.001],tint);
+    const a=x0+w*(.08+bias*.23), sw=w*.12, sl=w*.35;
+    const hc=mix(c,0xffffff,.34);
+    S.lit.quad([a,y0,hz+.002],[a+sw,y0,hz+.002],[a+sw+sl,y1,hz+.002],[a+sl,y1,hz+.002],hc,.42,.48,.96,.87);
+    S.lit.quad([x0,y1-h*.1,hz+.003],[x1,y1-h*.1,hz+.003],[x1,y1,hz+.003],[x0,y1,hz+.003],shade(c,.69));
+  }
 }
 /** Окно: рама, стекло с бликом, переплёт, занавески, подоконник. */
 function win(S: DSet, r: R, x: number, y: number, w: number, h: number, fc: number, o: { sill?: boolean; mull?: number; plain?: boolean } = {}) {
@@ -61,7 +73,7 @@ function balcony(S: DSet, r: R, x: number, yb: number, w: number, fh: number, fc
   else if (k < 0.62) { for (const s of [-1, 1]) if (r() < 0.75) { const px = x + s * (hw - 0.3); g.cyl(px, yb, D - 0.32, 0.13, 0.16, 0.26, pick(r, [0xc9714d, 0xe8e2d4, 0x6f8fb0]), 7); g.blob(px, yb + 0.5, D - 0.32, 0.26, 0.3, 0.26, pick(r, leaf), { seg: 6, rings: 4, seed: px }); } }
   else if (k < 0.8) { for (let i = 0; i < 3; i++) { const px = x - hw + 0.35 + i * (hw * 2 - 0.7) / 2; g.box(px - 0.3, yb + 0.9, D - 0.02, px + 0.3, yb + 1.06, D + 0.2, 0x8a6a4a, { ao: 0 }); g.blob(px, yb + 1.12, D + 0.09, 0.3, 0.15, 0.14, pick(r, leaf), { seg: 6, rings: 3, seed: px }); for (let j = 0; j < 3; j++) g.ball(px - 0.2 + j * 0.2, yb + 1.22, D + 0.1 + (j % 2) * 0.05, 0.05, 0.045, 0.05, pick(r, [0xff7a5c, 0xf28ab2, 0xf7c948, 0xffffff, 0xa98be0]), 5, 3, 0); } }
 }
-function door(S: DSet, r: R, x: number, fc: number, wall: number, shop: boolean) {
+function door(S: DSet, r: R, x: number, fc: number, wall: number, shop: boolean, canopy=true) {
   const g = S.g; const w = shop ? 1.0 : 0.95, h = 2.1, x0 = x - w / 2, x1 = x + w / 2; const dc = pick(r, DOORS);
   g.box(x0 - 0.5, 0, 0, x1 + 0.5, 0.14, 0.75, 0xc9c2b4, { ao: 0.1, noBack: true }); g.box(x0 - 0.3, 0.14, 0, x1 + 0.3, 0.26, 0.42, 0xd6cfc2, { ao: 0, noBack: true });
   ring(g, x0, 0.26, x1, 0.26 + h, 0.09, 0.1, fc, false); const y0 = 0.26;
@@ -73,6 +85,7 @@ function door(S: DSet, r: R, x: number, fc: number, wall: number, shop: boolean)
     g.ball(x1 - 0.14, y0 + 1.02, 0.09, 0.04, 0.04, 0.04, 0xe8c15a, 6, 4, 0); g.box(x0 + 0.25, y0 + 1.06, 0.045, x0 + 0.6, y0 + 1.12, 0.06, 0x3a3f48, { ao: 0, noBack: true });
   }
   // козырёк, фонарь, коврик
+  if(!canopy)return;
   const ck = r();
   if (ck < 0.4) { g.box(x0 - 0.35, y0 + h + 0.22, 0, x1 + 0.35, y0 + h + 0.3, 0.8, shade(fc, 0.95), { ao: 0, noBack: true }); for (const s of [-1, 1]) g.beam([x + s * (w / 2 + 0.28), y0 + h + 0.22, 0.7], [x + s * (w / 2 + 0.28), y0 + h - 0.25, 0.03], 0.02, 0x4a525c); }
   else if (ck < 0.7) awning(g, x0 - 0.3, x1 + 0.3, y0 + h + 0.55, 0.8, 0.35, pick(r, AWN), 0.4);
@@ -84,9 +97,16 @@ function door(S: DSet, r: R, x: number, fc: number, wall: number, shop: boolean)
 function shopBay(S: FSet, r: R, bay: Bay, x: number, fc: number, base: number) {
   const g = S.g; const w = Math.min(bay.w - 0.5, 2.4), x0 = x - w / 2, x1 = x + w / 2;
   g.box(x0 - 0.1, 0, 0, x1 + 0.1, 0.55, 0.06, base, { ao: 0.15, noBack: true, noBot: true }); ring(g, x0, 0.58, x1, 2.45, 0.08, 0.1, fc, true); glass(S, r, x0, 0.58, x1, 2.45, 0.035);
+  // Два подвесных светильника над товаром за стеклом.
+  for(const side of [-1,1]){
+    const cx=x+w*side*.255;
+    S.lit.quad([cx-.01,2.04,.041],[cx+.01,2.04,.041],[cx+.01,2.45,.041],[cx-.01,2.45,.041],0x42455a);
+    S.lit.quad([cx-.145,1.93,.042],[cx+.145,1.93,.042],[cx+.05,2.08,.042],[cx-.05,2.08,.042],0xf3a64c);
+    S.lit.quad([cx-.12,1.9,.043],[cx+.12,1.9,.043],[cx+.145,1.94,.043],[cx-.145,1.94,.043],0xfff1b4);
+  }
   // витрина: полка с товаром
   const cols = [0xe8584a, 0xf2c14a, 0x6cc48a, 0x4f9fe0, 0xf29a6a, 0xa98be0, 0xffffff, 0xf28ab2]; S.lit.quad([x0, 0.58, 0.04], [x1, 0.58, 0.04], [x1, 0.74, 0.04], [x0, 0.74, 0.04], 0xc79a5b);
-  const n = Math.floor(w / 0.32); for (let i = 0; i < n; i++) { const cx = x0 + 0.2 + i * (w - 0.4) / Math.max(1, n - 1), ch = 0.18 + r() * 0.3, cw = 0.09 + r() * 0.05; S.lit.quad([cx - cw, 0.74, 0.042], [cx + cw, 0.74, 0.042], [cx + cw, 0.74 + ch, 0.042], [cx - cw, 0.74 + ch, 0.042], pick(r, cols), 0.85, 0.85, 1, 1); }
+  const n = Math.floor(w / 0.29); for (let i = 0; i < n; i++) { const cx = x0 + 0.2 + i * (w - 0.4) / Math.max(1, n - 1), ch = 0.18 + r() * 0.3, cw = 0.09 + r() * 0.05; S.lit.quad([cx - cw, 0.74, 0.042], [cx + cw, 0.74, 0.042], [cx + cw, 0.74 + ch, 0.042], [cx - cw, 0.74 + ch, 0.042], pick(r, cols), 0.85, 0.85, 1, 1); }
   g.quad([x - 0.025, 0.58, 0.06], [x + 0.025, 0.58, 0.06], [x + 0.025, 2.45, 0.06], [x - 0.025, 2.45, 0.06], fc);
 }
 function garageBay(S: DSet, r: R, bay: Bay, x: number, h: number, fc: number) {
@@ -137,6 +157,16 @@ export function drawBuilding(S: FSet, b: Bld, d: District, r: R, y0: number, bAt
   for (const fs of plan.sides) {
     if (!fs.open) continue; const si = sideInfo(b, fs.side); const L = fs.len; const yaw = Math.atan2(si.nx, si.nz); const sg = si.ax * si.nz - si.az * si.nx;
     g.at(si.x, 0, si.z, yaw); sync(S); const hl = L / 2; const ground = y0 === 0 && !full;
+    // Нижний этаж и венчающий карниз дают читаемый силуэт даже снизу.
+    if(fs.open && h>3.25){
+      const trim=mix(wall,pal.trim,.62);
+      g.box(-hl,h-.48,0,hl,h-.36,.155,trim,{ao:.09,noBack:true});
+      g.quad([-hl,h-.72,.024],[hl,h-.72,.024],[hl,h-.49,.024],[-hl,h-.49,.024],wall,1,1,.58,.58);
+      if(ground && nf>1){
+        const line=fh-.06;
+        g.box(-hl,line-.09,0,hl,line+.03,.13,shade(trim,.88),{ao:.07,noBack:true});
+      }
+    }
     // --- отделка стены ---
     if (ground) g.box(-hl - 0.05, 0, 0, hl + 0.05, 0.42, 0.06, base, { ao: 0.22, noBack: true, noBot: true });
     if (style === 'ware') { for (let x = -hl + 0.3; x < hl; x += 0.6) g.quad([x, y0 + 0.45, 0.02], [x + 0.08, y0 + 0.45, 0.02], [x + 0.08, h - 0.36, 0.02], [x, h - 0.36, 0.02], shade(wall, 0.84)); }
@@ -148,8 +178,12 @@ export function drawBuilding(S: FSet, b: Bld, d: District, r: R, y0: number, bAt
     else if (finish === 2) { for (let x = -hl + 0.45; x < hl - 0.2; x += 0.9) g.quad([x, y0 + 0.42, 0.02], [x + 0.05, y0 + 0.42, 0.02], [x + 0.05, h - 0.36, 0.02], [x, h - 0.36, 0.02], shade(wall, 0.88)); }
     else if (nf > 1) for (let f = 1; f < nf; f++) g.box(-hl, y0 + f * fh - 0.06, 0, hl, y0 + f * fh + 0.04, 0.06, mix(pal.trim, wall, 0.25), { ao: 0, noBack: true });
     for (const s of [-1, 1]) g.box(Math.min(s * hl, s * (hl - 0.16)), y0, 0, Math.max(s * hl, s * (hl - 0.16)), h - 0.34, 0.045, style === 'old' ? mix(wall, 0x6a5a48, 0.45) : shade(wall, 0.93), { ao: y0 === 0 ? 0.15 : 0, noBack: true, noBot: true, noTop: true });
+    if(ground && fs.bays.length===0 && L>3 && style==='garage'){
+      const wide=Math.min(1.75,L*.43);
+      win(S,r,0,1.36,wide,.62,fc,{plain:true,mull:3});
+    }
     // --- вывеска и общий козырёк магазина ---
-    const shopSide = ground && fs.bays.some((q) => q.kind === 'shop');
+    const shopSide = ground && style!=='kiosk' && fs.bays.some((q) => q.kind === 'shop');
     if (shopSide) {
       const y = Math.min(2.72, h - 0.9); awning(g, -hl + 0.25, hl - 0.25, y + 0.25, 1.05, 0.42, awnCol, 0.55);
       if (h > 3.6 && L > 4.2) { const sw = Math.min(L - 1.2, 4.4), sh = sw / 8, sy = Math.min(y + 0.42, h - 0.5 - sh); const idx = (plan.sign + (signDone ? 7 : 0)) % SIGN_NAMES.length; signDone = true; g.box(-sw / 2 - 0.08, sy - 0.07, 0, sw / 2 + 0.08, sy + sh + 0.07, 0.1, shade(SIGN_COLS[idx % SIGN_COLS.length], 0.78), { ao: 0, noBack: true }); S.signs.push({ p: [g.wp(-sw / 2, sy, 0.11), g.wp(sw / 2, sy, 0.11), g.wp(sw / 2, sy + sh, 0.11), g.wp(-sw / 2, sy + sh, 0.11)], i: idx }); }
@@ -162,7 +196,7 @@ export function drawBuilding(S: FSet, b: Bld, d: District, r: R, y0: number, bAt
       if (bay.kind === 'garage') { garageBay(S, r, bay, x, h, fc); continue; }
       for (let f = 0; f < nf; f++) {
         const gr = f === 0 && y0 === 0; if (full && gr) continue; const yb = y0 + f * fh; const code = bay.f[f] ?? 0;
-        if (gr && bay.kind === 'door') { door(S, r, x, fc, wall, style === 'shop'); continue; }
+        if (gr && bay.kind === 'door') { door(S, r, x, fc, wall, style === 'shop',style!=='kiosk'); continue; }
         if (gr && bay.kind === 'shop') { if (style === 'kiosk') { win(S, r, x, 1.0, Math.min(bay.w - 0.6, 2.2), 1.15, fc, { plain: true, mull: 0 }); g.box(x - bay.w / 2 + 0.2, 0.86, 0, x + bay.w / 2 - 0.2, 0.93, 0.34, fc, { ao: 0, noBack: true }); } else shopBay(S, r, bay, x, fc, base); continue; }
         if (style === 'tower') { win(S, r, x, yb + fh * 0.4, 0.62, Math.min(1.25, fh * 0.45), fc, { mull: 0 }); continue; }
         if (style === 'ware') { if (f === nf - 1) win(S, r, x, h - 1.75, Math.min(1.9, bay.w - 0.6), 0.75, fc, { plain: true, mull: 2 }); continue; }

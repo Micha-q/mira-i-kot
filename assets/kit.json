@@ -1,87 +1,87 @@
 {
  "car_kei0": {
   "src": "mint/blue-city-car.glb",
-  "tris": 2600,
-  "tex": 512,
+  "tris": 7600,
+  "tex": 896,
   "l": 3.4,
-  "lod": 420
+  "lod": 680
  },
  "car_kei1": {
   "src": "mint/yellow-city-car.glb",
-  "tris": 2600,
-  "tex": 512,
+  "tris": 7600,
+  "tex": 896,
   "l": 3.4,
-  "lod": 420
+  "lod": 680
  },
  "car_retro0": {
   "src": "mint/orange-city-car.glb",
-  "tris": 2600,
-  "tex": 512,
+  "tris": 7600,
+  "tex": 896,
   "l": 3.5,
-  "lod": 420
+  "lod": 680
  },
  "car_hatch0": {
   "src": "mint/1990s-compact-hatchback.glb",
-  "tris": 2600,
-  "tex": 512,
+  "tris": 7600,
+  "tex": 896,
   "l": 3.7,
-  "lod": 420
+  "lod": 680
  },
  "car_hatch1": {
   "src": "mint/teal-compact-hatchback.glb",
-  "tris": 2600,
-  "tex": 512,
+  "tris": 7600,
+  "tex": 896,
   "l": 3.7,
-  "lod": 420
+  "lod": 680
  },
  "car_sedan0": {
   "src": "mint/green-sedan-car.glb",
-  "tris": 2600,
-  "tex": 512,
+  "tris": 7600,
+  "tex": 896,
   "l": 4.3,
-  "lod": 420
+  "lod": 680
  },
  "car_sedan1": {
   "src": "mint/silver-sedan-car.glb",
-  "tris": 2600,
-  "tex": 512,
+  "tris": 7600,
+  "tex": 896,
   "l": 4.3,
-  "lod": 420
+  "lod": 680
  },
  "car_truck0": {
   "src": "mint/blue-pickup-truck.glb",
-  "tris": 2600,
-  "tex": 512,
+  "tris": 7600,
+  "tex": 896,
   "l": 3.9,
-  "lod": 420
+  "lod": 680
  },
  "car_van0": {
   "src": "mint/white-delivery-van.glb",
-  "tris": 2600,
-  "tex": 512,
+  "tris": 7600,
+  "tex": 896,
   "l": 4.4,
-  "lod": 420
+  "lod": 680
  },
  "car_van1": {
   "src": "mint/1990s-minivan.glb",
-  "tris": 2600,
-  "tex": 512,
+  "tris": 7600,
+  "tex": 896,
   "l": 4.4,
-  "lod": 420
+  "lod": 680
  },
  "car_taxi0": {
   "src": "mint/white-taxi-sedan.glb",
-  "tris": 2600,
-  "tex": 512,
+  "tris": 7600,
+  "tex": 896,
   "l": 4.3,
-  "lod": 420
+  "lod": 680
  },
  "car_wagon0": {
   "src": "mint/wood-panel-station-wagon.glb",
-  "tris": 2600,
-  "tex": 512,
+  "tris": 7600,
+  "tex": 896,
   "l": 4.2,
-  "lod": 420
+  "lod": 680
  },
  "bike": {
   "src": "mint/city-commuter-bicycle.glb",
@@ -359,108 +359,108 @@
  },
  "house0": {
   "src": "mint/brownstone-townhouse.glb",
-  "tris": 5000,
+  "tris": 6800,
   "tex": 1024,
   "h": 10,
-  "lod": 800
+  "lod": 900
  },
  "house1": {
   "src": "mint/flower-shop-storefront.glb",
-  "tris": 5000,
+  "tris": 6800,
   "tex": 1024,
   "h": 10,
-  "lod": 800
+  "lod": 900
  },
  "house2": {
   "src": "mint/brick-bakery-shop.glb",
-  "tris": 5000,
+  "tris": 6800,
   "tex": 1024,
   "h": 10,
-  "lod": 800
+  "lod": 900
  },
  "house3": {
   "src": "mint/bookstore-storefront.glb",
-  "tris": 5000,
+  "tris": 6800,
   "tex": 1024,
   "h": 10,
-  "lod": 800
+  "lod": 900
  },
  "house4": {
   "src": "mint/antique-shop-storefront.glb",
-  "tris": 5000,
+  "tris": 6800,
   "tex": 1024,
   "h": 10,
-  "lod": 800
+  "lod": 900
  },
  "house5": {
   "src": "mint/corner-grocery-store.glb",
-  "tris": 5000,
+  "tris": 6800,
   "tex": 1024,
   "h": 10,
-  "lod": 800
+  "lod": 900
  },
  "house6": {
   "src": "mint/brick-apartment-building.glb",
-  "tris": 5000,
+  "tris": 6800,
   "tex": 1024,
   "h": 10,
-  "lod": 800
+  "lod": 900
  },
  "house7": {
   "src": "mint/italian-apartment-building.glb",
-  "tris": 5000,
+  "tris": 6800,
   "tex": 1024,
   "h": 10,
-  "lod": 800
+  "lod": 900
  },
  "house8": {
   "src": "mint/british-terraced-house.glb",
-  "tris": 5000,
+  "tris": 6800,
   "tex": 1024,
   "h": 10,
-  "lod": 800
+  "lod": 900
  },
  "house10": {
   "src": "mint/laundromat-building.glb",
-  "tris": 5000,
+  "tris": 6800,
   "tex": 1024,
   "h": 10,
-  "lod": 800
+  "lod": 900
  },
  "house11": {
   "src": "mint/ice-cream-shop.glb",
-  "tris": 5000,
+  "tris": 6800,
   "tex": 1024,
   "h": 10,
-  "lod": 800
+  "lod": 900
  },
  "house12": {
   "src": "mint/donut-shop.glb",
-  "tris": 5000,
+  "tris": 6800,
   "tex": 1024,
   "h": 10,
-  "lod": 800
+  "lod": 900
  },
  "house13": {
   "src": "mint/georgian-brick-house.glb",
-  "tris": 5000,
+  "tris": 6800,
   "tex": 1024,
   "h": 10,
-  "lod": 800
+  "lod": 900
  },
  "house14": {
   "src": "mint/art-deco-apartment-building.glb",
-  "tris": 5000,
+  "tris": 6800,
   "tex": 1024,
   "h": 10,
-  "lod": 800
+  "lod": 900
  },
  "house15": {
   "src": "mint/kyoto-machiya-townhouse.glb",
-  "tris": 5000,
+  "tris": 6800,
   "tex": 1024,
   "h": 10,
-  "lod": 800
+  "lod": 900
  },
  "tree0": {
   "src": "nat/CommonTree_1.gltf",

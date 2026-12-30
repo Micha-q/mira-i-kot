@@ -89,7 +89,7 @@ function drawWire(g: GB, w: Wire) {
 
 /** Крупные украшения, заметные издалека. */
 const FAR = new Set(['car', 'tree', 'upole', 'wire', 'kiosk', 'wtower', 'hut', 'rooftank', 'vend', 'stand', 'dumpster', 'island', 'lwall', 'hedge', 'laundry']);
-export function buildDistrict(d: District, M: Mats, cellAt: (x: number, z: number) => string): DistrictView {
+export function* buildDistrict(d: District, M: Mats, cellAt: (x: number, z: number) => string): Generator<void,DistrictView> {
   const r = rng(d.def.seed * 7919 + 13); const group = new THREE.Group(); group.name = 'district' + d.def.id;
   const S = mk(); const cond: CondMesh[] = []; const hollow: HollowView[] = []; const pal = d.def.pal;
   const hsets = new Map<Bld, Set3>();
@@ -99,6 +99,7 @@ export function buildDistrict(d: District, M: Mats, cellAt: (x: number, z: numbe
   const lamps: number[][] = []; const ground=new GB(); const water = drawGround(ground, d, cellAt, fills);
   const K: KitSet | undefined = KIT.size ? { far: new KitBatch(), near: new KitBatch() } : undefined;
   for (const b of d.blds) {
+    yield;
     const kh = (b as any).kit as [string, number, number, number, number] | undefined;
     if (K && kh && K.far.add(kh[0], (b.x0 + b.x1) / 2, 0, (b.z0 + b.z1) / 2, kh[1], kh[2], kh[3], kh[4])) continue;
     const br = rng(b.seed); const hs = hsets.get(b); const H = b.def.hollow === true ? b.h : (b.def.hollow as number | undefined);
@@ -118,6 +119,7 @@ export function buildDistrict(d: District, M: Mats, cellAt: (x: number, z: numbe
   }
   const wallCol = (s: Solid): number => { for (const b of hsets.keys()) if (s.x > b.x0 - 0.3 && s.x < b.x1 + 0.3 && s.z > b.z0 - 0.3 && s.z < b.z1 + 0.3) return b.def.col ?? pal.wall[0]; return pal.wall[0]; };
   for (const s of d.solids) {
+    yield;
     if (s.vis === 'none' || s.vis === 'bld' || s.gable) continue;
     const x0 = s.x - s.sx / 2, x1 = s.x + s.sx / 2, y0 = s.y - s.sy / 2, y1 = s.y + s.sy / 2, z0 = s.z - s.sz / 2, z1 = s.z + s.sz / 2;
     const tgt = s.when ? mk() : owner(s.x, y0, s.z);
@@ -145,16 +147,21 @@ export function buildDistrict(d: District, M: Mats, cellAt: (x: number, z: numbe
   }
   // мелочь рисуется отдельно и только вблизи: издалека её всё равно не видно
   const near = { ...S, g: new GB(), kit: K }; const SK = { ...S, kit: K };
-  for (const e of d.decor) { const dr = rng(Math.round(e.x * 17 + e.z * 29 + e.v)); drawDecor(FAR.has(e.k) ? SK : near, e, pal.leaf, dr); }
+  let batch=0;
+  for (const e of d.decor) { if(++batch%96===0)yield; const dr = rng(Math.round(e.x * 17 + e.z * 29 + e.v)); drawDecor(FAR.has(e.k) ? SK : near, e, pal.leaf, dr); }
+  yield;
   if (K) { K.far.build(group, 1); K.near.build(group, 3); }
-  const add = (gb: GB, m: THREE.Material, cast: boolean, nearOnly = false) => { if (!gb.count) return; for (const geo of gb.tiles(nearOnly ? 20 : 28)) { const mesh = new THREE.Mesh(geo, m); mesh.castShadow = cast; mesh.receiveShadow = true; mesh.userData.tile = nearOnly ? 2 : 1; group.add(mesh); } };
-  add(ground,streetSurface(d,M.opaque),false);garden(group,d);
-  add(near.g, M.opaque, true, true);
-  add(S.g, M.opaque, true); add(S.lit, M.lit, false); add(S.gl, M.glass, false);
+  function* add(gb: GB, m: THREE.Material, cast: boolean, nearOnly = false) { if (!gb.count) return; for (const geo of gb.tiles(nearOnly ? 20 : 28)) {yield; const mesh = new THREE.Mesh(geo, m); mesh.castShadow = cast; mesh.receiveShadow = true; mesh.userData.tile = nearOnly ? 2 : 1; group.add(mesh); } };
+  yield* add(ground,streetSurface(d,M.opaque),false);garden(group,d);
+  yield;
+  yield* add(near.g, M.opaque, true, true);
+  yield;
+  yield* add(S.g, M.opaque, true); yield* add(S.lit, M.lit, false); yield* add(S.gl, M.glass, false);
+  yield;
   for (const [b, hs] of hsets) {
     const plane = new THREE.Plane(new THREE.Vector3(0, -1, 0), 1e6); const H = b.def.hollow === true ? b.h : (b.def.hollow as number);
     const mo = M.opaque.clone(), ml = M.lit.clone(), mg = M.glass.clone(); for (const m of [mo, ml, mg]) { m.clippingPlanes = [plane]; m.clipShadows = true; }
-    add(hs.g, mo, true); add(hs.lit, ml, false); add(hs.gl, mg, false); hollow.push({ b, H, plane, lit: ml, gl: mg, glBase: mg.opacity });
+    yield* add(hs.g, mo, true); yield* add(hs.lit, ml, false); yield* add(hs.gl, mg, false); hollow.push({ b, H, plane, lit: ml, gl: mg, glBase: mg.opacity });
   }
   return { group, cond, hollow, lamps, water: water.count ? water.geo() : null, signs: S.signs };
 }

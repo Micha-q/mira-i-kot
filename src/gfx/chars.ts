@@ -11,8 +11,7 @@ interface HumanModel { scene: THREE.Object3D; clips: THREE.AnimationClip[]; H: n
 import { MiraLook } from './look';
 import { prepareCat, CatMotion, jumpPhase } from './feline';
 interface CatModel { scene: THREE.Object3D; clips: THREE.AnimationClip[]; H: number; len: number; coats: Record<string, THREE.Texture> }
-/** Люди с готовыми моделями в public/chars. Остальные жители рисуются кодом. */
-const HUMANS = ['mira'];
+const HUMANS = ['mira','mama','papa','gran','gramps','baker','sailor','kid','man','woman','visitor','artist'];
 const LIB: { humans: Record<string, HumanModel>; cat: CatModel | null } = { humans: {}, cat: null };
 export const hasChar = (k: string) => !!LIB.humans[k];
 export const hasCat = () => !!LIB.cat;
@@ -197,7 +196,7 @@ export class SkinCat implements Rig {
       this.hipT.set(hx, hy, hz); B.Hips.position.lerp(this.hipT, wp);
     }
     // хвост живёт сам по себе
-    this.motion.update(dt,air,p.vy,sp,this.root.rotation.y,wp,this.st==='climb');
+    this.motion.update(dt,air,p.vy,sp,this.root.rotation.y,wp,this.st==='climb',p.prep,p.clearance,p.air??this.airT);
 
   }
 }

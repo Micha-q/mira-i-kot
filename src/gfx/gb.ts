@@ -203,18 +203,21 @@ export class GB {
   /** Прямоугольник на земле (разметка, плитка). */
   flat(x0: number, z0: number, x1: number, z1: number, y: number, col: number) { this.quad([x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0], col); }
   /** Геометрия, разрезанная на квадраты со стороной tile: то, что не в кадре, не рисуется. Цвет и нормали сжаты. */
-  tiles(tile = 40): THREE.BufferGeometry[] {
-    const P = this.p, I = this.i; type B = { map: Map<number, number>; v: number[]; i: number[] }; const cur = new Map<number, B>(); const all: B[] = [];
+  *tiles(tile = 40): Generator<THREE.BufferGeometry> {
+    const P = this.p, I = this.i; type B = { id:number; v: number[]; i: number[] }; const cur = new Map<number, B>(); const all: B[] = [];
+    // Последняя плитка и локальный номер вершины вместо Map на каждую
+    // плитку. На стыке двух плиток вершина может дублироваться, как и раньше.
+    const last=new Uint32Array(P.length/3),local=new Uint16Array(last.length);
     for (let t = 0; t < I.length; t += 3) {
-      const a = I[t]; const key = Math.floor(P[a * 3] / tile) * 4096 + Math.floor(P[a * 3 + 2] / tile); let b = cur.get(key); if (!b || b.v.length > 60000) { b = { map: new Map(), v: [], i: [] }; cur.set(key, b); all.push(b); }
-      for (let k = 0; k < 3; k++) { const o = I[t + k]; let n = b.map.get(o); if (n === undefined) { n = b.v.length; b.map.set(o, n); b.v.push(o); } b.i.push(n); }
+      const a = I[t]; const key = Math.floor(P[a * 3] / tile) * 4096 + Math.floor(P[a * 3 + 2] / tile); let b = cur.get(key); if (!b || b.v.length > 60000) { b = { id:all.length+1, v: [], i: [] }; cur.set(key, b); all.push(b); }
+      for (let k = 0; k < 3; k++) { const o = I[t + k]; if(last[o]!==b.id){last[o]=b.id;local[o]=b.v.length;b.v.push(o);} b.i.push(local[o]); }
     }
-    return all.map((b) => {
+    for(const b of all) {
       const n = b.v.length; const pos = new Float32Array(n * 3), nor = new Int8Array(n * 3), col = new Uint16Array(n * 3);
       for (let j = 0; j < n; j++) { const o = b.v[j] * 3; pos[j * 3] = P[o]; pos[j * 3 + 1] = P[o + 1]; pos[j * 3 + 2] = P[o + 2]; for (let k = 0; k < 3; k++) { nor[j * 3 + k] = Math.round(Math.max(-1, Math.min(1, this.n[o + k])) * 127); col[j * 3 + k] = Math.round(Math.max(0, Math.min(1, this.c[o + k])) * 65535); } }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3, true)); g.setAttribute('color', new THREE.BufferAttribute(col, 3, true));
-      g.setIndex(new THREE.BufferAttribute(n > 65535 ? new Uint32Array(b.i) : new Uint16Array(b.i), 1)); g.computeBoundingSphere(); g.computeBoundingBox(); return g;
-    });
+      g.setIndex(new THREE.BufferAttribute(n > 65535 ? new Uint32Array(b.i) : new Uint16Array(b.i), 1)); g.computeBoundingSphere(); g.computeBoundingBox(); yield g;
+    }
   }
   geo(): THREE.BufferGeometry {
     const g = new THREE.BufferGeometry();

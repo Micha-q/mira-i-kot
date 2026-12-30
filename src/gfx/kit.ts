@@ -63,6 +63,27 @@ export async function loadKit(base: string): Promise<void> {
         mat = new THREE.MeshLambertMaterial({ map: src.map, color: src.color, side: leaf || src.side === THREE.DoubleSide ? THREE.DoubleSide : THREE.FrontSide, alphaTest: leaf ? 0.5 : 0 });
         if (mat.map) { mat.map.anisotropy = 4; mat.map.colorSpace = THREE.SRGBColorSpace; }
         if (o.name.startsWith('house')) grain(mat);
+        if(o.name.startsWith('car_')){
+          // Небесный рефлекс на эмали и остеклении без второго рендера.
+          mat.onBeforeCompile=sh=>{
+            sh.vertexShader=sh.vertexShader.replace('#include <common>',`#include <common>
+              varying float localHeight;`).replace('#include <begin_vertex>',`#include <begin_vertex>
+              localHeight=position.y;`);
+            sh.fragmentShader=sh.fragmentShader.replace('#include <common>',`#include <common>
+              varying float localHeight;`).replace('#include <opaque_fragment>',`
+              vec3 eye=normalize(vViewPosition);
+              vec3 ray=inverseTransformDirection(reflect(-eye,normal),viewMatrix);
+              float fres=pow(1.-clamp(dot(normal,eye),0.,1.),3.);
+              float sky=smoothstep(-.08,.48,ray.y);
+              vec3 reflected=mix(vec3(.095,.12,.16),vec3(.5,.72,.92),sky);
+              float windowMask=smoothstep(.61,.96,localHeight)*(1.-smoothstep(.04,.20,max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b))));
+              float band=1.-smoothstep(.0,.065,abs(ray.y-.22));
+              outgoingLight=mix(outgoingLight,reflected,(.035+.16*fres+.23*windowMask)*smoothstep(.28,.75,localHeight));
+              outgoingLight+=vec3(.075,.085,.1)*band*(.35+windowMask);
+              #include <opaque_fragment>`);
+          };
+        }
+
         if (leaf && LEAFY.test(o.name)) mat.onBeforeCompile=sh=>{
           sh.fragmentShader=sh.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
             vec3 leaf=diffuseColor.rgb;

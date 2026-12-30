@@ -79,7 +79,7 @@ export function kitProp(K: KitSet, k: string, x: number, y: number, z: number, y
     case 'kiosk': return fit(F, 'newsstand', x, y, z, yaw, 2.6, 2.85, 2.6);
     case 'slide': return fit(F, 'slide', x, y, z, yaw, 1.2, 2.2, 3.2);
     case 'sandbox': return F.add('sandbox', x, y, z, yaw);
-    case 'swing': return F.add('swing', x, y, z, yaw);
+    case 'swing': return F.add('swing', x+Math.sin(yaw)*.32, y, z+Math.cos(yaw)*.32, yaw);
     case 'carousel': return F.add('carousel', x, y, z, yaw);
     case 'boat': return fit(F, 'rowboat', x, y - 0.1, z, yaw, 1.9, 1.2, 4.0);
     case 'bush': { const n = BUSH[(r() * BUSH.length) | 0]; return Nr.add(n, x, y, z, r() * 6.28, n[0] === 'q' ? 1.25 : 0.95); }

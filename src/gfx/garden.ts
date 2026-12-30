@@ -1,6 +1,7 @@
 import * as T from 'three';
 import type {District} from '../world/defs';
 import {rng} from '../world/layout';
+import {CARS} from '../world/dress';
 
 // Пучки настоящих растений сняты один раз в tools/assets/meadow.mjs.
 // Два-три пересекающихся слоя на пучок. Поворот камеры не поворачивает траву.
@@ -114,16 +115,25 @@ export function streetSurface(d:District,base:T.MeshLambertMaterial){
     ctx.save();ctx.shadowColor='rgba(0,0,0,.65)';ctx.shadowBlur=6;ctx.fillStyle='#c7c7c7';
     ctx.fillRect(b.x0+.1,b.z0+.1,b.x1-b.x0-.2,b.z1-b.z0-.2);ctx.restore();
   }
+  const carShade=(x:number,z:number,yaw:number,w:number,l:number)=>{
+    ctx.save();ctx.translate(x,z);ctx.rotate(-yaw);
+    ctx.shadowColor='rgba(16,19,32,.92)';ctx.shadowBlur=3;
+    ctx.fillStyle='#292b37';ctx.fillRect(-w*.42,-l*.42,w*.84,l*.84);
+    for(const side of [-1,1])for(const axle of [-1,1])
+      stain(side*w*.39,axle*l*.307,.38,.54,0,.94);
+    ctx.restore();
+  };
   for(const e of d.decor){
     if(e.y>.1)continue;
     const t=e.k;
-    if(t==='car')stain(e.x,e.z,1.6,3.2,e.yaw,.79);
+    if(t==='car'){const a=CARS[e.v%CARS.length];carShade(e.x,e.z,e.yaw,a[1],a[3]);}
     else if(t==='tree'){stain(e.x,e.z,3.1,3.1,0,.43);stain(e.x,e.z,.88,.88,0,.65);}
     else if(t==='grass'||t==='fern'||t==='flowers')stain(e.x,e.z,.92,.74,e.yaw,.27);
     else if(t==='hedge'||t==='bench')stain(e.x,e.z,2,1,e.yaw,.55);
     else stain(e.x,e.z,1,1,0,.46);
   }
   for(const e of d.ents)if(e.t==='prop'&&e.p[1]<.1){
+    if(e.o.k==='car'){carShade(e.p[0],e.p[2],e.o.yaw??e.yaw,1.9,4.2);continue;}
     const k=e.o.k==='tree'?2.6:1.22;stain(e.p[0],e.p[2],k,k,0,.53);
   }
   const ao=new T.CanvasTexture(c);ao.flipY=false;

@@ -199,7 +199,7 @@ export class EntViews {
     const sim = this.sim, f = sim.flags; this.applyWear();
     // герои
     for (const [h, rig, p] of [[sim.mira, this.mira, this.mp], [sim.cat, this.cat, this.cp]] as const) {
-      rig.root.position.set(h.x, h.y, h.z); rig.root.rotation.y = h.yaw; p.state = h.state; p.speed = h.speed; p.ground = h.ground || h.state !== 'move'; p.vy = h.vy; p.carry = !!h.carry; p.act = h.actT; p.time = time; p.sit = h.state === 'sit' || (h.who === 'cat' && h !== sim.cur && h.mode === 'wait' && h.speed < 0.1 && h.ground); p.air=h.air;
+      rig.root.position.set(h.x, h.y, h.z); rig.root.rotation.y = h.yaw; p.state = h.state; p.speed = h.speed; p.ground = h.ground || h.state !== 'move'; p.vy = h.vy; p.carry = !!h.carry; p.act = h.actT; p.time = time; p.sit = h.state === 'sit' || (h.who === 'cat' && h !== sim.cur && h.mode === 'wait' && h.speed < 0.1 && h.ground); p.air=h.air; p.prep=h.prep/(h.speed>3.2?.05:.1);
       const floor=sim.w.support(h.who,h.x,h.z,h.r,h.y,.001,{y:0,box:null,wire:false});
       p.clearance=Math.max(0,h.y-floor.y);
       const shadow=this.contact[h.who];
@@ -247,16 +247,41 @@ export class EntViews {
       if (e.t === 'item' || e.t === 'knock') { const it = sim.items[e.id]; const ip = sim.itemPos(e.id); if (it.s === 3) { r.visible = false; continue; } if (it.s === 2) { const m = sim.mira; r.position.set(m.x + Math.sin(m.yaw) * 0.36, m.y + 0.62, m.z + Math.cos(m.yaw) * 0.36); r.rotation.y = m.yaw; mv!.position.y = 0; mv!.rotation.y = 0; } else { r.position.set(ip[0], ip[1], ip[2]); if (it.s === 1) { mv!.position.y = 0.1 + Math.sin(v.t * 2.4) * 0.05; mv!.rotation.y += dt; } else { mv!.position.y = 0; } } }
       else if (e.t === 'ball') { const b = sim.balls.find((x) => x.e === e)!.b; r.position.set(b.x, b.y, b.z); mv!.rotation.x += (b.vz * dt) / 0.22; mv!.rotation.z -= (b.vx * dt) / 0.22; }
       else if (e.t === 'toyboat') { const q = sim.qs.p10; const tg = q >= 0 ? sim.marks.get(`cp${q + 1}`) : null; if (tg) { const tx = tg.p[0], tz = tg.p[2]; r.position.x += (tx - r.position.x) * Math.min(1, dt * 0.9); r.position.z += (tz - r.position.z) * Math.min(1, dt * 0.9); r.rotation.y = Math.atan2(tx - r.position.x, tz - r.position.z); } r.position.y = (sim.w.groundY(r.position.x, r.position.z) < 0 ? -0.45 : 0.02) + Math.sin(v.t * 2) * 0.03; r.rotation.z = Math.sin(v.t * 1.7) * 0.08; }
-      else if (v.rig) this.actor(v, dt, time, a);
+      else if (v.rig) {
+        this.actor(v, dt, time, a);
+        // Прохожий между камерой и героем продолжает движение за кадром.
+        if(e.t==='walker' && dx*dx+dz*dz<20){
+          const ax=a.x-cam.x,az=a.z-cam.z;
+          const t=(ax*dx+az*dz)/Math.max(.001,ax*ax+az*az);
+          const y=cam.y+(a.y+(a.who==='cat'?.32:.92)-cam.y)*t-r.position.y;
+          if(t>-.08 && t<.98 && y>-.1 && y<1.89 &&
+            Math.hypot(dx-t*ax,dz-t*az)<.39)r.visible=false;
+        }
+      }
     }
   }
   private npcBusy(e: Ent): boolean { const g = e.o.giver as string | undefined; if (g && this.sim.qs[g] === -2) return true; for (const id in this.sim.qs) { if (this.sim.qs[id] < 0) continue; const st = this.sim.step(id); if (st && st.type === 'talk' && st.v === e.id) return true; } return false; }
   private actor(v: View, dt: number, time: number, a: { x: number; y: number; z: number }) {
     const e = v.e, r = v.root, p = v.pose!; p.time = time; const hx = a.x - r.position.x, hz = a.z - r.position.z, hd = Math.hypot(hx, hz), near = hd < 3.2 && Math.abs(a.y - r.position.y) < 2;
-    if (e.t === 'npc') { p.wave = near && !p.sit; if (near && e.o.k !== 'duck') { let d = Math.atan2(hx, hz) - r.rotation.y; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; r.rotation.y += d * Math.min(1, dt * 5); } else { let d = e.yaw - r.rotation.y; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; r.rotation.y += d * Math.min(1, dt * 2); } }
+    if (e.t === 'npc') { p.wave = near && !p.sit && !['baker','gran','gramps'].includes(e.o.k); if (near && e.o.k !== 'duck') { let d = Math.atan2(hx, hz) - r.rotation.y; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; r.rotation.y += d * Math.min(1, dt * 5); } else { let d = e.yaw - r.rotation.y; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; r.rotation.y += d * Math.min(1, dt * 2); } }
     else if (e.t === 'walker') {
-      const path = v.path!; if (hd < 1.5) { p.speed = 0; p.wave = true; }
-      else { p.wave = false; const tg = path[v.seg! + v.dir!] ?? path[v.seg!]; const dx = tg[0] - r.position.x, dz = tg[1] - r.position.z, d = Math.hypot(dx, dz); if (d < 0.2) { v.seg! += v.dir!; if (v.seg! + v.dir! < 0 || v.seg! + v.dir! >= path.length) v.dir = -v.dir!; } else { const ty = Math.atan2(dx, dz); let dd = ty - r.rotation.y; while (dd > Math.PI) dd -= 2 * Math.PI; while (dd < -Math.PI) dd += 2 * Math.PI; r.rotation.y += dd * Math.min(1, dt * 6); r.position.x += (dx / d) * v.s * dt; r.position.z += (dz / d) * v.s * dt; p.speed = v.s * 1.6; } }
+      const path = v.path!;
+      if (hd < 1.5 && Math.abs(a.y-r.position.y)<1.7) {
+        p.speed=0;p.wave=true;
+        if(hd<.89){
+          // Не загораживать героя и не шагать сквозь ближайший автомобиль.
+          const dx=hd>.001?-hx/hd:1,dz=hd>.001?-hz/hd:0;
+          const step=Math.min(.92-hd,dt*1.85);
+          for(const k of [0,.89,-.89]){
+            const x=r.position.x+step*(dx*Math.cos(k)-dz*Math.sin(k));
+            const z=r.position.z+step*(dz*Math.cos(k)+dx*Math.sin(k));
+            if(this.sim.w.groundY(x,z)===0 && this.sim.w.free('mira',x,0,z,.25,1.7)){
+              r.position.set(x,0,z);p.speed=1.1;p.wave=false;break;
+            }
+          }
+        }
+      }
+      else { p.wave = false; const tg = path[v.seg! + v.dir!] ?? path[v.seg!]; const dx = tg[0] - r.position.x, dz = tg[1] - r.position.z, d = Math.hypot(dx, dz); if (d < 0.2) { v.seg! += v.dir!; if (v.seg! + v.dir! < 0 || v.seg! + v.dir! >= path.length) v.dir = -v.dir!; } else { const ty = Math.atan2(dx, dz); let dd = ty - r.rotation.y; while (dd > Math.PI) dd -= 2 * Math.PI; while (dd < -Math.PI) dd += 2 * Math.PI; r.rotation.y += dd * Math.min(1, dt * 6); r.position.x += (dx / d) * v.s * dt; r.position.z += (dz / d) * v.s * dt; p.speed = v.s; } }
     } else if (e.t === 'animal') {
       const k = e.o.k as string;
       if (k === 'pigeon' || k === 'sparrow' || k === 'gull') { // взлетают, когда герой рядом

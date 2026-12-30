@@ -10,7 +10,7 @@ export const NOINPUT: Input = { mx: 0, mz: 0, jump: false, jumpHeld: false, act:
 export type HState = 'move' | 'climb' | 'mantle' | 'hold' | 'sit' | 'sleep';
 export interface Hero extends Body {
   yaw: number; state: HState; ci: number; t: number; from: V3; to: V3; holdId: string | null; carry: string | null;
-  coy: number; jb: number; safe: V3; mode: 'follow' | 'wait'; stuck: number; fallTop: number; speed: number; onPlate: boolean; air: number; actT: number; jumpT: number; lastX: number; lastZ: number; jmp: boolean; nc: number;
+  prep: number; short: boolean; coy: number; jb: number; safe: V3; mode: 'follow' | 'wait'; stuck: number; fallTop: number; speed: number; onPlate: boolean; air: number; actT: number; jumpT: number; lastX: number; lastZ: number; jmp: boolean; nc: number;
 }
 export interface Ev { t: string; [k: string]: any }
 export interface ItemState { s: 0 | 1 | 2 | 3; x: number; y: number; z: number }
@@ -24,7 +24,7 @@ const TRANSIENT = new Set<string>();
 
 function mkHero(who: Who, x: number, y: number, z: number): Hero {
   return { who, x, y, z, vx: 0, vy: 0, vz: 0, r: who === 'cat' ? 0.2 : 0.28, h: who === 'cat' ? 0.46 : 1.425, ground: true, gbox: null, gwire: false, hit: null, hnx: 0, hnz: 0,
-    yaw: 0, state: 'move', ci: -1, t: 0, from: [0, 0, 0], to: [0, 0, 0], holdId: null, carry: null, coy: 0, jb: 0, safe: [x, y, z], mode: 'follow', stuck: 0, fallTop: y, speed: 0, onPlate: false, air: 0, actT: 0, jumpT: 0, lastX: x, lastZ: z, jmp: false, nc: 0 };
+    yaw: 0, state: 'move', ci: -1, t: 0, from: [0, 0, 0], to: [0, 0, 0], holdId: null, carry: null, prep: 0, short: false, coy: 0, jb: 0, safe: [x, y, z], mode: 'follow', stuck: 0, fallTop: y, speed: 0, onPlate: false, air: 0, actT: 0, jumpT: 0, lastX: x, lastZ: z, jmp: false, nc: 0 };
 }
 
 export class Sim {
@@ -78,7 +78,7 @@ export class Sim {
     for (const f of st.set ?? []) this.set(f);
     if (st.tod) { this.tod = st.tod as Tod; this.ev({ t: 'tod', tod: this.tod }); }
     if (st.give) this.giveOutfit(st.give);
-    if (st.warp) { const m = this.ents.get(st.warp)!; [this.mira, this.cat].forEach((h, k) => { h.x = m.p[0] + k * 1.1; h.y = m.p[1]; h.z = m.p[2] + k * 0.5; h.vx = h.vy = h.vz = 0; h.state = 'move'; h.holdId = null; h.ground = true; h.gbox = null; h.fallTop = h.y; h.safe = [h.x, h.y, h.z]; h.mode = 'follow'; h.yaw = 0; }); }
+    if (st.warp) { const m = this.ents.get(st.warp)!; [this.mira, this.cat].forEach((h, k) => { h.x = m.p[0] + k * 1.1; h.y = m.p[1]; h.z = m.p[2] + k * 0.5; h.vx = h.vy = h.vz = 0; h.prep=h.jb=0; h.short=h.jmp=false; h.state = 'move'; h.holdId = null; h.ground = true; h.gbox = null; h.fallTop = h.y; h.safe = [h.x, h.y, h.z]; h.mode = 'follow'; h.yaw = 0; }); }
     this.hintT = 0; this.hintStage = 0; this.dirty = true;
     if (i + 1 < q.steps.length) { this.qs[q.id] = i + 1; this.ev({ t: 'quest', id: q.id, kind: 'step' }); }
     else {
@@ -253,8 +253,14 @@ export class Sim {
     if (ml > 0.1) { const ty = Math.atan2(mx, mz); let d = ty - h.yaw; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; h.yaw += d * Math.min(1, dt * 12); }
     h.nc -= dt;
     h.coy = h.ground ? 0.15 : h.coy - dt; h.jb = jump ? 0.15 : h.jb - dt; h.jumpT -= dt;
-    if (h.jb > 0 && h.coy > 0) { h.vy = JV[h.who]; h.ground = false; h.coy = 0; h.jb = 0; h.jumpT = 0.25; h.jmp = true; h.fallTop = h.y; this.ev({ t: 'sfx', id: 'jump', who: h.who }); }
-    if (!held && h.jmp && h.vy > 3 && h.who === this.active) { h.vy *= 0.55; h.jmp = false; }
+    // На краю не задерживаем отрыв, даже если кот начал приседать на земле.
+    if(h.who==='cat' && h.jb>0 && h.coy>0 && h.ground && !h.prep){
+      h.prep=dt; h.short=!held;
+    } else if(h.prep>0){ h.prep+=dt; h.short ||= !held; }
+    const windup=h.speed>3.2?.05:.1;
+    if ((h.jb > 0 && h.coy > 0 && !h.prep) || (h.prep>0 && (!h.ground || h.prep>=windup-1e-6))) {
+      h.prep=0; h.vy = JV[h.who]; h.ground = false; h.coy = 0; h.jb = 0; h.jumpT = 0.25; h.jmp = true; h.fallTop = h.y; this.ev({ t: 'sfx', id: 'jump', who: h.who }); }
+    if ((!held || h.short) && h.jmp && h.vy > 3 && h.who === this.active) { h.vy *= 0.55; h.short=false; h.jmp = false; }
     this.fall(h, dt);
     h.speed = Math.hypot(h.vx, h.vz);
     if (ml < 0.3) return;
@@ -311,7 +317,7 @@ export class Sim {
     if (h.y > -0.25 && !(h.y > -1 && this.w.groundY(h.x, h.z) < -10)) return;
     if (h.y > -0.25) return;
     const water = this.w.groundY(h.x, h.z) > -10;
-    h.x = h.safe[0]; h.y = h.safe[1]; h.z = h.safe[2]; h.vx = h.vy = h.vz = 0; h.state = 'move'; h.holdId = null; h.ground = true; h.gbox = null; h.fallTop = h.y;
+    h.x = h.safe[0]; h.y = h.safe[1]; h.z = h.safe[2]; h.vx = h.vy = h.vz = 0; h.prep=h.jb=0; h.short=h.jmp=false; h.state = 'move'; h.holdId = null; h.ground = true; h.gbox = null; h.fallTop = h.y;
     this.ev({ t: 'respawn', who: h.who, water });
   }
   private slow(h: Hero) {
@@ -364,7 +370,7 @@ export class Sim {
   travel(d: number) {
     if (!this.canTravel(d)) return; const e = this.ents.get('tram' + d)!;
     this.mira.x = e.p[0]; this.mira.z = e.p[2] + 2.2; this.cat.x = e.p[0] + 1; this.cat.z = e.p[2] + 2.6;
-    for (const h of [this.mira, this.cat]) { h.y = 0; h.vx = h.vy = h.vz = 0; h.state = 'move'; h.holdId = null; h.ground = true; h.gbox = null; h.safe = [h.x, 0, h.z]; h.mode = 'follow'; }
+    for (const h of [this.mira, this.cat]) { h.y = 0; h.vx = h.vy = h.vz = 0; h.prep=h.jb=0; h.short=h.jmp=false; h.state = 'move'; h.holdId = null; h.ground = true; h.gbox = null; h.safe = [h.x, 0, h.z]; h.mode = 'follow'; }
     this.ev({ t: 'travel', d });
   }
 
@@ -384,7 +390,7 @@ export class Sim {
     this.got = new Set(s.got.filter((id) => this.ents.has(id))); this.counts = {};
     for (const id of this.got) { const e = this.ents.get(id)!; const g = e.o.grp ?? e.t; this.counts[g] = (this.counts[g] ?? 0) + 1; }
     this.roofs = new Set(s.roofs); this.outfits = new Set(s.outfits); this.wear = { ...s.wear };
-    const put = (h: Hero, v: number[], sf: number[]) => { h.x = v[0]; h.y = v[1]; h.z = v[2]; h.yaw = v[3] ?? 0; h.vx = h.vy = h.vz = 0; h.state = 'move'; h.holdId = null; h.carry = null; h.ground = true; h.gbox = null; h.safe = [sf[0], sf[1], sf[2]]; h.fallTop = h.y; h.stuck = 0; };
+    const put = (h: Hero, v: number[], sf: number[]) => { h.x = v[0]; h.y = v[1]; h.z = v[2]; h.yaw = v[3] ?? 0; h.vx = h.vy = h.vz = 0; h.prep=h.jb=0; h.short=h.jmp=false; h.state = 'move'; h.holdId = null; h.carry = null; h.ground = true; h.gbox = null; h.safe = [sf[0], sf[1], sf[2]]; h.fallTop = h.y; h.stuck = 0; };
     put(this.mira, s.heroes[0], s.safe[0]); put(this.cat, s.heroes[1], s.safe[1]);
     this.mira.mode = s.modes?.[0] === 'wait' ? 'wait' : 'follow'; this.cat.mode = s.modes?.[1] === 'wait' ? 'wait' : 'follow';
     this.active = s.active ? 'cat' : 'mira'; this.tod = s.tod as Tod; this.time = s.time; this.spiritIdx = s.spirit?.[0] ?? 0; this.spiritFound = s.spirit?.[1] ?? 0; this.feathers = s.fe ?? 0;

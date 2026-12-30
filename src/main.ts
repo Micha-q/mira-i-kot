@@ -22,13 +22,29 @@ import type { V3 } from './world/defs';
 declare const __APP_VERSION__: string;
 const STEP = 1 / 60;
 const canvas = document.getElementById('scene') as HTMLCanvasElement, root = document.getElementById('ui') as HTMLElement;
-try { await Promise.race([document.fonts.load('900 40px Nunito', 'АБВ'), new Promise((r) => setTimeout(r, 1500))]); } catch { /* шрифт подгрузится позже */ }
-try { loadModels(await (await fetch(`${import.meta.env.BASE_URL}models.bin`)).arrayBuffer()); } catch { /* без готовых моделей город рисуется проще */ }
-// Ошибка одного набора не отменяет ожидание другого.
-await Promise.allSettled([loadChars(import.meta.env.BASE_URL), loadKit(import.meta.env.BASE_URL)]);
+const boot=document.getElementById('boot')!;
+const progress=(value:number,label:string)=>{
+  boot.querySelector('progress')!.value=value;
+  boot.querySelector('span')!.textContent=label;
+};
 const st = loadSettings(), snd = new Sound(), store = new SaveStore();
+const initStore=store.init().catch(()=>{});
+const base=import.meta.env.BASE_URL;
+const loaded=Promise.allSettled([
+  loadKit(base),loadChars(base),
+  fetch(base+'models.bin').then(r=>r.arrayBuffer()).then(loadModels),
+  Promise.race([document.fonts.load('900 40px Nunito','Мира'),new Promise(r=>setTimeout(r,900))])
+]);
+progress(18,'Знакомимся с жителями…');
+await new Promise(resolve=>setTimeout(resolve,0));
 const sim = new Sim(world()), blank = sim.serialize();
+progress(42,'Расставляем дома…');
+await loaded;
+progress(65,'Зажигаем фонари…');
+await new Promise(resolve=>setTimeout(resolve,0));
 const gfx = new Gfx(canvas, sim);
+progress(82,'Готовим первый квартал…');
+await gfx.prepare(1);
 const touch = el('div', 'touch'), ctl = new Controls(touch, st);
 let mode: 'title' | 'play' = 'title', slot = 0, held = false, persisted = false, acc = 0, last = 0, raf = 0, frameNo = 0, saveT = 0, wantSave = false, saving = false, stepT = 0, breakT = 0, titleA = 0.9;
 let cs: { beats: Beat[]; i: number; t: number; id: string } | null = null; const csQueue: string[] = [];
@@ -44,6 +60,7 @@ const ui = new UI(root, sim, gfx, snd, ctl, st, {
   async play(s, fresh) {
     snd.unlock(); slot = s; const data = fresh ? null : await store.read(s).catch(() => null);
     if (data) sim.load(data); else { sim.load(blank); sim.newGame(); }
+    if(data) await gfx.prepare(sim.district);
     enter(); if (!data) { wantSave = true; }
   },
   resume() { held = false; snd.duck(cs ? 0.5 : 1); },
@@ -57,7 +74,7 @@ const ui = new UI(root, sim, gfx, snd, ctl, st, {
     const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   },
   async importSave(f) {
-    try { const data = fromFile(await f.text()); await store.write(slot, data); sim.load(data); gfx.setTod(sim.tod, true); gfx.ents.applyWear(); gfx.snapCamera(); music(); return 'Сохранение загружено.'; }
+    try { const data = fromFile(await f.text()); await store.write(slot, data); sim.load(data); await gfx.prepare(sim.district); gfx.setTod(sim.tod, true); gfx.ents.applyWear(); gfx.snapCamera(); music(); return 'Сохранение загружено.'; }
     catch (e) { return 'Не получилось: ' + ((e as Error).message || 'файл не подходит') + '.'; }
   },
   async clearCache() { try { const rs = await navigator.serviceWorker?.getRegistrations(); for (const r of rs ?? []) await r.unregister(); for (const k of await caches.keys()) await caches.delete(k); } catch { /* нет кэша */ } location.reload(); },
@@ -167,9 +184,9 @@ window.addEventListener('pointerdown', () => snd.unlock(), { passive: true }); w
 canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); void save(); }); canvas.addEventListener('webglcontextrestored', () => location.reload());
 
 (async () => {
-  resize(); applySettings(); await store.init().catch(() => {});
-  if ((document as any).fonts?.load) await Promise.race([(document as any).fonts.load('900 20px Nunito', 'Мира'), new Promise((r) => setTimeout(r, 1200))]).catch(() => {});
-  toTitle(); start(); ui.ready();
+  resize(); applySettings(); await initStore;
+  toTitle(); start(); ui.ready(); boot.remove();
+  requestAnimationFrame(()=>void gfx.stream());
   if (import.meta.env.PROD && 'serviceWorker' in navigator) navigator.serviceWorker.register(import.meta.env.BASE_URL + 'sw.js').catch(() => {});
   (window as any).__mira = { sim, gfx, ui, store, snd, get mode() { return mode; }, get cs() { return cs?.id ?? ''; }, get held() { return held; }, get frame() { return frameNo; }, skipCs() { while (cs || csQueue.length) { if (cs) { cs.i = cs.beats.length - 1; cs.t = 1e9; tickCs(0); } else startCs(csQueue.shift()!); } }, run(n: number, i: Partial<Input> = {}) { for (let k = 0; k < n; k++) { sim.tick(STEP, { ...NOINPUT, jumpHeld: true, ...(k ? { mx: i.mx ?? 0, mz: i.mz ?? 0 } : i) }); for (const e of sim.events) handle(e); sim.events.length = 0; } }, save };
 })();

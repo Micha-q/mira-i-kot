@@ -27,9 +27,9 @@ const CAM_CAT = 2.22, CAM_MIRA = 3.95;
 /** Расстояние камеры в помещении: ближе к героям, чем на улице. */
 const IN_CAT = 1.7, IN_MIRA = 2.7;
 /** Дальность прорисовки города по уровням качества, м. */
-const CULL = [108, 98, 89, 79, 68];
+const CULL = [94, 87, 80, 73, 66];
 /** Доля этой дальности для мелких уличных предметов. */
-const NEAR = 0.38;
+const NEAR = 0.36;
 export type Quality = 'auto' | 'high' | 'low';
 export interface Cine { at: V3; yaw: number; dist: number; pitch: number }
 
@@ -86,10 +86,22 @@ export class Gfx {
     wm.onBeforeCompile = (s) => { s.uniforms.uT = wu.uT; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW; uniform float uT;').replace('#include <color_fragment>', '#include <color_fragment>\n float w1 = sin(vW.x * 0.9 + uT * 1.3) * sin(vW.z * 1.1 - uT * 1.1); float w2 = sin(vW.x * 2.3 - uT * 0.7 + vW.z * 1.7); float gl = smoothstep(0.72, 1.0, w1 * 0.6 + w2 * 0.4);\n diffuseColor.rgb = diffuseColor.rgb * (0.92 + 0.1 * sin(vW.x * 0.33 + uT * 0.6) * sin(vW.z * 0.29 + uT * 0.5)) + vec3(gl * 0.3);'); };
     const wg = new THREE.PlaneGeometry(2600, 2600, 1, 1); wg.rotateX(-Math.PI / 2); this.water = new THREE.Mesh(wg, wm); this.water.position.set(300, -0.45, 200); this.water.receiveShadow = true; sc.add(this.water);
-    // город
-    const signs: SignQ[] = [];
-    for (const d of sim.ds) {
-      const dv = buildDistrict(d, this.M, (x, z) => sim.w.cellAt(x, z)); sc.add(dv.group); signs.push(...dv.signs); for (const o of dv.group.children) if (o.userData.tile) {o.userData.caster=o.castShadow; this.tiles.push(o as THREE.Mesh);} this.cond.push(...dv.cond); this.hollow.push(...dv.hollow);
+    this.jobs=sim.ds.map(d=>this.district(d));
+    // дальние холмы и облака
+    const hg = new GB(); const rr = (i: number) => { const x = Math.sin(i * 127.1) * 43758.5453; return x - Math.floor(x); };
+    for (let i = 0; i < 26; i++) { const a = (i / 26) * Math.PI * 2 + rr(i) * 0.15, R = 560 + rr(i + 50) * 160; hg.ball(300 + Math.cos(a) * R, -6, 200 + Math.sin(a) * R * 0.85, 90 + rr(i + 9) * 90, 34 + rr(i + 3) * 46, 90 + rr(i + 5) * 70, [0x7fae6e, 0x8ab87a, 0x6f9e72, 0x9abf80][i % 4], 10, 6, 0.3); }
+    const hills = new THREE.Mesh(hg.geo(), opaque); sc.add(hills);
+    const cg = new GB(); for (let i = 0; i < 16; i++) { const a = rr(i + 70) * Math.PI * 2, R = 250 + rr(i + 80) * 600, x = Math.cos(a) * R, z = Math.sin(a) * R, y = 120 + rr(i + 90) * 90, s = 22 + rr(i + 95) * 26; for (let k = 0; k < 4; k++) cg.ball(x + (k - 1.5) * s * 0.75, y + (k % 2) * s * 0.18, z + rr(i * 7 + k) * s * 0.5, s * (0.7 + rr(i + k) * 0.5), s * 0.34, s * 0.6, 0xffffff, 8, 5, 0.12); }
+    this.clouds = new THREE.Group(); this.clouds.add(new THREE.Mesh(cg.geo(), new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, transparent: true, opacity: 0.92, depthWrite: false }))); this.clouds.position.set(300, 0, 200); this.clouds.renderOrder = -5; sc.add(this.clouds);
+    this.fx = new Particles(glowTex); sc.add(this.fx.points);
+    this.ents = new EntViews(sim, this.M, this.fx); sc.add(this.ents.group);
+    this.setTod(sim.tod, true); this.snapCamera();
+  }
+  private jobs: (Generator<void,void>|null)[]=[];
+  private *district(d:Sim['ds'][number]) {
+    const {sim,scene:sc,renderer:r}=this,glowTex=this.M.glowTex;
+    const signs:SignQ[]=[];
+      const dv = yield* buildDistrict(d, this.M, (x, z) => sim.w.cellAt(x, z)); sc.add(dv.group); signs.push(...dv.signs); for (const o of dv.group.children) if (o.userData.tile) {o.userData.caster=o.castShadow; this.tiles.push(o as THREE.Mesh);} this.cond.push(...dv.cond); this.hollow.push(...dv.hollow);
       if (dv.lamps.length) {
         const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.Float32BufferAttribute(dv.lamps.flat(), 3));
         const pts = new THREE.Points(pg, fogToBlack(new THREE.PointsMaterial({ map: glowTex, size: 5.5, sizeAttenuation: true, color: 0xffcf80, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }))); pts.renderOrder = 7; pts.visible = false; sc.add(pts); this.lampPts.push(pts);
@@ -101,17 +113,28 @@ export class Gfx {
         for (let i = 0; i < dv.lamps.length; i++) for (let j = i + 1; j < dv.lamps.length; j++) { const A = dv.lamps[i], B = dv.lamps[j]; const L = Math.hypot(A[0] - B[0], A[2] - B[2]); if (L > 24 || L < 4) continue; const n = Math.round(L / 0.9); for (let k = 1; k < n; k++) { const t = k / n; gp.push(A[0] + (B[0] - A[0]) * t, A[1] - 0.2 - Math.sin(t * Math.PI) * 1.1, A[2] + (B[2] - A[2]) * t); gc.push(...cols[k % 5]); } }
         if (gp.length) { const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.Float32BufferAttribute(gp, 3)); gg.setAttribute('color', new THREE.Float32BufferAttribute(gc, 3)); const g = new THREE.Points(gg, fogToBlack(new THREE.PointsMaterial({ map: glowTex, size: 0.9, sizeAttenuation: true, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }))); g.visible = false; g.renderOrder = 7; sc.add(g); this.garland.push(g); }
       }
+
+    if(signs.length)sc.add(signMesh(signs,r.capabilities.getMaxAnisotropy()));
+    this.cullT=this.condT=0;
+  }
+  // Район попадает на экран только целиком. При загрузке сохранения
+  // его район имеет приоритет над фоновой очередью.
+  private advance(i:number,ms:number){
+    const job=this.jobs[i];if(!job)return;
+    const deadline=performance.now()+ms;
+    do { if(job.next().done){this.jobs[i]=null;return;} } while(performance.now()<deadline);
+  }
+  async prepare(id:number){
+    while(this.jobs[id-1]){
+      this.advance(id-1,12);
+      await new Promise(resolve=>setTimeout(resolve,0));
     }
-    if (signs.length) sc.add(signMesh(signs, r.capabilities.getMaxAnisotropy()));
-    // дальние холмы и облака
-    const hg = new GB(); const rr = (i: number) => { const x = Math.sin(i * 127.1) * 43758.5453; return x - Math.floor(x); };
-    for (let i = 0; i < 26; i++) { const a = (i / 26) * Math.PI * 2 + rr(i) * 0.15, R = 560 + rr(i + 50) * 160; hg.ball(300 + Math.cos(a) * R, -6, 200 + Math.sin(a) * R * 0.85, 90 + rr(i + 9) * 90, 34 + rr(i + 3) * 46, 90 + rr(i + 5) * 70, [0x7fae6e, 0x8ab87a, 0x6f9e72, 0x9abf80][i % 4], 10, 6, 0.3); }
-    const hills = new THREE.Mesh(hg.geo(), opaque); sc.add(hills);
-    const cg = new GB(); for (let i = 0; i < 16; i++) { const a = rr(i + 70) * Math.PI * 2, R = 250 + rr(i + 80) * 600, x = Math.cos(a) * R, z = Math.sin(a) * R, y = 120 + rr(i + 90) * 90, s = 22 + rr(i + 95) * 26; for (let k = 0; k < 4; k++) cg.ball(x + (k - 1.5) * s * 0.75, y + (k % 2) * s * 0.18, z + rr(i * 7 + k) * s * 0.5, s * (0.7 + rr(i + k) * 0.5), s * 0.34, s * 0.6, 0xffffff, 8, 5, 0.12); }
-    this.clouds = new THREE.Group(); this.clouds.add(new THREE.Mesh(cg.geo(), new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, transparent: true, opacity: 0.92, depthWrite: false }))); this.clouds.position.set(300, 0, 200); this.clouds.renderOrder = -5; sc.add(this.clouds);
-    this.fx = new Particles(glowTex); sc.add(this.fx.points);
-    this.ents = new EntViews(sim, this.M, this.fx); sc.add(this.ents.group);
-    this.setTod(sim.tod, true); this.snapCamera();
+  }
+  async stream(){
+    while(this.jobs.some(Boolean)){
+      this.advance(this.jobs.findIndex(Boolean),6);
+      await new Promise(resolve=>setTimeout(resolve,12));
+    }
   }
   setTod(name: string, instant = false) {
     this.todName = name; this.tgt = TOD[name] ?? TOD.day; const t = this.tgt;
@@ -162,10 +185,12 @@ export class Gfx {
   private camRay(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, max: number): number {
     let best = max; const mx = ox + dx * max * 0.5, mz = oz + dz * max * 0.5;
     for (const b of this.sim.w.near(mx, mz, max * 0.5 + 1)) {
-      if (b.g !== 'w' || b.gable) continue; if ((b.y1 - b.y0 < 1.3 && (b.x1 - b.x0) * (b.z1 - b.z0) < 6) || Math.min(b.x1 - b.x0, b.z1 - b.z0) < 0.75) continue;
+      if (b.g !== 'w' || b.gable) continue; const w=b.x1-b.x0,l=b.z1-b.z0;
+      const bodywork=b.surf==='metal' && b.y0<.05 && b.y1>.69 && Math.max(w,l)>1.21 && Math.min(w,l)>.29;
+      if (!bodywork && ((b.y1-b.y0<1.3 && w*l<6) || Math.min(w,l)<.75))continue;
       let t0 = 0, t1 = best; const o = [ox, oy, oz], d = [dx, dy, dz], lo = [b.x0 - 0.2, b.y0, b.z0 - 0.2], hi = [b.x1 + 0.2, b.y1 + 0.15, b.z1 + 0.2]; let ok = true;
       for (let i = 0; i < 3; i++) { if (Math.abs(d[i]) < 1e-6) { if (o[i] < lo[i] || o[i] > hi[i]) { ok = false; break; } } else { let a = (lo[i] - o[i]) / d[i], c = (hi[i] - o[i]) / d[i]; if (a > c) { const s = a; a = c; c = s; } if (a > t0) t0 = a; if (c < t1) t1 = c; if (t0 > t1) { ok = false; break; } } }
-      if (ok && t0 < best) best = t0;
+      if(ok && t0<best && (t0>.01 || t1>.36))best=t0;
     }
     return best;
   }

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { SkinCat, SkinHuman, hasCat, hasChar } from './chars';
 import { GB, mix, shade } from './gb';
 
-export interface Pose { state: string; speed: number; ground: boolean; vy: number; carry: boolean; act: number; sit?: boolean; time: number; climbV?: number; wave?: boolean; clearance?: number; air?: number }
+export interface Pose { state: string; speed: number; ground: boolean; vy: number; carry: boolean; act: number; sit?: boolean; time: number; climbV?: number; wave?: boolean; clearance?: number; air?: number; prep?: number }
 export interface ActorMats { body: THREE.Material; cat: THREE.Material; glow: THREE.Material }
 export interface Rig { root: THREE.Group; update(dt: number, p: Pose): void; height: number; setWear?(hat: Wear | null, neck: Wear | null, jacket: number | null, w?: Record<string,string>): void }
 export interface Wear { shape: string; col: number }
@@ -232,7 +232,11 @@ export function miraRig(M: ActorMats): Rig { if (hasChar('mira')) return new Ski
 export function mrakRig(M: ActorMats): Rig { if (hasCat()) return new SkinCat({ s: 1, glow: true }, M); return new Cat({ col: 0x17171d, eye: 0x7fe04a, s: 1, glow: true }, M); }
 
 const TOPS = [0xe85d4a, 0x4aa3df, 0x6cc070, 0xf2b63c, 0x9b7fd1, 0xf28ab2, 0x5fb7a8, 0xd9d2c4, 0x7a8fb5], BOT = [0x3d4a66, 0x5a4a3c, 0x4a5a4a, 0x6a6a78, 0x2f3d50], HAIR = [0x3a2a22, 0x6a4a2e, 0xc79a4a, 0x8a3a2a, 0x22222a, 0xa8a8b0];
+const heights: Record<string,number>={mama:1.68,papa:1.82,baker:1.76,sailor:1.79,gran:1.57,gramps:1.69,kid:1.28,woman:1.65,man:1.76,visitor:1.8,artist:1.64};
 export function npcRig(kind: string, seed: number, M: ActorMats): Rig {
+  const key=kind==='woman' && seed%2?'artist':kind==='man' && seed%2?'visitor':kind;
+  if(heights[key] && hasChar(key)) return new SkinHuman(key,{H:heights[key],head:key==='kid'?1.12:1.045},M);
+  if(!heights[key] && key!=='duck' && key!=='whitecat' && hasChar('visitor')) return new SkinHuman('visitor',{H:1.75},M);
   const pick = <T,>(a: T[], k: number) => a[(seed * 7 + k * 13) % a.length];
   switch (kind) {
     case 'mama': return new Human({ H: 1.68, hr: 0.15, skin: SKIN[0], hair: 0x6a3f2a, style: 'bun', top: 0x3f9a8f, bottom: 0x4a4a6a, shoes: 0x6a4a3c, skirt: true, neck: { shape: 'scarf', col: 0xd8493c } }, M);

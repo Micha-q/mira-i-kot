@@ -2,6 +2,7 @@
 // здания, твёрдые тела, лестницы, провода, механизмы и интерактивные предметы.
 import { CELL, N, type BDef, type Bld, type Climb, type DDef, type District, type DObj, type Ent, type Mover, type Opening, type P, type Side, type Solid, type V3, type Wire, type WhoReq, type Zone } from './defs';
 
+import {addShape} from './shapes';
 export const GROUND_CH = '.=,~:_#';
 export function rng(seed: number) {
   let s = seed >>> 0;
@@ -211,7 +212,7 @@ export function compileDistrict(def: DDef): District {
     } else if (t === 'prop') {
       const { p, nx, nz } = place(o); ent(o, p, 'any', o.side ? yawOf(nx, nz) : 0);
       const cs = PROP_COL[o.k as string];
-      if (cs) { const yw = o.yaw ?? 0; const sw = Math.abs(Math.sin(yw)) > 0.7; const sx = sw ? cs[2] : cs[0], sz = sw ? cs[0] : cs[2]; box(p[0] - sx / 2, p[1], p[2] - sz / 2, p[0] + sx / 2, p[1] + cs[1], p[2] + sz / 2, { vis: 'none', surf: cs[3] ?? 'wood' }); }
+      if (cs) addShape(solids,o.k,p[0],p[1],p[2],o.yaw??(o.side?yawOf(nx,nz):0),cs,'sedan',o.when);
     } else {
       // интерактивные предметы: lever, hold, plate, latch, item, knock, slot, npc, spark, photo, pick, nap, tram, biglight, trail, pot, ball, hide
       const { p, nx, nz } = place(o);
@@ -267,14 +268,14 @@ export function mountEnts(ents: Ent[], solids: Solid[]) {
 
 /** Размеры столкновений для декоративных предметов: [ширина, высота, глубина, поверхность]. */
 export const PROP_COL: Record<string, [number, number, number, string?] | undefined> = {
-  tree: [0.7, 4, 0.7], lamp: [0.3, 4, 0.3, 'metal'], bench: [1.8, 0.5, 0.6], crate: [1, 1, 1], crate2: [1.2, 1.8, 1.2], dumpster: [2, 1.3, 1.2, 'metal'],
+  tree: [0.7, 4, 0.7], lamp: [0.3, 4, 0.3, 'metal'], bench: [1.8, 0.48, 0.75], crate: [1, 1, 1], crate2: [1.2, 1.8, 1.2], dumpster: [2, 1.45, 1.2, 'metal'],
   car: [1.9, 1.4, 4.2, 'metal'], stall: [3.2, 2.6, 2.2, 'cloth'], bin: [0.6, 0.9, 0.6, 'metal'], hydrant: [0.4, 0.8, 0.4, 'metal'],
   fountain: [5, 0.7, 5, 'stone'], statue: [1.4, 3.2, 1.4, 'stone'], kiosk: [2.6, 2.8, 2.6, 'metal'], barrel: [0.8, 1, 0.8], table: [1.4, 0.8, 1.4],
   slide: [1.2, 1.6, 3.2, 'metal'], sandbox: [3.4, 0.3, 3.4], swing: [3, 0.2, 0.4, 'metal'], carousel: [2.4, 0.4, 2.4, 'metal'],
   boat: [1.8, 0.7, 4, 'wood'], container: [2.6, 2.9, 6.2, 'metal'], pile: [0.5, 1.6, 0.5], tram: [2.6, 3.1, 9, 'metal'], tramstop: [4, 0.25, 2, 'stone'],
-  bush: undefined, flowers: undefined, pole: [0.25, 3.4, 0.25, 'metal'], feeder: [0.3, 1.5, 0.3], sign: [0.2, 2.6, 0.2, 'metal'], bollard: [0.35, 0.8, 0.35, 'stone'],
+  bush: [0.87,0.72,0.87], flowers: undefined, pole: [0.25, 3.4, 0.25, 'metal'], feeder: [0.3, 1.5, 0.3], sign: [0.2, 2.6, 0.2, 'metal'], bollard: [0.35, 0.8, 0.35, 'stone'],
   sofa: [2.2, 0.8, 0.9, 'cloth'], bed: [1.6, 0.6, 2.2, 'cloth'], shelf: [1.6, 2, 0.5], oven: [2.4, 2.2, 1.6, 'stone'], counter: [3, 1, 0.8], rug: undefined, plant: [0.5, 1, 0.5],
-  telescope: [1.6, 2.2, 1.6, 'metal'], bell: undefined, crane: [3, 16, 3, 'metal'], rock: [1.6, 1, 1.4, 'stone'], gear: undefined, well: [1.8, 1, 1.8, 'stone'],
+  telescope: [1.6, 2.2, 1.6, 'metal'], bell: [1.35,1.07,1.35,'metal'], crane: [3, 16, 3, 'metal'], rock: [1.6, 1, 1.4, 'stone'], gear: [2.16,.25,2.16,'metal'], well: [1.8, 1, 1.8, 'stone'],
 };
 
 export function evalExpr(expr: string | undefined, flags: Record<string, any>): boolean {

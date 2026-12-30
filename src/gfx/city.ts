@@ -49,6 +49,18 @@ function barrierLook(g: GB, s: Solid) {
 function drawSolid(S: Set3, s: Solid, d: District) {
   const g = S.g; const x0 = s.x - s.sx / 2, x1 = s.x + s.sx / 2, y0 = s.y - s.sy / 2, y1 = s.y + s.sy / 2, z0 = s.z - s.sz / 2, z1 = s.z + s.sz / 2; const col = s.col ?? 0xb08a5a;
   switch (s.vis) {
+    case 'conduit': {
+      const radius=s.sy/2;
+      const tube=(lo:number,hi:number,r:number,color:number)=>g.loft(
+        [lo,hi].map(x=>({c:[x,s.y,s.z],r:[0,0,-r],u:[0,r,0]})),
+        color,{seg:12,capA:true,capB:true});
+      tube(x0,x1,radius,col);
+      for(const x of [x0+.23,s.x-2.14,s.x+2.14,x1-.23]){
+        tube(x-.06,x+.06,radius+.033,0x475962);
+        g.torus(x+.045,s.y,s.z,radius+.035,.016,0xc4c4ae,'x',12,4);
+      }
+      break;
+    }
     case 'crate': g.box(x0, y0, z0, x1, y1, z1, col, { ao: 0.2, top: shade(col, 1.12) }); g.box(x0 - 0.02, y1 - 0.12, z0 - 0.02, x1 + 0.02, y1 - 0.04, z1 + 0.02, shade(col, 0.7), { ao: 0 }); g.box(x0 - 0.02, y0 + 0.04, z0 - 0.02, x1 + 0.02, y0 + 0.12, z1 + 0.02, shade(col, 0.7), { ao: 0 }); break;
     case 'awning': { const ax = s.sx >= s.sz; const L = ax ? s.sx : s.sz; const n = Math.max(2, Math.round(L / 0.5)); for (let i = 0; i < n; i++) { const c = i % 2 ? col : 0xfff6e6; if (ax) g.box(x0 + (L * i) / n, y0, z0, x0 + (L * (i + 1)) / n, y1, z1, c, { ao: 0 }); else g.box(x0, y0, z0 + (L * i) / n, x1, y1, z0 + (L * (i + 1)) / n, c, { ao: 0 }); } break; }
     case 'fence': fenceLook(g, s); break;
@@ -88,7 +100,7 @@ function drawWire(g: GB, w: Wire) {
 }
 
 /** Крупные украшения, заметные издалека. */
-const FAR = new Set(['car', 'tree', 'upole', 'wire', 'kiosk', 'wtower', 'hut', 'rooftank', 'vend', 'stand', 'dumpster', 'island', 'lwall', 'hedge', 'laundry']);
+const FAR = new Set(['car', 'tree', 'upole', 'wire', 'kiosk', 'wtower', 'hut', 'rooftank', 'vend', 'stand', 'stall', 'dumpster', 'island', 'lwall', 'hedge', 'laundry']);
 export function* buildDistrict(d: District, M: Mats, cellAt: (x: number, z: number) => string): Generator<void,DistrictView> {
   const r = rng(d.def.seed * 7919 + 13); const group = new THREE.Group(); group.name = 'district' + d.def.id;
   const S = mk(); const cond: CondMesh[] = []; const hollow: HollowView[] = []; const pal = d.def.pal;
@@ -104,7 +116,17 @@ export function* buildDistrict(d: District, M: Mats, cellAt: (x: number, z: numb
     if (K && kh && K.far.add(kh[0], (b.x0 + b.x1) / 2, 0, (b.z0 + b.z1) / 2, kh[1], kh[2], kh[3], kh[4])) continue;
     const br = rng(b.seed); const hs = hsets.get(b); const H = b.def.hollow === true ? b.h : (b.def.hollow as number | undefined);
     const others = (x: number, z: number) => d.blds.some((o) => o !== b && x > o.x0 && x < o.x1 && z > o.z0 && z < o.z1) || cellAt(x, z) === ' ';
+    const parts=[S.g,S.lit,S.gl], offsets=parts.map(g=>g.p.length), start=S.signs.length;
     drawBuilding(hs ? { ...hs, signs: S.signs } : S, b, d, br, H && H < b.h ? H : 0, others);
+    if (b.angle) {
+      const x=(b.x0+b.x1)/2,z=(b.z0+b.z1)/2,c=Math.cos(b.angle),s=Math.sin(b.angle);
+      const turn=(a:number[],i:number,px:number,pz:number)=>{
+        const u=a[i]-px,v=a[i+2]-pz;
+        a[i]=px+u*c+v*s;a[i+2]=pz+v*c-u*s;
+      };
+      parts.forEach((g,j)=>{for(let i=offsets[j];i<g.p.length;i+=3){turn(g.p,i,x,z);turn(g.n,i,0,0);}});
+      for(let i=start;i<S.signs.length;i++) for(const v of S.signs[i].p)turn(v,0,x,z);
+    }
     if (hs && H) {
       const fc = b.def.floorCol ?? 0xc9a06c; const nP = Math.round((b.x1 - b.x0) / 0.8);
       for (let i = 0; i < nP; i++) hs.g.quad([b.x0 + ((b.x1 - b.x0) * i) / nP, 0.012, b.z1], [b.x0 + ((b.x1 - b.x0) * (i + 1)) / nP, 0.012, b.z1], [b.x0 + ((b.x1 - b.x0) * (i + 1)) / nP, 0.012, b.z0], [b.x0 + ((b.x1 - b.x0) * i) / nP, 0.012, b.z0], shade(fc, i % 2 ? 0.94 : 1.02));

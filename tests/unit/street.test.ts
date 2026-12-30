@@ -20,7 +20,9 @@ it('различает нажатие и удержание, присяд до �
     expect(h.ground).toBe(true);expect(h.prep).toBe(0);return top;
   };
   const short=jump(false);expect(short).toBeGreaterThan(.48);
-  expect(short).toBeLessThan(1.2);expect(jump(true)).toBeGreaterThan(2.2);
+  expect(short).toBeLessThan(1.2);const high=jump(true);
+  expect(high).toBeGreaterThan(1.52);
+  expect(high).toBeLessThan(1.68);
 });
 
 for(const who of ['cat','mira'] as const){

@@ -19,7 +19,7 @@ export interface SaveData {
   outfits: string[]; wear: Record<string, string>; heroes: number[][]; safe: number[][]; active: number; modes: string[]; tod: string; time: number; mv: Record<string, number>; spirit: number[]; pct: number; d: number; name?: string; fe?: number;
 }
 export const SAVE_VERSION = 2;
-const SPEED = { mira: 4.6, cat: 5.6 }, JV = { mira: 7.15, cat: 10.45 };
+const SPEED = { mira: 4.6, cat: 5.6 }, JV = { mira: 7.15, cat: 8.65 };
 const TRANSIENT = new Set<string>();
 
 function mkHero(who: Who, x: number, y: number, z: number): Hero {
@@ -260,7 +260,7 @@ export class Sim {
     const windup=h.speed>3.2?.05:.1;
     if ((h.jb > 0 && h.coy > 0 && !h.prep) || (h.prep>0 && (!h.ground || h.prep>=windup-1e-6))) {
       h.prep=0; h.vy = JV[h.who]; h.ground = false; h.coy = 0; h.jb = 0; h.jumpT = 0.25; h.jmp = true; h.fallTop = h.y; this.ev({ t: 'sfx', id: 'jump', who: h.who }); }
-    if ((!held || h.short) && h.jmp && h.vy > 3 && h.who === this.active) { h.vy *= 0.55; h.short=false; h.jmp = false; }
+    if ((!held || h.short) && h.jmp && h.vy > 3 && h.who === this.active) { h.vy *= h.who==='cat'?.62:.55; h.short=false; h.jmp = false; }
     this.fall(h, dt);
     h.speed = Math.hypot(h.vx, h.vz);
     if (ml < 0.3) return;
@@ -398,6 +398,18 @@ export class Sim {
     this.w.refresh(this.flags);
     for (const m of this.w.movers) { m.t = s.mv[m.m.id] || (!m.m.circle && !m.m.loop && evalExpr(m.m.when, this.flags)) ? 1 : 0; }
     this.w.stepMovers(0, this.flags);
+    // На прежней свободной площадке в старой записи мог появиться новый дом.
+    // Не трогаем доступные позиции, в том числе на высоте и внутри комнат.
+    for(const h of [this.mira,this.cat]){
+      if(this.w.free(h.who,h.x,h.y,h.z,h.r,h.h))continue;
+      const region=this.w.districtAt(h.x,h.z);
+      search: for(let i=1;i<=48;i++)for(let j=0;j<24;j++){
+        const x=h.x+i*.33*Math.sin(j*Math.PI/12),z=h.z+i*.33*Math.cos(j*Math.PI/12);
+        if(this.w.districtAt(x,z)!==region||this.w.groundY(x,z)<0)continue;
+        if(!this.w.free(h.who,x,0,z,h.r,h.h))continue;
+        h.x=x;h.y=0;h.z=z;h.safe=[x,0,z];h.fallTop=0;break search;
+      }
+    }
     this.district = this.w.districtAt(this.cur.x, this.cur.z) || 1; this.hintT = 0; this.hintStage = 0; this.events.length = 0; this.dirty = false; this.flagsDirty = true;
   }
 }

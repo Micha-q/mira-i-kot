@@ -192,6 +192,11 @@ export class Gfx {
       // Запас для наклона ствола и расширения у корней, не для всей кроны.
       const pad=trunk?.47:.2;
       let t0 = 0, t1 = best; const o = [ox, oy, oz], d = [dx, dy, dz], lo = [b.x0 - pad, b.y0, b.z0 - pad], hi = [b.x1 + pad, b.y1 + 0.15, b.z1 + pad]; let ok = true;
+      if(b.frame){
+        const {x,z,c,s}=b.frame;
+        o[0]=x+(ox-x)*c-(oz-z)*s;o[2]=z+(ox-x)*s+(oz-z)*c;
+        d[0]=dx*c-dz*s;d[2]=dx*s+dz*c;
+      }
       for (let i = 0; i < 3; i++) { if (Math.abs(d[i]) < 1e-6) { if (o[i] < lo[i] || o[i] > hi[i]) { ok = false; break; } } else { let a = (lo[i] - o[i]) / d[i], c = (hi[i] - o[i]) / d[i]; if (a > c) { const s = a; a = c; c = s; } if (a > t0) t0 = a; if (c < t1) t1 = c; if (t0 > t1) { ok = false; break; } } }
       if(ok && t0<best && (t0>.01 || t1>.36))best=t0;
     }

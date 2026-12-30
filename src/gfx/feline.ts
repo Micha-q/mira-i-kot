@@ -41,7 +41,7 @@ export function prepareCat(scene:T.Object3D) {
 // Одна координата движения на весь прыжок. Вертикальный сдвиг клипа
 // не добавляется второй раз к высоте, рассчитанной физикой.
 export function jumpPhase(vy:number, seconds:number, clearance:number) {
-  if(vy>0) return .29+.21*smooth(1-vy/10.45);
+  if(vy>0) return .29+.21*smooth(1-vy/8.65);
   return .5+.115*smooth(-vy/6)+.145*smooth(1-clearance/1.05)*smooth(seconds/.08);
 }
 export class CatMotion {

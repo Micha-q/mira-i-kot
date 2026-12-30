@@ -105,8 +105,8 @@ export function compileDistrict(def: DDef): District {
           seg(cur, t - w / 2, 0, H);
           if (o.hole) {
             const y = o.y ?? 0;
-            seg(t - w / 2, t + w / 2, 0, y); seg(t - w / 2, t + w / 2, y + 0.62, H);
-            if (o.open) seg(t - w / 2, t + w / 2, y, y + 0.62, { when: '!' + o.open, vis: 'shutter' });
+            seg(t - w / 2, t + w / 2, 0, y); seg(t - w / 2, t + w / 2, y + (o.clearance ?? .62), H);
+            if (o.open) seg(t - w / 2, t + w / 2, y, y + (o.clearance ?? .62), { when: '!' + o.open, vis: 'shutter' });
           } else {
             seg(t - w / 2, t + w / 2, 2.25, H);
             if (o.open) seg(t - w / 2, t + w / 2, 0, 2.25, { when: '!' + o.open, vis: 'door' });

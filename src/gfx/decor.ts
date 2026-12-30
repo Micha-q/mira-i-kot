@@ -154,6 +154,24 @@ export function drawDecor(S: DSet, e: Decor, leaf: number[], r: R) {
     case 'bench': g.model('k_bench', { k: 1.15 }); break;
     case 'tires': for (let i = 0; i < 2 + (v % 2); i++) g.torus((r() - 0.5) * 0.06, 0.1 + i * 0.2, (r() - 0.5) * 0.06, 0.25, 0.1, 0x2b2f36, 'y', 12, 6); break;
     case 'barrel': { const c = [0x4f9fe0, 0xe8584a, 0x6cc48a, 0xf2c14a, 0x8a9098][v % 5]; g.lathe(0, 0, 0, [[0.3, 0], [0.34, 0.04], [0.34, 0.3], [0.355, 0.32], [0.34, 0.34], [0.34, 0.6], [0.355, 0.62], [0.34, 0.64], [0.34, 0.9], [0.3, 0.95], [0, 0.93]], c, 12, 0.15); break; }
+    case 'stall': {
+      stand(g,r,v);
+      const stripe=[0xdb5440,0x277f76,0x487cb5,0xdb8833][v%4];
+      for(const u of [-.77,.77])g.cube(u,.8,-.32,.065,1.46,.065,0x6e4c38);
+      g.cube(0,2.16,-.32,1.74,.08,.1,0x82573c);
+      for(let j=0;j<9;j++){
+        const x=-.99+.22*j,cloth=j%2?0xffeecf:stripe;
+        g.box(x,2.18,-.52,x+.221,2.27,.56,cloth,{ao:.02});
+        g.box(x,2.01,.51,x+.221,2.21,.565,cloth,{ao:.06});
+        g.ball(x+.11,2.02,.54,.11,.088,.028,cloth,6,4,0);
+      }
+      for(let i=-1;i<=1;i++){
+        const x=i*.54;
+        g.cube(x,.36,.38,.31,.16,.035,0xffebbb);
+        g.cube(x,.422,.4,.185,.028,.015,0x82573c);
+      }
+      break;
+    }
     case 'stand': stand(g, r, v); break;
     case 'capsule': g.model('capsule', { gl: S.gl }); if (v % 2) sub(g, 0.62, 0, 0, 0, 1, () => g.model('capsule', { gl: S.gl })); break;
     case 'dumpster': g.model('k_dumpster', { k: 1.1 }); break;

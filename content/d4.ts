@@ -56,6 +56,7 @@ export const d4: DDef = {
     { t: 'mover', id: 'mv9', at: [126.9, 54, 5.2], to: [126.9, 35, 5.2], s: [9.4, 0.4, 2.4], when: 'crane1', look: 'container', col: 0x4aa3df, speed: 3 },
     { t: 'latch', id: 'whdoor', in: 'W', off: [-12, 12.4], y: 1.0, look: 'bolt', icon: '🚪' },
     { t: 'push', id: 'wcrate', at: [150, 41], to: [165.2, 41], s: [1.4, 1.2, 1.4] },
+    { t:'box', at:[165.94,39.62],s:[1.08,2.35,1.25],vis:'crate',col:0x689c9e },
     { t: 'box', at: [167, 41, 3.4], s: [2, 0.2, 4], g: 'c', col: 0x8f6b3d },
     { t: 'latch', id: 'whpower', at: [167, 41, 3.6], y: 0.3, look: 'switch', icon: '⚡' },
     { t: 'lever', id: 'beacon', in: 'L', off: [0, 2.5], who: 'mira', once: true, req: 'whpower', look: 'switch', icon: '💡' },

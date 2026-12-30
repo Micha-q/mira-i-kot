@@ -41,6 +41,7 @@ export const d2: DDef = {
     { t: 'npc', id: 'mama_o3', k: 'mama', at: 'c', off: [-2, 2], when: 'o3.on', yaw: 1.2 },
     { t: 'npc', id: 'seller', k: 'woman', at: [30, 61.5], yaw: 3.14 },
     { t: 'push', id: 'cart1', at: [12, 47], to: [20.2, 55], s: [1.6, 1.2, 1.2], look: 'cart' },
+    { t:'box', at:[20.93,53.7],s:[1.14,2.07,1.33],vis:'crate',col:0x298b83,surf:'metal' },
     { t: 'wire', from: 'Q', to: 'R', kind: 'rope' }, { t: 'wire', from: 'R', to: 'X', kind: 'rope' },
     { t: 'knock', id: 'bread', k: 'bread', on: 'X', off: [3, 0], y: 0.4, to: [85, 75] },
     { t: 'fence', a: [80, 70], b: [90, 70], h: 3 }, { t: 'fence', a: [80, 80], b: [90, 80], h: 3, gap: 0.5 }, { t: 'fence', a: [90, 70], b: [90, 80], h: 3 },

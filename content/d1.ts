@@ -1,5 +1,5 @@
 import type { DDef } from '../src/world/defs';
-import { animals, photos, picks, props, sparks, walkers } from './h';
+import { passage, throughWindows, animals, photos, picks, props, sparks, walkers } from './h';
 
 /** Район 1. Двор: дом Миры, площадка, гаражи, бельевые верёвки, голубятня. */
 export const d1: DDef = {
@@ -19,16 +19,17 @@ export const d1: DDef = {
     '5===================',
     '5..................5',
     '5.GGGG.f.,,,,..AA..6',
-    '6......,,,,s,,.AA..6',
+    '6......:::,s,,.AA..6',
     '6.g....,,,,,,,.....6',
     '5.KK...,,q,,,..BBB.5',
-    '5.KK.h.........BBB.5',
+    '5.KK.h.....J...BBB.5',
     '5.........j.DD.....5',
     '5..................5',
     '55566655544455566655',
   ],
   ground: { p: ',', t: '_', s: ',', q: ',' },
   b: {
+    J:{h:7.1,hollow:3.9,style:'house',col:0xffd19e,roofCol:0xa7523a,open:throughWindows},
     H: { h: 7, hollow: 3.2, inset: 3, style: 'house', col: 0xf2d9a0, roofCol: 0xb8553e, roofName: 'Дом Миры', floorCol: 0xc9a06c, open: [{ side: 'S', off: 0, open: 'door1' }, { side: 'E', off: 2, hole: true, y: 1.5, open: 'win1' }] },
     M: { h: 2, style: 'garage', roofName: 'Гаражи у дома' }, N: { h: 2, style: 'garage', roofName: 'Гаражи у ворот' },
     C: { h: 6, roofName: 'Дом с плющом' },
@@ -59,6 +60,7 @@ export const d1: DDef = {
     { t: 'ivy', on: 'C', side: 'E', off: 0 }, { t: 'ladder', on: 'A', side: 'W', off: 0 },
     { t: 'steps', at: [150.4, 160], hs: [3, 2, 1], dir: 'W' }, { t: 'wire', from: 'B', to: 'A' },
     { t: 'pipe', on: 'K', side: 'N', off: 0 }, { t: 'ivy', on: 'K', side: 'E', off: 3 },
+    {t:'box',at:[45,67,2],s:[13.6,.32,.32],col:0x9d6445,vis:'conduit',surf:'metal'},
     // --- П1: мяч на крыше ---
     { t: 'npc', id: 'kid1', k: 'kid', at: 't', off: [5, 4], giver: 'p1' },
     { t: 'knock', id: 'ball1', k: 'ball', on: 'M', off: [-4, 0], y: 0.3, to: [26, 73], when: 'p1.on|p1.done' },
@@ -101,5 +103,8 @@ export const d1: DDef = {
     ...props('hydrant', [[112, 88]]),
     ...walkers([['woman', [[20, 87], [180, 87]]], ['man', [[180, 113], [20, 113]]], ['kid', [[95, 70], [115, 70], [115, 58], [95, 58]]], ['gran', [[60, 46], [140, 46]]], ['man', [[45, 136], [45, 176], [140, 176]]], ['woman', [[146, 100], [146, 46], [60, 46]]], ['kid', [[80, 140], [130, 160]]], ['man', [[10, 100.2], [190, 100.2]]]]),
     ...animals([['dog', 105, 172], ['pigeon', 150, 60], ['pigeon', 153, 63], ['pigeon', 147, 66], ['pigeon', 170, 60, 7], ['cat2', 60, 132], ['pigeon', 70, 30], ['sparrow', 104, 38]]),
+    ...props('crate',[[53,69.1]]), ...props('barrel',[[27,69.1]]),
+    ...props('fountain',[[84.5,134.5]]),
+    ...passage(115,165,'sun'),
   ],
 };

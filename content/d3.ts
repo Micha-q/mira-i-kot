@@ -1,5 +1,5 @@
 import type { DDef } from '../src/world/defs';
-import { animals, photos, picks, props, sparks, walkers } from './h';
+import { passage, throughWindows, animals, photos, picks, props, sparks, walkers } from './h';
 
 /** Район 3. Парк и канал: мосты, лодки, оранжерея, большое дерево, колесо обозрения. */
 export const d3: DDef = {
@@ -9,7 +9,7 @@ export const d3: DDef = {
     '33344433344433344433',
     '3,,,,,,,,,,,,,,,,,,3',
     '3,a,,,,OOO,,,b,,,,,4',
-    '4,,,,,,OOO,,,,,,c,,4',
+    '4,,.J.,OOO,,,,,,c,,4',
     '4,,d,,,,,,,,,,,,,,,3',
     '3,,,,,,e,,,,f,,,,,,3',
     '3~~~~~~~~~~~~~~~~~~3',
@@ -29,6 +29,7 @@ export const d3: DDef = {
   ],
   ground: { a: ',', b: ',', c: ',', d: ',', e: ',', f: ',', g: ':', h: ',', i: ',', j: ',', k: ',', l: ',', m: ',' },
   b: {
+    J:{h:7.1,hollow:3.9,style:'house',col:0xd3e2cb,roofCol:0xa7523a,open:throughWindows},
     O: { h: 6, hollow: true, inset: 2, glass: true, roofName: 'Оранжерея', floorCol: 0xb9a27c, open: [{ side: 'S', off: 0 }] },
     F: { h: 4, style: 'shop', col: 0xf2dcae, roofName: 'Кафе в парке' }, G: { h: 4, style: 'house', col: 0xcfe0e6, roofName: 'Лодочная станция' },
   },
@@ -53,6 +54,7 @@ export const d3: DDef = {
     { t: 'box', at: [145, 98.4, 0], s: [0.5, 20, 0.5], col: 0xd9d2c4 }, { t: 'box', at: [145, 97.6, 20], s: [3, 0.2, 2.4], g: 'c', col: 0xd9d2c4 },
     { t: 'latch', id: 'ogon7', at: [145, 97.8, 20.6], look: 'light', icon: '✨' },
     { t: 'steps', at: [145, 92.9], hs: [1.2] },
+    { t:'box', at:[131.22,98.95],s:[.94,1.94,1.05],vis:'crate',col:0xc6985d },
     ...props('kiosk', [[133, 100]]), ...props('crate', [[130.7, 100]]),
     { t: 'knock', id: 'gear1', k: 'gear', at: [133, 100, 3.1], to: [135.5, 103.5] },
     { t: 'slot', id: 'wheelgear', at: [137.2, 100.6], y: 1.0, accepts: 'gear1', when: 'o7.on', icon: '⚙️', look: 'box' },
@@ -78,7 +80,7 @@ export const d3: DDef = {
     // --- П12: фотоохота ---
     { t: 'npc', id: 'watcher', k: 'man', at: 'i', giver: 'p12' },
     ...['Зимородок', 'Синица', 'Дятел', 'Сова', 'Лебедь'].map((name, i) => ({ t: 'photo', id: `bird${i + 1}`, grp: 'bird', name, at: [[130, 40], [170, 30], [60, 110], [150, 160], [120, 58]][i] as [number, number], bird: i })),
-    { t: 'ladder', on: 'F', side: 'W', off: 0 }, { t: 'ivy', on: 'F', side: 'N', off: 3 }, { t: 'steps', at: [70.2, 170], hs: [1.4, 2.8] }, 
+    { t: 'ladder', on: 'F', side: 'W', off: 0 }, { t: 'ivy', on: 'F', side: 'N', off: 3 }, { t: 'steps', at: [70.2, 170], hs: [1.4, 2.8], dir:'W' },
     { t: 'biglight', n: 6, at: [85, 44] }, { t: 'biglight', n: 7, at: [128, 92] },
     ...sparks(3, [{ on: 'O', off: [-9, 0] }, { on: 'F' }, { on: 'G' }, { at: [28.5, 25, 5], y: 0.8 }, { at: [100, 70] }, { at: [165, 70] }, { at: [50, 70, 0.4], y: 0.6 }, { at: [15, 15] }, { at: [185, 185] }, { at: [175, 45] }, { at: [20, 185] }, { in: 'O', off: [10, 3], y: 4.4 }]),
     ...photos(3, [['Оранжерея', { at: [85, 46] }], ['Колесо обозрения', { at: [145, 112] }], ['Большое дерево', { at: [30, 34] }], ['Мост через канал', { at: [100, 84] }], ['Утиная семья', { at: [42, 88] }]]),
@@ -95,5 +97,6 @@ export const d3: DDef = {
     ...props('flowers', [[66, 44], [104, 44], [44, 100], [60, 128], [50, 142], [122, 150], [172, 126], [160, 148], [140, 20]]), ...props('rock', [[70, 58], [142, 58], [22, 86]]),
     ...walkers([['woman', [[96, 50], [96, 190]]], ['man', [[104, 190], [104, 50]]], ['kid', [[40, 100], [70, 140], [30, 150]]], ['gran', [[20, 57], [180, 57]]], ['man', [[180, 84], [112, 84]]], ['woman', [[125, 115], [175, 115], [175, 170], [125, 170]]], ['kid', [[150, 150], [165, 165]]], ['man', [[10, 100.2], [86, 100.2]]], ['woman', [[60, 45], [60, 20], [110, 20]]]]),
     ...animals([['duck', 60, 72, -0.3], ['duck', 64, 71, -0.3], ['duck', 130, 73, -0.3], ['swan', 124, 66, -0.3], ['pigeon', 55, 140], ['pigeon', 58, 132], ['dog', 150, 118], ['sparrow', 100, 116], ['cat2', 132, 148], ['squirrel', 62, 102]]),
+    ...passage(45,35,'canal',true),
   ],
 };

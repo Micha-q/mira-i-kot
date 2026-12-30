@@ -7,7 +7,7 @@ import { rng, sideInfo } from './layout';
 /** Размер столкновения: [ширина, высота, длина, поверхность]. Нет записи — предмет только для красоты. */
 export const DCOL: Record<string, [number, number, number, string?]> = {
   antenna:[.095,2.6,.095,'metal'], dish:[.68,1.18,.4,'metal'], laundry:[3.6,2.42,.06,'cloth'],
-  bush:[.74,.64,.74],
+  stall:[1.76,.9,.82,'wood'],bush:[.74,.64,.74],
   pot: [0.5, 0.55, 0.5, 'stone'], planter: [1.7, 0.5, 0.55, 'wood'], acunit: [0.95, 0.72, 0.45, 'metal'], bike: [0.48, 0.97, 1.64, 'metal'], scooter: [0.6, 1.05, 1.6, 'metal'],
   vend: [1.05, 1.9, 0.8, 'metal'], crates: [0.85, 0.8, 0.85, 'wood'], bin: [0.6, 0.9, 0.6, 'metal'], mailbox: [0.5, 1.2, 0.45, 'metal'], aframe: [0.65, 0.95, 0.55, 'wood'],
   bench: [2.0, 0.5, 0.7, 'wood'], cone: [0.36, 0.6, 0.36], bollard: [0.26, 0.8, 0.26, 'stone'], hydrant: [0.42, 0.75, 0.42, 'metal'], tires: [0.75, 0.62, 0.75], barrel: [0.72, 0.95, 0.72, 'metal'],
@@ -68,6 +68,15 @@ export function dressWorld(ds: District[], clear: Record<number, string> = {}) {
 
 function dress(d: District, cellAt: (x: number, z: number) => string, clear?: string) {
   const { ox, oz } = d.def; const occ = new Occ(ox, oz); const r = rng(d.def.seed * 977 + 5); const out = d.decor; const pick = <T,>(a: T[]): T => a[(r() * a.length) | 0];
+  // Пешеходные улочки идут сквозь сады, не затрагивая берега и сюжетные площадки.
+  for(let j=1;j<N-1;j++)for(let i=1;i<N-1;i++){
+    if(d.cells[j][i]!==','||d.def.map[j][i]!==',')continue;
+    const canal=d.def.id===3;
+    const lane=Math.round(5+1.7*Math.sin(i*.58));
+    if(canal && (j===5 || j===8 || j===lane+9 || (j===13 && Math.abs(i-5)<=1)))d.cells[j][i]=':';
+    else if((canal && ((i+j*2)%5!==0 && (i+2*j)%7!==0)) ||
+      (!canal && (i*3+j*7)%9<4)) d.cells[j][i]='.';
+  }
   // --- что уже занято ---
   for (const s of d.solids) { if (s.y - s.sy / 2 > 3.4) continue; occ.mark(s.x - s.sx / 2 - 0.25, s.z - s.sz / 2 - 0.25, s.x + s.sx / 2 + 0.25, s.z + s.sz / 2 + 0.25, 1); }
   const keep = (x: number, z: number, rad: number) => occ.mark(x - rad, z - rad, x + rad, z + rad, 2);
@@ -83,6 +92,10 @@ function dress(d: District, cellAt: (x: number, z: number) => string, clear?: st
   for (const w of d.wires) occ.line(w.a[0], w.a[2], w.b[0], w.b[2], 1.1, 4); // под проводами новых домов нет
   for (const z of d.zones) occ.mark(z.x0 - 1.5, z.z0 - 1.5, z.x1 + 1.5, z.z1 + 1.5, 2);
   for (const m of d.movers) { if (m.circle) { keep(m.circle.c[0], m.circle.c[2], m.circle.r + 2.5); continue; } const w = Math.max(m.s[0], m.s[2]) / 2 + 1.2; occ.line(m.a[0], m.a[2], m.b[0], m.b[2], w, 2); }
+  for(const b of d.blds)if(b.name==='J'){
+    const x=(b.x0+b.x1)/2,z=(b.z0+b.z1)/2;
+    occ.mark(x-13,z-4.4,x+7.8,z+5.1,2);
+  }
   if (d.def.id === 1) keep(30, 31, 4);
   if (clear) { const bits = b64(clear); const M = CELL * N; for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) if (bits[(j * M + i) >> 3] & (1 << ((j * M + i) & 7))) occ.mark(ox + i - 0.7, oz + j - 0.7, ox + i + 1.7, oz + j + 1.7, 2); }
 
@@ -94,6 +107,10 @@ function dress(d: District, cellAt: (x: number, z: number) => string, clear?: st
     if (cs && !o.soft) {
       const sx = (sw ? cs[2] : cs[0]) * (o.s ?? 1), sz = (sw ? cs[0] : cs[2]) * (o.s ?? 1);
       if (y < 0.5) { const m = o.off ? 0.02 : 0.2, tx = o.off ? o.off[0] : 0, tz = o.off ? o.off[1] : 0; if (occ.test(x - sx / 2 - m + tx, z - sz / 2 - m + tz, x + sx / 2 + m + tx, z + sz / 2 + m + tz, 3)) return false; occ.mark(x - sx / 2, z - sz / 2, x + sx / 2, z + sz / 2, 1); }
+      if(k==='stall'){
+        solid(x,2.18,z,sw?1.08:1.98,.09,sw?1.98:1.08,'cloth');
+        for(const u of [-.77,.77])solid(x+Math.cos(yaw)*u-.32*Math.sin(yaw),.8,z-Math.sin(yaw)*u-.32*Math.cos(yaw),.075,1.4,.075,'wood');
+      }
       addShape(d.solids,k,x,y,z,yaw,[sw?sz:sx,cs[1]*(o.s??1),sw?sx:sz,cs[3]],car?.[0]);
     } else if (y < 0.5) { const h = cs ? Math.max(cs[0], cs[2]) / 2 : 0.3; if (occ.test(x - h, z - h, x + h, z + h, 1)) return false; }
     const variant=car && Math.sin(x*13.8+z*8.1)>0?8:0;
@@ -103,7 +120,7 @@ function dress(d: District, cellAt: (x: number, z: number) => string, clear?: st
   const bAt = (x: number, z: number) => d.blds.some((o) => x > o.x0 && x < o.x1 && z > o.z0 && z < o.z1) || cellAt(x, z) === ' ';
 
   // --- дополнительные домики: город тесный, с узкими проходами между стенами ---
-  const FILL: Record<number, [number, string[]]> = { 1: [0.9, ['house', 'house', 'house', 'shop', 'garage']], 2: [0.9, ['shop', 'shop', 'house', 'house']], 3: [0.4, ['house', 'old', 'kiosk']], 4: [0.78, ['ware', 'garage', 'house', 'shop']], 5: [0.92, ['old', 'old', 'old', 'shop']] };
+  const FILL: Record<number, [number, string[]]> = { 1: [0.9, ['house', 'house', 'house', 'shop', 'garage']], 2: [0.9, ['shop', 'shop', 'house', 'house']], 3: [0.96, ['house', 'old', 'shop', 'old', 'kiosk']], 4: [0.78, ['ware', 'garage', 'house', 'shop']], 5: [0.92, ['old', 'old', 'old', 'shop']] };
   const FCOL = [0xf3e3c8, 0xe9d2bd, 0xd9e3e6, 0xf0c9b0, 0xe3e9d0, 0xcfd8e2, 0xf5ecd8, 0xd7c3ad, 0xe6b8a8, 0xc9d9c2, 0xb9c7d6, 0xf2d6a2, 0xd9a48a, 0xbfb5a8];
   const FROOF = [0x7d726b, 0xa85a48, 0x5f7a8a, 0x8c6a55, 0x4f6a5a, 0x6a6f80, 0xb8553e];
   const filled = new Set<number>(); const [fp, fst] = FILL[d.def.id] ?? [0.5, ['house']];
@@ -112,13 +129,24 @@ function dress(d: District, cellAt: (x: number, z: number) => string, clear?: st
   const canTall = (x: number, z: number) => !high.some((e) => Math.hypot(e.p[0] - x, e.p[2] - z) < 14) && !d.climbs.some((c) => Math.hypot(c.x - x, c.z - z) < 9);
   const freeB = (x0: number, z0: number, x1: number, z1: number, m: number) => !occ.test(x0 - m, z0 - m, x1 + m, z1 + m, 7);
   const addBld = (x0: number, z0: number, x1: number, z1: number, style: string, cr: () => number, seed: number, front?: Side): Bld => {
-    const w = x1 - x0, l = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, small = Math.min(w, l) < 5; const k = cr();
+    const cx=(x0+x1)/2,cz=(z0+z1)/2;
+    let w=x1-x0,l=z1-z0,angle=0;
+    const small=Math.min(w,l)<5,k=cr();
+    // Направление меняется вдоль переулка, одна семья фасадов на изгиб.
+    if(!front && style!=='garage' && seed%3!==0 && Math.max(w,l)<10){
+      angle=.29*Math.sin(cx*.084+cz*.07)+.105*Math.cos(cz*.21);
+      if(Math.abs(angle)<.09)angle=0;
+      const c=Math.cos(angle),s=Math.abs(Math.sin(angle));
+      const scale=Math.min(1,(w+.65)/(c*w+s*l),(l+.65)/(s*w+c*l));
+      w*=scale;l*=scale;
+    }
     const h = style === 'garage' ? 2.4 + cr() * 0.4 : style === 'kiosk' ? 3 : style === 'ware' ? 4.5 + cr() * 2 : k < (small ? 0.5 : 0.22) ? 3.5 + cr() * 0.4 : k < 0.7 || !canTall(cx, cz) ? 6.4 + cr() * 0.5 : 9.3 + cr() * 0.6;
     const roof = style === 'old' || (style === 'house' && cr() < 0.6) ? 'gable' : 'flat';
-    const b: Bld = { d: d.def.id, x0, z0, x1, z1, h, def: { h, style: style as any, roof: roof as any, col: FCOL[(cr() * FCOL.length) | 0], roofCol: FROOF[(cr() * FROOF.length) | 0] }, seed };
-    d.blds.push(b); d.solids.push({ x: cx, y: h / 2, z: cz, sx: w, sy: h, sz: l, surf: 'roof', vis: 'bld' });
-    if (roof === 'gable') { const axis = w >= l ? 'x' : 'z'; const span = axis === 'x' ? l : w; d.solids.push({ x: cx, y: h, z: cz, sx: w, sy: 0, sz: l, gable: { rh: Math.min(3.2, span * 0.28), axis }, surf: 'tile', vis: 'none' }); }
-    occ.mark(x0 - 0.25, z0 - 0.25, x1 + 0.25, z1 + 0.25, 1); (b as any).fill = true; if (front) (b as any).front = front; return b;
+    const b: Bld = { d: d.def.id, angle, x0:cx-w/2, z0:cz-l/2, x1:cx+w/2, z1:cz+l/2, h, def: { h, style: style as any, roof: roof as any, col: FCOL[(cr() * FCOL.length) | 0], roofCol: FROOF[(cr() * FROOF.length) | 0] }, seed };
+    d.blds.push(b); d.solids.push({ angle, x: cx, y: h / 2, z: cz, sx: w, sy: h, sz: l, surf: 'roof', vis: 'bld' });
+    if (roof === 'gable') { const axis = w >= l ? 'x' : 'z'; const span = axis === 'x' ? l : w; d.solids.push({ angle, x: cx, y: h, z: cz, sx: w, sy: 0, sz: l, gable: { rh: Math.min(3.2, span * 0.28), axis }, surf: 'tile', vis: 'none' }); }
+    const pad=angle?.55:.25;
+    occ.mark(x0-pad,z0-pad,x1+pad,z1+pad,1); (b as any).fill = true; if (front) (b as any).front = front; return b;
   };
   const SMALL: [number, number, number][] = [[5.6, 0, 0], [4.8, -1.3, -1.3], [4.8, 1.3, -1.3], [4.8, -1.3, 1.3], [4.8, 1.3, 1.3], [4.2, -1.8, 0], [4.2, 1.8, 0], [4.2, 0, -1.8], [4.2, 0, 1.8]];
   for (let rr = 1; rr < N - 1; rr++) for (let c = 1; c < N - 1; c++) {
@@ -157,6 +185,74 @@ function dress(d: District, cellAt: (x: number, z: number) => string, clear?: st
     }
   }
 
+  // Торговые переулки: через улицу можно пройти по растяжке с флажками.
+  // Оба конца лежат на настоящих плоских крышах. Никаких подвешенных концов.
+  const shopRows=d.blds.filter(b=>(b as any).front && b.def.roof==='flat' && b.h>=3.3);
+  const linked=new Set<Bld>();
+  for(const b of shopRows){
+    const front=(b as any).front;
+    if(linked.has(b)||(front!=='S' && front!=='E'))continue;
+    const a=sideInfo(b,front);
+    const end=shopRows.find(o=>{
+      if(linked.has(o)||(o as any).front!==(front==='S'?'N':'W')||Math.abs(o.h-b.h)>1.05)return false;
+      const v=sideInfo(o,(o as any).front),dx=v.x-a.x,dz=v.z-a.z;
+      return Math.abs(dx*a.ax+dz*a.az)<4 && Math.abs(dx*a.nx+dz*a.nz-7.6)<.4;
+    });
+    if(!end)continue;
+    const v=sideInfo(end,(end as any).front);
+    d.wires.push({d:d.def.id,kind:'flags',a:[a.x-a.nx*.21,b.h,a.z-a.nz*.21],
+      b:[v.x-v.nx*.21,end.h,v.z-v.nz*.21]});
+    linked.add(b);linked.add(end);
+  }
+
+  // На крышу низкой мастерской ведёт пара: бак и автомат либо ящик и автомат.
+  for(const b of d.blds){
+    if(b.angle||!(b as any).fill||b.h>3.45)continue;
+    let placed=false;
+    if(b.def.style==='garage' && b.seed%3===0){
+      for(const side of SIDES){
+        const a=sideInfo(b,side),yaw=Math.atan2(a.nx,a.nz);
+        const x=a.x+a.nx*.94,z=a.z+a.nz*.94;
+        if(!put('dumpster',x,z,yaw,{off:[a.nx*.82,a.nz*.82]}))continue;
+        b.ascent=[[x,1.5,z],[a.x-a.nx*.72,b.h,a.z-a.nz*.72]];
+        placed=true;break;
+      }
+    }
+    if(placed)continue;
+    for(const side of SIDES){
+      const a=sideInfo(b,side);
+      for(const off of [0,-1.4,1.4]){
+        const x=a.x+a.nx*.68+a.ax*off,z=a.z+a.nz*.68+a.az*off;
+        const yaw=Math.atan2(a.nx,a.nz);
+        const x2=x+a.ax*1.16+a.nx*.36,z2=z+a.az*1.16+a.nz*.36;
+        if(occ.test(x+a.nx*.72-.62,z+a.nz*.72-.62,x+a.nx*.72+.62,z+a.nz*.72+.62,7)
+           ||occ.test(x2-.48,z2-.48,x2+.48,z2+.48,7))continue;
+        if(!put('vend',x,z,yaw,{off:[a.nx*.73,a.nz*.73]}))continue;
+        // Вплотную к автомату, после проверки обеих площадок.
+        const k=b.seed%2?'bin':'crates';
+        out.push({k,x:x2,y:0,z:z2,yaw,v:k==='bin'?1:3});
+        const [sx,sy,sz,mat]=DCOL[k];solid(x2,0,z2,sx,sy,sz,mat);
+        occ.mark(x2-.46,z2-.46,x2+.46,z2+.46,1);
+        b.ascent=[[x2,sy,z2],[x,1.9,z],[x-a.nx*1.4,b.h,z-a.nz*1.4]];
+        placed=true;break;
+      }
+      if(placed)break;
+    }
+    // Если подступы нужны для квеста, используем узкую консоль на боковой стене.
+    if(!placed && b.def.style==='garage'){
+      for(const side of ['E','W','N','S'] as Side[]){
+        const a=sideInfo(b,side),x=a.x+a.nx*.22,z=a.z+a.nz*.22;
+        if(occ.test(x+a.nx-.4,z+a.nz-.4,x+a.nx+.4,z+a.nz+.4,1))continue;
+        const yaw=Math.atan2(a.nx,a.nz);
+        put('acunit',x,z,yaw,{y:.66});
+        d.solids.push({x,y:.63,z,sx:a.ax?1.08:.49,sy:.075,sz:a.ax?.49:1.08,col:0x6c7d7e,vis:'box',surf:'metal'});
+        b.ascent=[[x,1.38,z],[x-a.nx*.94,b.h,z-a.nz*.94]];
+        occ.mark(x-.52,z-.52,x+.52,z+.52,1);
+        break;
+      }
+    }
+  }
+
   // --- улицы: узкий проезд между стенами, столбы у стен, машины по одной стороне ---
   let lastPole: V3 | null = null;
   for (let rr = 0; rr < N; rr++) for (let c = 0; c < N; c++) {
@@ -176,7 +272,20 @@ function dress(d: District, cellAt: (x: number, z: number) => string, clear?: st
     }
     // машина у стены: стороны чередуются, чтобы проезд оставался свободным
     const mySide = ((idx >> 1) & 1) === (nx + nz > 0 ? 1 : 0);
-    if (mySide && r() < 0.73) { const car = pick(CARS); const [x, z] = at(CAR_AT, (r() - 0.5) * 2.5); put('car', x, z, yaw + (r() < 0.5 ? Math.PI : 0), { v: CARS.indexOf(car), col: pick(CAR_COLS), size: [car[1], car[2], car[3], 'metal'] }); }
+    if(!mySide && idx%3!==0){
+      const [x,z]=at(7.86,1.18*Math.sin(idx*1.64));
+      const a=Math.atan2(-nx,-nz);
+      const kind=idx%4===0?'cafe':idx%4===1?'planter':'stall';
+      if(put(kind,x,z,a,{col:pick(CAR_COLS)})){
+        const [u,v]=at(7.45,3.38);
+        put(idx%2?'pot':'bench',u,v,a);
+        const [px,pz]=at(7.18,-3.05);
+        if(idx%2===0 && put('tree',px,pz,a,{v:idx+13,s:.78}))
+          out.push({k:'pit',x:px,y:0,z:pz,yaw:0,v:0});
+        else put('planter',px,pz,a);
+      }
+    }
+    else if (mySide && r() < 0.43) { const car = pick(CARS); const [x, z] = at(CAR_AT, (r() - 0.5) * 2.5); put('car', x, z, yaw + (r() < 0.5 ? Math.PI : 0), { v: CARS.indexOf(car), col: pick(CAR_COLS), size: [car[1], car[2], car[3], 'metal'] }); }
     else if (r() < 0.16) { const [x, z] = at(POLE_AT + 0.1, (r() - 0.5) * 5); put('cone', x, z, 0); const [x2, z2] = at(POLE_AT + 0.4, (r() - 0.5) * 5); put('cone', x2, z2, 0); }
     else if (r() < 0.22) { const [x, z] = at(POLE_AT + 0.25, (r() - 0.5) * 4); put('scooter', x, z, yaw, { col: pick(CAR_COLS) }); }
     // у самой стены: столб с проводами, знак, колонка
@@ -188,7 +297,7 @@ function dress(d: District, cellAt: (x: number, z: number) => string, clear?: st
 
   // --- у стен домов ---
   const WALL_HOUSE = ['pot', 'pot', 'pot', 'planter', 'planter', 'acunit', 'bike', 'bike', 'bin', 'crates', 'bench', 'mailbox', 'scooter', 'pot', 'vend', 'barrel'];
-  const WALL_SHOP = ['stand', 'stand', 'aframe', 'vend', 'vend', 'pot', 'planter', 'crates', 'capsule', 'bike', 'bench', 'bin'];
+  const WALL_SHOP = ['stall', 'stand', 'aframe', 'vend', 'vend', 'pot', 'planter', 'crates', 'capsule', 'bike', 'bench', 'bin'];
   const WALL_GAR = ['tires', 'barrel', 'crates', 'cone', 'bin', 'bike', 'tires'];
   const WALL_WARE = ['crates', 'barrel', 'crates', 'dumpster', 'cone', 'tires', 'pump', 'bin'];
   for (const b of d.blds) {
@@ -199,6 +308,7 @@ function dress(d: District, cellAt: (x: number, z: number) => string, clear?: st
       const ok = HOUSES.filter(([, mw, mh, ml]) => { const sx = W / mw, sz = D / ml, sy = H / mh, k = Math.sqrt(sx * sz); return sx / sz > 0.62 && sx / sz < 1.6 && sy / k > 0.72 && sy / k < 1.38; });
       if (ok.length) { const m = ok[(hr() * ok.length) | 0]; (b as any).kit = [m[0], Math.atan2(si.nx, si.nz), W / m[1], H / m[2], D / m[3]]; for (const fs of plan.sides) for (const bay of fs.bays) for (let fl = 1; fl < bay.f.length; fl++) if (bay.f[fl] === 1) bay.f[fl] = 0; }
     }
+    const begin=d.solids.length;
     if(!(b as any).kit && !b.def.hollow && plan.y0===0) for(const fs of plan.sides){
       const si=sideInfo(b,fs.side);
       const shelf=(t:number,width:number,depth:number,top:number,mat:string)=>{
@@ -228,6 +338,15 @@ function dress(d: District, cellAt: (x: number, z: number) => string, clear?: st
       d.solids.push({ x: (x0 + x1) / 2, y: y - 0.07, z: (z0 + z1) / 2, sx: x1 - x0, sy: 0.14, sz: z1 - z0, g: 'w', vis: 'none', surf: 'stone' });
       const ex = si.x + si.ax * bay.t + si.nx * (dp - 0.04), ez = si.z + si.az * bay.t + si.nz * (dp - 0.04); d.solids.push({ x: ex, y: y + 0.47, z: ez, sx: si.ax ? hw * 2 : 0.08, sy: 0.94, sz: si.az ? hw * 2 : 0.08, g: 'w', vis: 'none', surf: 'metal' });
       for (const sg of [-1, 1]) { const px = si.x + si.ax * (bay.t + sg * (hw - 0.04)) + si.nx * dp / 2, pz = si.z + si.az * (bay.t + sg * (hw - 0.04)) + si.nz * dp / 2; d.solids.push({ x: px, y: y + 0.47, z: pz, sx: si.ax ? 0.08 : dp, sy: 0.94, sz: si.az ? 0.08 : dp, g: 'w', vis: 'none', surf: 'metal' }); } } }
+    if(b.angle){
+      const x=(b.x0+b.x1)/2,z=(b.z0+b.z1)/2,c=Math.cos(b.angle),s=Math.sin(b.angle);
+      // Повернуть с домом все реальные опоры: балконы, перила, карнизы, навесы.
+      for(let i=begin;i<d.solids.length;i++){
+        const o=d.solids[i],u=o.x-x,v=o.z-z;
+        o.x=x+u*c+v*s;o.z=z+v*c-u*s;o.angle=b.angle;
+      }
+      continue;
+    }
     if (b.def.hollow || b.h < 1.5) continue; const pk = <T,>(a: T[]): T => a[(br() * a.length) | 0];
     const list = plan.style === 'shop' || plan.style === 'kiosk' ? WALL_SHOP : plan.style === 'garage' ? WALL_GAR : plan.style === 'ware' || plan.style === 'container' ? WALL_WARE : WALL_HOUSE;
     for (const fs of plan.sides) {
@@ -331,5 +450,24 @@ function dress(d: District, cellAt: (x: number, z: number) => string, clear?: st
     d.ents.push({t:'walker',d:d.def.id,id:'promenade'+d.def.id+'_'+paths.length,
       p:[ox+path[0][0],0,oz+path[0][1]],who:'any',yaw:Math.atan2(path[1][0]-path[0][0],path[1][1]-path[0][1]),o:{t:'walker',k,path}});
     paths.push([x,z]);
+  }
+  // Дворовые животные ходят только по свободным сухим отрезкам.
+  const lanes:number[][]=[];
+  for(let i=0;i<900 && lanes.length<12;i++){
+    const x=ox+12+rnd()*176,z=oz+12+rnd()*176;
+    const horiz=rnd()<.5,len=4+rnd()*3;
+    const ex=x+(horiz?len:0),ez=z+(horiz?0:len);
+    if(lanes.some(([a,b])=>Math.hypot(a-x,b-z)<19))continue;
+    if(!['=',':','.',','].includes(cellAt(x,z))||!['=',':','.',','].includes(cellAt(ex,ez)))continue;
+    if(occ.test(x-.6,z-.6,ex+.6,ez+.6,1))continue;
+    if(d.solids.some(q=>q.y-q.sy/2<1 && q.y+q.sy/2>.1 && q.x+q.sx/2>x-.6 &&
+      q.x-q.sx/2<ex+.6 && q.z+q.sz/2>z-.6 && q.z-q.sz/2<ez+.6))continue;
+    const n=lanes.length,k=['dog','cat2','pigeon','cat3'][n%4];
+    for(let j=0;j<(k==='pigeon'?3:1);j++){
+      const f=j*.21;
+      d.ents.push({t:'animal',id:'lane'+d.def.id+'_'+n+'_'+j,d:d.def.id,who:'any',yaw:0,
+        p:[x+(ex-x)*f,0,z+(ez-z)*f],o:{t:'animal',k,roam:k==='pigeon'?undefined:[ex,ez]}});
+    }
+    lanes.push([x,z]);
   }
 }

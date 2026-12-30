@@ -197,13 +197,21 @@ export class EntViews {
   }
   update(dt: number, time: number, cam: THREE.Vector3, clip: { x0: number; z0: number; x1: number; z1: number; y: number } | null, lightsOn: boolean) {
     const sim = this.sim, f = sim.flags; this.applyWear();
-    // герои
+    // Напарник может обогнать камеру в переулке. Убираем его только с линии взгляда.
+    const occludes=(x:number,y:number,z:number,height:number,radius:number)=>{
+      const h=sim.cur,ax=h.x-cam.x,az=h.z-cam.z,dx=x-cam.x,dz=z-cam.z;
+      const t=(ax*dx+az*dz)/Math.max(.001,ax*ax+az*az);
+      const cross=cam.y+(h.y+(h.who==='cat'?.32:.92)-cam.y)*t-y;
+      return t>-.12 && t<.98 && cross>-.14 && cross<height+.14 &&
+        Math.hypot(dx-t*ax,dz-t*az)<radius+.15*(1-t);
+    };
     for (const [h, rig, p] of [[sim.mira, this.mira, this.mp], [sim.cat, this.cat, this.cp]] as const) {
+      rig.root.visible=h===sim.cur || !occludes(h.x,h.y,h.z,rig.height,h.who==='cat'?.24:.42);
       rig.root.position.set(h.x, h.y, h.z); rig.root.rotation.y = h.yaw; p.state = h.state; p.speed = h.speed; p.ground = h.ground || h.state !== 'move'; p.vy = h.vy; p.carry = !!h.carry; p.act = h.actT; p.time = time; p.sit = h.state === 'sit' || (h.who === 'cat' && h !== sim.cur && h.mode === 'wait' && h.speed < 0.1 && h.ground); p.air=h.air; p.prep=h.prep/(h.speed>3.2?.05:.1);
       const floor=sim.w.support(h.who,h.x,h.z,h.r,h.y,.001,{y:0,box:null,wire:false});
       p.clearance=Math.max(0,h.y-floor.y);
       const shadow=this.contact[h.who];
-      shadow.visible=h.state==='move' && !floor.wire && !floor.box?.gable && p.clearance<2.9 && floor.y>=0;
+      shadow.visible=rig.root.visible && h.state==='move' && !floor.wire && !floor.box?.gable && p.clearance<2.9 && floor.y>=0;
       if(shadow.visible){
         shadow.position.set(h.x,floor.y+(floor.y===0?.027:.006),h.z);
         shadow.rotation.y=h.yaw;
@@ -250,13 +258,8 @@ export class EntViews {
       else if (v.rig) {
         this.actor(v, dt, time, a);
         // Прохожий между камерой и героем продолжает движение за кадром.
-        if(e.t==='walker' && dx*dx+dz*dz<20){
-          const ax=a.x-cam.x,az=a.z-cam.z;
-          const t=(ax*dx+az*dz)/Math.max(.001,ax*ax+az*az);
-          const y=cam.y+(a.y+(a.who==='cat'?.32:.92)-cam.y)*t-r.position.y;
-          if(t>-.08 && t<.98 && y>-.1 && y<1.89 &&
-            Math.hypot(dx-t*ax,dz-t*az)<.39)r.visible=false;
-        }
+        if((e.t==='walker'||e.t==='npc') && dx*dx+dz*dz<20 &&
+          occludes(r.position.x,r.position.y,r.position.z,v.rig.height,.4))r.visible=false;
       }
     }
   }
@@ -293,6 +296,20 @@ export class EntViews {
         }
         if (v.a > 0) { v.a += dt; const t = Math.min(1, v.a / 1.3), back = v.a > 9 && Math.hypot(a.x - v.home[0], a.z - v.home[2]) > 7; p.ground = false; r.position.set(v.home[0] + Math.sin(v.s) * 7 * t, v.home[1] + 5 * t * (2 - t), v.home[2] + Math.cos(v.s) * 7 * t); r.rotation.y = v.s; r.visible = t < 1; if (back) { v.a = 0; p.ground = true; r.position.set(...v.home); } }
       } else if (k === 'duck' || k === 'swan') { if (this.sim.w.groundY(v.home[0], v.home[2]) < 0) { const an = v.t * 0.25 + v.home[0]; r.position.set(v.home[0] + Math.cos(an) * 2.2, -0.5 + Math.sin(v.t * 2) * 0.015, v.home[2] + Math.sin(an) * 2.2); r.rotation.y = -an; } }
+      else if(e.o.roam){
+        const [x,z]=e.o.roam, dog=k==='dog';
+        const tx=v.dir===-1?v.home[0]:x,tz=v.dir===-1?v.home[2]:z;
+        const ux=tx-r.position.x,uz=tz-r.position.z,d=Math.hypot(ux,uz);
+        if(d<.05){v.dir=v.dir===-1?1:-1;v.a=dog?1.5:3.3;}
+        v.a=Math.max(0,v.a-dt);
+        const stop=near||v.a>0;
+        p.sit=!dog&&stop;p.wave=dog&&near;
+        const yaw=near?Math.atan2(hx,hz):Math.atan2(ux,uz);
+        const delta=yaw-r.rotation.y;
+        r.rotation.y+=Math.atan2(Math.sin(delta),Math.cos(delta))*Math.min(1,dt*6);
+        p.speed=stop?0:dog?1.42:.86;
+        if(d>.05 && p.speed){const f=Math.min(1,dt*p.speed/d);r.position.x+=ux*f;r.position.z+=uz*f;}
+      }
       else if (k === 'dog') { p.wave = near; if (near) r.rotation.y = Math.atan2(hx, hz); }
     } else if (e.t === 'pick' && e.o.k === 'duckling') { r.position.y = e.p[1] + (this.sim.w.groundY(e.p[0], e.p[2]) < 0 ? -0.48 - e.p[1] : 0); }
     v.rig!.update(dt, p);

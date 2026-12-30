@@ -164,8 +164,11 @@ export class UI {
     const K = 2, c = document.createElement('canvas'); c.width = 600 * K; c.height = 400 * K; const x = c.getContext('2d')!; x.fillStyle = '#7ec4e6'; x.fillRect(0, 0, c.width, c.height);
     for (const d of this.sim.ds) {
       const p = d.def.pal, ox = d.def.ox * K, oz = d.def.oz * K, cs = CELL * K;
-      for (let r = 0; r < N; r++) for (let q = 0; q < N; q++) { const ch = d.cells[r][q]; if (ch === ' ') continue; x.fillStyle = ch === '~' ? '#6ab8e0' : ch === '=' ? hex(p.road) : ch === ',' ? hex(p.grass) : ch === ':' ? hex(p.plaza) : ch === '_' ? '#e6d3a0' : ch === '#' ? '#b8946a' : hex(p.ground); x.fillRect(ox + q * cs, oz + r * cs, cs + 0.5, cs + 0.5); }
-      for (const b of d.blds) { const i = (b.def.inset ?? 1) * K; const bx = b.x0 * K + i * 0.4, bz = b.z0 * K + i * 0.4, bw = (b.x1 - b.x0) * K - i * 0.8, bh = (b.z1 - b.z0) * K - i * 0.8; x.fillStyle = 'rgba(28,36,64,.22)'; x.fillRect(bx + 3, bz + 3, bw, bh); x.fillStyle = hex(b.def.roofCol ?? p.roof[b.seed % p.roof.length]); x.fillRect(bx, bz, bw, bh); x.strokeStyle = 'rgba(28,36,64,.28)'; x.lineWidth = 2; x.strokeRect(bx, bz, bw, bh); }
+      for (let r = 0; r < N; r++) for (let q = 0; q < N; q++) { const ch = d.cells[r][q]; if (ch === ' ') continue; x.fillStyle = ch === '~' ? '#6ab8e0' : ch === '=' ? '#cfbda7' : ch === ',' ? hex(p.grass) : ch === ':' ? hex(p.plaza) : ch === '_' ? '#e6d3a0' : ch === '#' ? '#b8946a' : hex(p.ground); x.fillRect(ox + q * cs, oz + r * cs, cs + 0.5, cs + 0.5); }
+      for (const b of d.blds) {
+        x.save();
+        if(b.angle){const u=(b.x0+b.x1)*K/2,v=(b.z0+b.z1)*K/2;x.translate(u,v);x.rotate(-b.angle);x.translate(-u,-v);}
+        const i = (b.def.inset ?? 1) * K; const bx = b.x0 * K + i * 0.4, bz = b.z0 * K + i * 0.4, bw = (b.x1 - b.x0) * K - i * 0.8, bh = (b.z1 - b.z0) * K - i * 0.8; x.fillStyle = 'rgba(28,36,64,.22)'; x.fillRect(bx + 3, bz + 3, bw, bh); x.fillStyle = hex(b.def.roofCol ?? p.roof[b.seed % p.roof.length]); x.fillRect(bx, bz, bw, bh); x.strokeStyle = 'rgba(28,36,64,.28)'; x.lineWidth = 2; x.strokeRect(bx, bz, bw, bh);x.restore(); }
     }
     return c;
   }

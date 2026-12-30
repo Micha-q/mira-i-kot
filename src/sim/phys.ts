@@ -4,6 +4,7 @@ import { CELL, N, type District, type Mover, type Who, type Climb, type Wire, ty
 import { evalExpr } from '../world/layout';
 
 export interface Box {
+  frame?: { x:number; z:number; c:number; s:number };
   x0: number; y0: number; z0: number; x1: number; y1: number; z1: number;
   g: 'w' | 'c' | 'm'; when?: string; on: boolean; bounce?: boolean; surf: string;
   gable?: { rh: number; axis: 'x' | 'z' }; narrow: boolean; mv?: MoverState; stamp: number;
@@ -24,6 +25,7 @@ export class World {
     for (const d of ds) {
       for (const s of d.solids) {
         const b: Box = { x0: s.x - s.sx / 2, x1: s.x + s.sx / 2, y0: s.y - s.sy / 2, y1: s.y + s.sy / 2, z0: s.z - s.sz / 2, z1: s.z + s.sz / 2, g: s.g ?? 'w', when: s.when, on: true, bounce: s.bounce, surf: s.surf ?? 'stone', gable: s.gable, narrow: false, stamp: 0 };
+        if(s.angle) b.frame={x:s.x,z:s.z,c:Math.cos(s.angle),s:Math.sin(s.angle)};
         if (s.gable) b.y1 = b.y0 + s.gable.rh;
         b.narrow = b.g === 'c' && Math.min(s.sx, s.sz) < 1.2;
         this.add(b);
@@ -39,7 +41,9 @@ export class World {
   }
   private add(b: Box) {
     this.boxes.push(b); if (b.when) this.conds.push({ when: b.when, o: b });
-    for (let ix = Math.floor(b.x0 / GC); ix <= Math.floor(b.x1 / GC); ix++) for (let iz = Math.floor(b.z0 / GC); iz <= Math.floor(b.z1 / GC); iz++) {
+    // Индексируем охватывающий прямоугольник. Точные проверки идут в осях дома.
+    const m=b.frame, px=m?Math.abs(m.s)*(b.z1-b.z0)/2:0, pz=m?Math.abs(m.s)*(b.x1-b.x0)/2:0;
+    for (let ix = Math.floor((b.x0-px) / GC); ix <= Math.floor((b.x1+px) / GC); ix++) for (let iz = Math.floor((b.z0-pz) / GC); iz <= Math.floor((b.z1+pz) / GC); iz++) {
       const k = key(ix, iz); let l = this.grid.get(k); if (!l) this.grid.set(k, (l = [])); l.push(b);
     }
   }
@@ -84,6 +88,8 @@ export class World {
     for (const m of this.movers) { const b = m.box; if (b.x1 > x - r - 1 && b.x0 < x + r + 1 && b.z1 > z - r - 1 && b.z0 < z + r + 1) out.push(b); }
     return out;
   }
+  static localX(b:Box,x:number,z:number){const m=b.frame;return m?m.x+(x-m.x)*m.c-(z-m.z)*m.s:x;}
+  static localZ(b:Box,x:number,z:number){const m=b.frame;return m?m.z+(x-m.x)*m.s+(z-m.z)*m.c:z;}
   static top(b: Box, x: number, z: number): number {
     if (!b.gable) return b.y1;
     const g = b.gable; const span = g.axis === 'x' ? b.z1 - b.z0 : b.x1 - b.x0; const dd = g.axis === 'x' ? Math.abs(z - (b.z0 + b.z1) / 2) : Math.abs(x - (b.x0 + b.x1) / 2);
@@ -94,8 +100,9 @@ export class World {
     out.y = this.groundY(x, z); out.box = null; out.wire = false; const e = r * 0.5; const lim = feet + up;
     for (const b of this.near(x, z, r)) {
       if (b.g === 'm' || (b.g === 'c' && who !== 'cat')) continue;
-      if (x < b.x0 - e || x > b.x1 + e || z < b.z0 - e || z > b.z1 + e) continue;
-      const t = World.top(b, x, z); if (t <= lim && t > out.y) { out.y = t; out.box = b; }
+      const u=World.localX(b,x,z),v=World.localZ(b,x,z);
+      if (u < b.x0 - e || u > b.x1 + e || v < b.z0 - e || v > b.z1 + e) continue;
+      const t = World.top(b, u, v); if (t <= lim && t > out.y) { out.y = t; out.box = b; }
     }
     if (who === 'cat') for (const w of this.wires) {
       if (!w.on) continue;
@@ -112,13 +119,18 @@ export class World {
     for (let it = 0; it < 2; it++) for (const s of this.near(b.x, b.z, b.r + 0.1)) {
       if (s.g === 'c' || s.gable || (s.g === 'm' && b.who !== 'mira')) continue;
       if (s.y1 <= b.y + up || s.y0 >= b.y + b.h) continue;
-      const cx = Math.max(s.x0, Math.min(s.x1, b.x)), cz = Math.max(s.z0, Math.min(s.z1, b.z)); let dx = b.x - cx, dz = b.z - cz; const d2 = dx * dx + dz * dz;
-      if (d2 >= b.r * b.r) continue;
-      if (d2 > 1e-9) { const d = Math.sqrt(d2), p = b.r - d; dx /= d; dz /= d; b.x += dx * p; b.z += dz * p; }
+      const x=World.localX(s,b.x,b.z),z=World.localZ(s,b.x,b.z);
+      let dx=x-Math.max(s.x0,Math.min(s.x1,x)),dz=z-Math.max(s.z0,Math.min(s.z1,z));
+      const d2=dx*dx+dz*dz;
+      if(d2>=b.r*b.r)continue;
+      let depth=b.r;
+      if(d2>1e-9){const d=Math.sqrt(d2);dx/=d;dz/=d;depth-=d;}
       else {
-        const l = b.x - s.x0, rr = s.x1 - b.x, n = b.z - s.z0, f = s.z1 - b.z; const m = Math.min(l, rr, n, f);
-        if (m === l) { b.x = s.x0 - b.r; dx = -1; dz = 0; } else if (m === rr) { b.x = s.x1 + b.r; dx = 1; dz = 0; } else if (m === n) { b.z = s.z0 - b.r; dx = 0; dz = -1; } else { b.z = s.z1 + b.r; dx = 0; dz = 1; }
+        const l=x-s.x0,rr=s.x1-x,n=z-s.z0,f=s.z1-z,m=Math.min(l,rr,n,f);
+        dx=m===l?-1:m===rr?1:0; dz=dx?0:m===n?-1:1;depth+=m;
       }
+      if(s.frame){const {c,s:q}=s.frame;[dx,dz]=[dx*c+dz*q,dz*c-dx*q];}
+      b.x+=dx*depth;b.z+=dz*depth;
       any = true; if (!b.hit || s.y1 < b.hit.y1) { b.hit = s; b.hnx = dx; b.hnz = dz; }
     }
     return any;
@@ -128,14 +140,16 @@ export class World {
     for (const s of this.near(x, z, r + 0.1)) {
       if (s.g === 'c' || s.gable || (s.g === 'm' && who !== 'mira')) continue;
       if (s.y1 <= y + 0.05 || s.y0 >= y + h) continue;
-      const cx = Math.max(s.x0, Math.min(s.x1, x)), cz = Math.max(s.z0, Math.min(s.z1, z)); if ((x - cx) ** 2 + (z - cz) ** 2 < r * r * 0.9) return false;
+      const u=World.localX(s,x,z),v=World.localZ(s,x,z);
+      const cx=Math.max(s.x0,Math.min(s.x1,u)),cz=Math.max(s.z0,Math.min(s.z1,v));
+      if((u-cx)**2+(v-cz)**2<r*r*.9)return false;
     }
     return true;
   }
   private sup: Support = { y: 0, box: null, wire: false };
   /** Один шаг движения тела: стены, потолок, опора, пружинящие навесы. С любого края, карниза и провода можно сорваться. Возвращает скорость удара о землю (0, если не приземлился). */
   move(b: Body, dt: number): number {
-    const wasG = b.ground; const up = wasG ? (b.who === 'cat' ? 0.4 : 0.45) : 0.22;
+    const wasG = b.ground; const up = wasG ? (b.who === 'cat' ? 0.4 : 0.45) : (b.who==='cat'?.08:.22);
     if (wasG && b.gbox?.mv) { const d = b.gbox.mv.d; b.x += d[0]; b.y += d[1]; b.z += d[2]; }
     b.x += b.vx * dt; b.z += b.vz * dt;
     this.lateral(b, up);
@@ -145,7 +159,8 @@ export class World {
       const e = b.r * 0.5;
       for (const s of this.near(b.x, b.z, b.r)) {
         if (s.g !== 'w' || s.gable) continue;
-        if (b.x < s.x0 - e || b.x > s.x1 + e || b.z < s.z0 - e || b.z > s.z1 + e) continue;
+        const x=World.localX(s,b.x,b.z),z=World.localZ(s,b.x,b.z);
+        if (x < s.x0 - e || x > s.x1 + e || z < s.z0 - e || z > s.z1 + e) continue;
         if (s.y0 >= b.y + b.h - 0.05 && s.y0 <= ny + b.h) { ny = s.y0 - b.h; b.vy = 0; }
       }
     }

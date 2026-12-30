@@ -10,7 +10,7 @@ export const CELL = 10;
 export const N = 20;
 export const DSIZE = CELL * N;
 
-export interface Opening { side: Side; off?: number; w?: number; open?: string; y?: number; hole?: boolean }
+export interface Opening { side: Side; off?: number; w?: number; open?: string; y?: number; hole?: boolean; clearance?: number }
 export interface BDef {
   h: number;
   /** Пустотелое здание: true — на всю высоту, число — высота комнаты, выше сплошной блок. */
@@ -43,8 +43,9 @@ export interface DDef {
 export interface Bay { t: number; w: number; kind: 'win' | 'door' | 'shop' | 'garage' | 'none'; f: number[] }
 export interface FacadeSide { side: Side; len: number; bays: Bay[]; open: boolean }
 export interface Plan { style: string; roof: string; nf: number; fh: number; y0: number; sides: FacadeSide[]; doorSide: Side; sign: number; filler?: boolean }
-export interface Bld { name?: string; d: number; x0: number; z0: number; x1: number; z1: number; h: number; def: BDef; seed: number; plan?: Plan }
+export interface Bld { angle?: number; ascent?: V3[]; name?: string; d: number; x0: number; z0: number; x1: number; z1: number; h: number; def: BDef; seed: number; plan?: Plan }
 export interface Solid {
+  angle?: number;
   x: number; y: number; z: number; sx: number; sy: number; sz: number;
   /** w — для всех, c — опора только для кота, m — преграда только для Миры. */
   g?: 'w' | 'c' | 'm';

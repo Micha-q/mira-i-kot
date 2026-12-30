@@ -1,10 +1,10 @@
-// Земля районов: асфальт с разметкой, тротуары с бордюром, дворы, газоны, площади, вода.
+// Земля районов: мощёные переулки, тротуары с бордюром, дворы, газоны, площади, вода.
 import { CELL, N, type District } from '../world/defs';
-import { EDGE_LINE, KERB } from '../world/dress';
+import { KERB } from '../world/dress';
 import { rng } from '../world/layout';
 import { GB, mix, shade } from './gb';
 
-const WALK = 0xbab9b6, CURB = 0xe6e6ea, LINE = 0xf4f1e8;
+const WALK = 0xcbbfab, CURB = 0xe4d9bf, LINE = 0xf4f1e8;
 export function drawGround(g: GB, d: District, cellAt: (x: number, z: number) => string, fills: Set<number>): GB {
   const { ox, oz, pal } = d.def; const water = new GB(); const r = rng(d.def.seed * 7919 + 13);
   const cell = (c: number, rr: number) => (c >= 0 && rr >= 0 && c < N && rr < N ? d.cells[rr][c] : cellAt(ox + c * CELL + 5, oz + rr * CELL + 5));
@@ -19,7 +19,8 @@ export function drawGround(g: GB, d: District, cellAt: (x: number, z: number) =>
     // набережная
     for (const [o, a, b] of [[L, [x, z + CELL], [x, z]], [R, [x + CELL, z], [x + CELL, z + CELL]], [U, [x, z], [x + CELL, z]], [D, [x + CELL, z + CELL], [x, z + CELL]]] as [string, number[], number[]][]) if (wet(o)) g.quad([b[0], -1.7, b[1]], [a[0], -1.7, a[1]], [a[0], 0, a[1]], [b[0], 0, b[1]], 0xb9b2a4, 0.5, 0.5, 1, 1);
     if (ch === '=') {
-      g.flat(x, z, x + CELL, z + CELL, 0, shade(asphalt, j));
+      const stone=mix(pal.plaza,0x878694,.48);
+      pav(x,z,x+CELL,z+CELL,.008,shade(stone,j),1.26);
       const sU = U !== '=' && !wet(U), sD = D !== '=' && !wet(D), sL = L !== '=' && !wet(L), sR = R !== '=' && !wet(R); const SW = KERB, Y = 0.022;
       if (sU) { pav(x, z, x + CELL, z + SW, Y, WALK, 1.6); g.box(x, 0, z + SW, x + CELL, 0.06, z + SW + 0.2, CURB, { ao: 0.2, noBot: true }); }
       if (sD) { pav(x, z + CELL - SW, x + CELL, z + CELL, Y, WALK, 1.6); g.box(x, 0, z + CELL - SW - 0.2, x + CELL, 0.06, z + CELL - SW, CURB, { ao: 0.2, noBot: true }); }
@@ -27,19 +28,25 @@ export function drawGround(g: GB, d: District, cellAt: (x: number, z: number) =>
       if (sL) { pav(x, z + (sU ? SW : 0), x + SW, z + CELL - (sD ? SW : 0), Y, WALK, 1.6); g.box(x + SW, 0, za, x + SW + 0.2, 0.06, zb, CURB, { ao: 0.2, noBot: true }); }
       if (sR) { pav(x + CELL - SW, z + (sU ? SW : 0), x + CELL, z + CELL - (sD ? SW : 0), Y, WALK, 1.6); g.box(x + CELL - SW - 0.2, 0, za, x + CELL - SW, 0.06, zb, CURB, { ao: 0.2, noBot: true }); }
       for (const [dc, dr] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { if (!road(c + dc, rr) || !road(c, rr + dr) || road(c + dc, rr + dr) || wet(cell(c + dc, rr + dr))) continue; const x0 = dc < 0 ? x : x + CELL - SW, z0 = dr < 0 ? z : z + CELL - SW; pav(x0, z0, x0 + SW, z0 + SW, Y, WALK); g.box(x0 - (dc > 0 ? 0.2 : 0), 0, z0 - (dr > 0 ? 0.2 : 0), x0 + SW + (dc < 0 ? 0.2 : 0), 0.06, z0 + SW + (dr < 0 ? 0.2 : 0), CURB, { ao: 0.2, noBot: true, noTop: false }); pav(x0, z0, x0 + SW, z0 + SW, 0.062, WALK); }
-      // разметка на прямых участках
-      const rL = L === '=', rR = R === '=', rU = U === '=', rD = D === '='; let nx = 0, nz = 0; if (rL && rR && rU !== rD) nz = rU ? 1 : -1; else if (rU && rD && rL !== rR) nx = rL ? 1 : -1;
-      if (nx || nz) {
-        const M = 0.024; const cx = x + 5, cz = z + 5; const tx = Math.abs(nz), tz = Math.abs(nx);
-        // прямоугольник: s — вдоль улицы от центра клетки, e — расстояние от внешнего края
-        const m = (s0: number, s1: number, e0: number, e1: number, col = LINE) => { const ax = cx + nx * (5 - e0) + tx * s0, az = cz + nz * (5 - e0) + tz * s0, bx = cx + nx * (5 - e1) + tx * s1, bz = cz + nz * (5 - e1) + tz * s1; g.flat(Math.min(ax, bx), Math.min(az, bz), Math.max(ax, bx), Math.max(az, bz), M, col); };
-        const straight = (cc: number, r2: number) => { if (!road(cc, r2)) return false; const a = road(cc - 1, r2), b = road(cc + 1, r2), u = road(cc, r2 - 1), dd = road(cc, r2 + 1); return (a && b && u !== dd) || (u && dd && a !== b); };
-        const endA = !straight(c - tx, rr - tz), endB = !straight(c + tx, rr + tz);
-        // белая линия у стены и переход у перекрёстка
-        m(endA ? -1.2 : -5, endB ? 1.2 : 5, EDGE_LINE, EDGE_LINE + 0.12);
-        for (const [end, sgn] of [[endA, -1], [endB, 1]] as [boolean, number][]) if (end) { for (let e = KERB + 0.45; e < 9.9; e += 0.95) m(Math.min(sgn * 1.6, sgn * 4.4), Math.max(sgn * 1.6, sgn * 4.4), e, Math.min(10, e + 0.5)); if (nx + nz > 0) m(Math.min(sgn * 0.8, sgn * 1.1), Math.max(sgn * 0.8, sgn * 1.1), EDGE_LINE + 0.12, 10); }
-        if (cr() < 0.16) { const s = (cr() - 0.5) * 6, e = 9.2; const px = cx + nx * (5 - e) + tx * s, pz = cz + nz * (5 - e) + tz * s; g.disc(px, M, pz, 0.38, 0x596070, 12); g.disc(px, M + 0.004, pz, 0.3, 0x6c7384, 10); }
-        if (cr() < 0.3) { const s = (cr() - 0.5) * 7, e = 8 + cr() * 1.6; const px = cx + nx * (5 - e) + tx * s, pz = cz + nz * (5 - e) + tz * s; g.flat(px - 0.8 - cr(), pz - 0.5 - cr() * 0.6, px + 0.8 + cr(), pz + 0.5 + cr() * 0.6, 0.012, shade(asphalt, 0.93)); }
+      // Лента тёплой брусчатки, непрерывная на стыках. Изгиб общий для обеих половин улицы.
+      const horiz=L==='='&&R==='='&&(U==='=')!==(D==='=');
+      const vert=U==='='&&D==='='&&(L==='=')!==(R==='=');
+      if(horiz||vert){
+        const positive=horiz?U==='=':L==='=',edge=horiz?(positive?z:z+10):(positive?x:x+10);
+        const at=(t:number,w:number)=>{
+          const u=(horiz?x:z)+t;
+          const v=edge+.91*Math.sin(u*.143)+.36*Math.sin(u*.27)+w;
+          return horiz?[u,.016,v]:[v,.016,u];
+        };
+        for(let i=0;i<10;i++) for(const [a,b,col] of [[-1.52,-1.36,0xe0cba7],[-1.35,1.35,0xb99e84],[1.36,1.52,0xe0cba7]]){
+          const A=at(i,a),B=at(i,b),C=at(i+1,b),D=at(i+1,a);
+          const vs=horiz?[A,B,C,D]:[D,C,B,A];
+          // Одна половина рисует обе кромки, вторая остаётся под ними.
+          if(positive)g.quad(vs[0],vs[1],vs[2],vs[3],shade(col,.95+(i%3)*.026));
+        }
+        if(positive && (c+rr)%3===0){
+          const [u,,v]=at(5,1.93);g.disc(u,.019,v,.31,0x565658,12);g.disc(u,.021,v,.25,0x73747a,12);
+        }
       }
       continue;
     }

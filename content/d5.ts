@@ -81,6 +81,7 @@ export const d5: DDef = {
     { t: 'lift', id: 'ctgearlift', at: [TX - 6, TZ - 6], y0: 5, y1: 15.75, when: 'ctgear', loop: true, ride: 'cat', s: [2.8, 0.25, 2.8], look: 'gear', speed: 2.2 },
     { t: 'climb', at: [TX - 5.4, TZ + 5.4], y0: 10, y1: 16, face: 'W' },
     { t: 'mark', id: 'cttop', at: [TX + 2, TZ, 16] },
+    { t:'box', at:[TX-1.34,TZ-1.12,16],s:[1.25,1.08,1.03],vis:'crate',col:0x93613c },
     { t: 'box', at: [TX, TZ - 2, 17.9], s: [6, 0.3, 0.7], g: 'c', col: 0x6a5a48 },
     { t: 'latch', id: 'ctbell', at: [TX, TZ - 2, 18.2], y: 0.4, look: 'bell', icon: '🔔', when: 'o12.on|o12.done' },
     { t: 'prop', k: 'gear', at: [TX + 4, TZ - 2, 10], yaw: 0 }, { t: 'prop', k: 'gear', at: [TX - 3, TZ + 4, 5], yaw: 1 }, { t: 'prop', k: 'bell', at: [TX, TZ - 2, 19.5] },
@@ -94,16 +95,17 @@ export const d5: DDef = {
     // --- П18: вишнёвое варенье ---
     { t: 'npc', id: 'jamgirl', k: 'kid', at: 'e', giver: 'p18' },
     { t: 'npc', id: 'granjam', k: 'gran', on: 'K', off: [3, 3] },
-    { t: 'steps', at: [40.2, 180], hs: [1.6, 3.2], dir: 'W' },
+    { t: 'steps', at: [41.4, 180], hs: [1.2, 2.4, 3.6], dir: 'W' },
     ...props('table', [[27, 177, 0, 4.8]]), ...props('plant', [[23, 173, 0, 4.8], [36, 187, 0, 4.8]]),
     // --- П19: экскурсия по крышам ---
     { t: 'npc', id: 'tourist', k: 'woman', at: 'g', off: [8, -6], giver: 'p19', when: 'o10.done' },
-    { t: 'steps', at: [40.2, 30], hs: [1.7, 3.4], dir: 'W' }, { t: 'wire', from: 'A', to: 'B' },
+    { t: 'steps', at: [41.4, 30], hs: [1.24, 2.5, 3.76], dir: 'W' }, { t: 'wire', from: 'A', to: 'B' },
     { t: 'ladder', on: 'C', side: 'E', off: 0 }, { t: 'ivy', on: 'C', side: 'S', off: 0 },
     { t: 'mark', id: 'p19m1', on: 'A' }, { t: 'mark', id: 'p19m2', on: 'C' }, { t: 'mark', id: 'p19m3', on: 'D', off: [0, -4] }, { t: 'mark', id: 'p19m4', at: [124, 65, 7] }, { t: 'mark', id: 'p19m5', on: 'F', off: [0, 5] },
     // --- П20: фонари всей улицы ---
     { t: 'npc', id: 'lamplighter', k: 'gramps', at: 'k', giver: 'p20' },
     { t: 'hold', id: 'p20gas', at: [44, 166], look: 'valve', icon: '🔥', when: 'p20.on' },
+    {t:'box',at:[45,184,4.43],s:[13.04,.37,.37],col:0x487b78,vis:'conduit',surf:'metal'},
     { t: 'ivy', on: 'L', side: 'S', off: 0 }, { t: 'pipe', on: 'L', side: 'E', off: 0 },
     ...props('pole', [[60, 165], [80, 165], [100, 165], [120, 165]]),
     { t: 'wire', a: [60, 171.9, 6], b: [60, 165, 3.4], kind: 'rope' }, { t: 'wire', a: [60, 165, 3.4], b: [80, 165, 3.4], kind: 'rope' }, { t: 'wire', a: [80, 165, 3.4], b: [100, 165, 3.4], kind: 'rope' }, { t: 'wire', a: [100, 165, 3.4], b: [120, 165, 3.4], kind: 'rope' },

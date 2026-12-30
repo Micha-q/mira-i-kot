@@ -25,7 +25,7 @@ export function playO3(b: Bot) {
   const s = b.sim;
   must(b.navTo('mira', 'mama_o3', 1.6), 'к маме на рынок'); b.act('mira'); must(s.qs.o3 === 1, 'мама попросила хлеб');
   must(b.navTo('mira', 'cart1', 1.6), 'к тележке'); b.act('mira'); must(b.flag('cart1'), 'тележка'); b.idle(8);
-  must(b.nav('cat', 219.6, 56.6, 0.3), 'к тележке кот'); must(b.hop('cat', 220.2, 55, 1.2), 'на тележку'); must(b.hop('cat', 222.6, 55, 3), 'на прилавок');
+  must(b.nav('cat', 219.6, 56.6, 0.3), 'к тележке кот'); must(b.hop('cat', 220.2, 55, 1.2), 'на тележку'); must(b.hop('cat',220.93,53.8,2.07),'на откидной столик'); must(b.hop('cat', 222.6, 55, 3), 'на прилавок');
   must(b.walk('cat', 238, 55), 'край Q'); must(b.walk('cat', 252.5, 55, { tol: 0.25 }), 'верёвка Q-R'); must(b.walk('cat', 260, 58), 'край R'); must(b.walk('cat', 260, 72.5, { tol: 0.25 }), 'верёвка R-X');
   must(b.walk('cat', 262.3, 75, { tol: 0.5 }), 'к хлебу'); b.act('cat'); must(b.flag('bread_down'), 'хлеб сбит');
   b.walk('cat', 270.5, 75, { time: 4 }); b.idle(1);
@@ -67,7 +67,7 @@ export function playO6(b: Bot) {
 export function playO7(b: Bot) {
   const s = b.sim;
   must(b.navTo('mira', 'papa_o7', 1.6), 'к папе у колеса'); b.act('mira'); must(s.qs.o7 === 1, 'папа');
-  must(b.nav('cat', 529.7, 100, 0.3), 'к ящику'); must(b.hop('cat', 530.7, 100, 1), 'на ящик'); must(b.hop('cat', 532.4, 100, 2.8), 'на киоск'); b.act('cat'); must(b.flag('gear1_down'), 'шестерёнка сбита');
+  must(b.nav('cat', 529.7, 100, 0.3), 'к ящику'); must(b.hop('cat', 530.7, 100, 1), 'на ящик'); must(b.hop('cat',531.22,98.95,1.94),'на второй ящик'); must(b.hop('cat', 532.4, 100, 2.8), 'на киоск'); b.act('cat'); must(b.flag('gear1_down'), 'шестерёнка сбита');
   must(b.nav('mira', s.items.gear1.x, s.items.gear1.z + 0.8, 0.5), 'к шестерёнке'); b.act('mira'); must(s.mira.carry === 'gear1', 'взята');
   must(b.navTo('mira', 'wheelgear', 1.0), 'к колесу'); b.act('mira'); must(b.flag('wheelgear'), 'вставлена');
   b.walk('cat', 532.4, 102, { time: 2 }); b.idle(1);
@@ -92,7 +92,7 @@ export function playO9(b: Bot) {
   must(b.walk('cat', 530.5, 235, { tol: 0.3 }), 'по мосту ' + s.cat.y); must(b.walk('cat', 533, 235, { tol: 0.4, time: 5 }), 'в лаз склада'); b.idle(1.5); must(s.cat.y < 0.1, 'Мрак на складе');
   must(b.navTo('cat', 'whdoor', 0.8), 'к засову'); b.act('cat'); must(b.flag('whdoor'), 'дверь склада'); b.stay('cat', false); b.stay('mira', false);
   must(b.navTo('mira', 'wcrate', 1.7), 'к ящику'); b.act('mira'); must(b.flag('wcrate'), 'ящик'); b.idle(11);
-  must(b.nav('cat', 563.9, 241, 0.3), 'к ящику кот'); must(b.hop('cat', 565.2, 241, 1.2), 'на ящик'); must(b.hop('cat', 566.7, 241, 3.6), 'на полку'); b.act('cat'); must(b.flag('whpower'), 'рубильник');
+  must(b.nav('cat', 563.9, 241, 0.3), 'к ящику кот'); must(b.hop('cat', 565.2, 241, 1.2), 'на ящик'); must(b.hop('cat',565.94,239.62,2.35),'на высокую тару'); must(b.hop('cat', 566.7, 241, 3.6), 'на полку'); b.act('cat'); must(b.flag('whpower'), 'рубильник');
   must(b.navTo('mira', 'beacon', 1.0), 'к маяку'); b.act('mira'); must(s.qs.o9 === -1 && b.flag('open5'), 'О9 пройдено');
 }
 export function playO10(b: Bot) {
@@ -131,7 +131,7 @@ export function playO12(b: Bot) {
   must(b.walk('cat', 288, 334, { tol: 0.4, time: 3 }), 'на 3 этаж'); b.stay('cat');
   must(b.walk('mira', 283.9, 345.4, { tol: 0.2 }), 'к лестнице 3'); must(b.climb('mira', -1, 0, 16), 'на 3 этаж Мира');
   must(b.walk('mira', 291, 341.5), 'к метке'); must(b.walk('cat', 292, 339), 'кот к метке'); must(s.qs.o12 === 4, 'встретились ' + s.qs.o12);
-  must(b.walk('cat', 290, 339.2, { tol: 0.3 }), 'под балку'); must(b.hop('cat', 290, 338, 18.2), 'на балку'); b.act('cat'); must(b.flag('lights') && s.tod === 'festival', 'финал');
+  must(b.walk('cat', 290, 339.2, { tol: 0.3 }), 'под балку'); must(b.hop('cat',288.66,338.88,17.08),'на сундук'); must(b.hop('cat', 290, 338, 18.2), 'на балку'); b.act('cat'); must(b.flag('lights') && s.tod === 'festival', 'финал');
   must(s.mira.y < 0.1 && s.cat.y < 0.1 && s.mira.mode === 'follow', 'после сценки герои на площади');
   must(b.navTo('mira', 'mama_o12', 1.6), 'к маме на площадь'); b.act('mira'); must(s.qs.o12 === -1, 'О12 пройдено');
 }

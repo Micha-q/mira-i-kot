@@ -113,6 +113,7 @@ export function streetSurface(d:District,base:T.MeshLambertMaterial){
   };
   for(const b of d.blds){
     ctx.save();ctx.shadowColor='rgba(0,0,0,.65)';ctx.shadowBlur=6;ctx.fillStyle='#c7c7c7';
+    if(b.angle){const u=(b.x0+b.x1)/2,v=(b.z0+b.z1)/2;ctx.translate(u,v);ctx.rotate(-b.angle);ctx.translate(-u,-v);}
     ctx.fillRect(b.x0+.1,b.z0+.1,b.x1-b.x0-.2,b.z1-b.z0-.2);ctx.restore();
   }
   const carShade=(x:number,z:number,yaw:number,w:number,l:number)=>{
@@ -150,6 +151,15 @@ export function streetSurface(d:District,base:T.MeshLambertMaterial){
         float cloud=texture2D(paper,street*.036).g;
         float lawn=smoothstep(.025,.13,diffuseColor.g-max(diffuseColor.b,diffuseColor.r));
         vec3 mineral=diffuseColor.rgb*(.76+.29*ink.r+.18*ink.g);
+        // Перевязка камней в полплитки. На удалении швы плавно исчезают.
+        vec2 block=street*vec2(1.78,3.4);
+        float footprint=max(fwidth(block.x),fwidth(block.y));
+        block.x+=.5*mod(floor(block.y),2.);
+        vec2 border=abs(fract(block)-.5)*vec2(1.,.54);
+        float stoneEdge=max(border.x-.47,border.y-.245);
+        float line=smoothstep(-.016,.023,stoneEdge);
+        float tone=fract(dot(floor(block),vec2(.618,.387)));
+        mineral*=1.+(.085*(tone-.5)-.23*line)*(1.-smoothstep(.08,.32,footprint));
         vec3 grass=mix(vec3(.064,.205,.11),vec3(.36,.58,.158),clamp(ink.g*.74+cloud*.73-.21,0.,1.))*(.74+ink.b*.52);
         diffuseColor.rgb=mix(mineral,grass,lawn)*mix(vec3(.30,.38,.49),vec3(1.),ao);
       `);

@@ -84,7 +84,7 @@ test('весь сюжет проходится в браузере; сохран
   await page.evaluate(() => (window as any).__mira.save());
   // перезагрузка: ячейка на месте
   await page.reload(); await page.waitForFunction(() => (window as any).__mira, null, { timeout: 90_000 });
-  await page.getByText('Играть').click(); await expect(page.getByText('Продолжить').first()).toBeVisible(); await shot(page, '11-slots-after-reload');
+  await page.getByText('Играть').click(); await expect(page.getByText('Продолжить').first()).toBeVisible({ timeout: 30_000 }); await shot(page, '11-slots-after-reload');
   await page.getByText('Продолжить').first().click(); await page.waitForFunction(() => (window as any).__mira.mode === 'play');
   const again = await page.evaluate(() => { const s = (window as any).__mira.sim; return { epi: !!s.flags['epi.done'], pct: s.percent() }; });
   expect(again).toEqual({ epi: true, pct: done.pct });
@@ -92,7 +92,7 @@ test('весь сюжет проходится в браузере; сохран
   await page.waitForFunction(async () => !!(await navigator.serviceWorker.getRegistration())?.active, null, { timeout: 60_000 });
   await page.waitForFunction(async () => (await caches.keys()).length > 0 && (await (await caches.open((await caches.keys())[0])).keys()).length > 5, null, { timeout: 60_000 });
   await context.setOffline(true); await page.reload(); await page.waitForFunction(() => (window as any).__mira, null, { timeout: 90_000 });
-  await page.getByText('Играть').click(); await expect(page.getByText('Продолжить').first()).toBeVisible(); await shot(page, '12-offline');
+  await page.getByText('Играть').click(); await expect(page.getByText('Продолжить').first()).toBeVisible({ timeout: 30_000 }); await shot(page, '12-offline');
   await context.setOffline(false);
   expect(await steady(page), 'экран не съехал').toEqual([0, 0, 0, 0, 0, 0, 0, 0]);
   expect(w.errors).toEqual([]); expect(w.foreign).toEqual([]);

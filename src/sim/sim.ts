@@ -277,7 +277,7 @@ export class Sim {
   }
   private fall(h: Hero, dt: number) {
     const wasG = h.ground; if (wasG) h.fallTop = h.y; else { h.air += dt; if (h.y > h.fallTop) h.fallTop = h.y; }
-    const imp = this.w.move(h, dt, h.jumpT <= 0);
+    const imp = this.w.move(h, dt);
     if (imp !== 0) {
       if (h.who === 'cat' && h.air > 0.12) this.pounceAt = this.time;
       h.jmp = false; const drop = h.fallTop - h.y; h.air = 0; if (drop > 1.5) h.nc = 0.9;
@@ -350,7 +350,7 @@ export class Sim {
     for (const bl of this.balls) {
       const b = bl.b;
       for (const h of [a, o]) { const dx = b.x - h.x, dz = b.z - h.z, d = Math.hypot(dx, dz); if (d < h.r + 0.3 && Math.abs(h.y - b.y) < 0.8 && h.speed > 0.5) { b.vx = (dx / (d || 1)) * (h.speed * 1.6 + 2); b.vz = (dz / (d || 1)) * (h.speed * 1.6 + 2); b.vy = 3; b.ground = false; this.ev({ t: 'sfx', id: 'kick' }); } }
-      if (Math.abs(b.vx) + Math.abs(b.vz) + Math.abs(b.vy) > 0.05 || !b.ground) { const px = b.x, pz = b.z; this.w.move(b, dt, false); if (b.hit) { if (Math.abs(b.hnx) > 0.5) b.vx = -b.vx * 0.5; if (Math.abs(b.hnz) > 0.5) b.vz = -b.vz * 0.5; } const k = b.ground ? 1 - dt * 1.2 : 1; b.vx *= k; b.vz *= k; if (b.y < -0.3) { b.x = bl.e.p[0]; b.y = bl.e.p[1]; b.z = bl.e.p[2]; b.vx = b.vy = b.vz = 0; } void px; void pz; }
+      if (Math.abs(b.vx) + Math.abs(b.vz) + Math.abs(b.vy) > 0.05 || !b.ground) { const px = b.x, pz = b.z; this.w.move(b, dt); if (b.hit) { if (Math.abs(b.hnx) > 0.5) b.vx = -b.vx * 0.5; if (Math.abs(b.hnz) > 0.5) b.vz = -b.vz * 0.5; } const k = b.ground ? 1 - dt * 1.2 : 1; b.vx *= k; b.vz *= k; if (b.y < -0.3) { b.x = bl.e.p[0]; b.y = bl.e.p[1]; b.z = bl.e.p[2]; b.vx = b.vy = b.vz = 0; } void px; void pz; }
     }
     if (++this.tick8 % 8 === 0) {
       this.slow(a); this.slow(o);

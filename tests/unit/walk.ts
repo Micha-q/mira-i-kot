@@ -38,7 +38,7 @@ export function playO3(b: Bot) {
 export function playO4(b: Bot) {
   const s = b.sim;
   must(b.navTo('mira', 'baker', 1.6), 'к пекарю'); b.act('mira'); must(s.qs.o4 === 1, 'пекарь');
-  must(b.nav('cat', 249.2, 30, 0.3), 'к лазу пекарни'); must(b.walk('cat', 246.5, 30, { tol: 0.3 }), 'в лаз'); must(b.walk('cat', 245.6, 27.6, { tol: 0.5 }), 'к заслонке'); b.act('cat'); must(b.flag('damper'), 'заслонка');
+  must(b.nav('cat', 249.2, 30, 0.3), 'к лазу пекарни'); must(b.walk('cat', 246.5, 30, { tol: 0.3 }), 'в лаз'); must(b.walk('cat', 244.2, 27.3, { tol: 0.5 }), 'к заслонке'); b.act('cat'); must(b.flag('damper'), 'заслонка'); must(b.walk('cat', 246.5, 30, { tol: 0.3 }), 'обратно к лазу'); must(b.walk('cat', 249.2, 30, { tol: 0.4 }), 'из лаза');
   must(b.navTo('mira', 'bellows', 1.0), 'к мехам'); b.act('mira'); b.idle(0.3); must(s.qs.o4 === -1, 'О4 пройдено');
   b.walk('mira', s.mira.x - 1, s.mira.z, { time: 1 });
 }

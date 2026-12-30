@@ -133,18 +133,12 @@ export class World {
     return true;
   }
   private sup: Support = { y: 0, box: null, wire: false };
-  /** Один шаг движения тела: стены, потолок, опора, пружинящие навесы. Возвращает скорость удара о землю (0, если не приземлился). */
-  move(b: Body, dt: number, guard: boolean): number {
+  /** Один шаг движения тела: стены, потолок, опора, пружинящие навесы. С любого края, карниза и провода можно сорваться. Возвращает скорость удара о землю (0, если не приземлился). */
+  move(b: Body, dt: number): number {
     const wasG = b.ground; const up = wasG ? (b.who === 'cat' ? 0.4 : 0.45) : 0.22;
     if (wasG && b.gbox?.mv) { const d = b.gbox.mv.d; b.x += d[0]; b.y += d[1]; b.z += d[2]; }
-    const ox = b.x, oz = b.z;
     b.x += b.vx * dt; b.z += b.vz * dt;
     this.lateral(b, up);
-    if (guard && wasG && (b.gwire || b.gbox?.narrow)) { // на узком карнизе и проводе не даём шагнуть в пустоту
-      if (this.support(b.who, b.x, b.z, b.r, b.y, up, this.sup).y < b.y - 0.5) {
-        if (this.support(b.who, b.x, oz, b.r, b.y, up, this.sup).y >= b.y - 0.5) b.z = oz; else if (this.support(b.who, ox, b.z, b.r, b.y, up, this.sup).y >= b.y - 0.5) b.x = ox; else { b.x = ox; b.z = oz; }
-      }
-    }
     b.vy -= G * dt; const lim = b.who === 'mira' ? -7.5 : -24; if (b.vy < lim) b.vy = lim;
     let ny = b.y + b.vy * dt;
     if (b.vy > 0) {

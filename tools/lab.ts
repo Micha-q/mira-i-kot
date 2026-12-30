@@ -5,6 +5,9 @@ import { GB } from '../src/gfx/gb';
 import { drawCar } from '../src/gfx/cars';
 import { CARS, CAR_COLS } from '../src/world/dress';
 import { animalRig, miraRig, mrakRig, npcRig, type Pose, type Rig } from '../src/gfx/actors';
+import { loadChars } from '../src/gfx/chars';
+import { KIT, KitBatch, loadKit } from '../src/gfx/kit';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
 const q = new URLSearchParams(location.search); const show = q.get('show') ?? 'cars'; const num = (k: string, d: number) => (q.has(k) ? +q.get(k)! : d);
 const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(innerWidth, innerHeight); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.outputColorSpace = THREE.SRGBColorSpace; document.body.appendChild(r.domElement);
@@ -19,13 +22,33 @@ const rigs: { rig: Rig; pose: Pose }[] = [];
 const pose = (state: string, speed = 0, extra: Partial<Pose> = {}): Pose => ({ state, speed, ground: true, vy: 0, carry: false, act: 0, time: 0, ...extra });
 const add = (rig: Rig, x: number, z: number, yaw: number, p: Pose) => { rig.root.position.set(x, 0, z); rig.root.rotation.y = yaw; rig.root.traverse((o) => { o.castShadow = true; }); scene.add(rig.root); rigs.push({ rig, pose: p }); };
 let target = new THREE.Vector3(0, 0.8, 0), dist = 9;
-if (show === 'cars') {
+let pending = 0;
+if (!q.has('old')) await loadChars('/mira-i-kot/');
+if (show === 'glb') {
+  const files = (q.get('files') ?? '').split(','); const cols = num('cols', files.length); const gap = num('gap', 1.1); pending = files.length; const info: string[] = [];
+  files.forEach((f, i) => new GLTFLoader().load('tmp/' + (f.includes('.') ? f : f + '.glb'), async (gl) => { const o = gl.scene; const bb = new THREE.Box3().setFromObject(o); const sz = bb.getSize(new THREE.Vector3()); const k = (q.has('len') ? 1 / Math.max(sz.x, sz.z) : 1 / sz.y) * num('h', 1); if (q.has('raw')) { o.scale.setScalar(1); } else o.scale.setScalar(k); const c = bb.getCenter(new THREE.Vector3());
+    if (q.has('raw')) o.position.set((i % cols - (cols - 1) / 2) * gap, 0, -Math.floor(i / cols) * gap * 1.4); else o.position.set((i % cols - (cols - 1) / 2) * gap - c.x * k, -bb.min.y * k, -Math.floor(i / cols) * gap * 1.4 - c.z * k); const hold = new THREE.Group(); hold.add(o); hold.rotation.y = 0; scene.add(hold); o.traverse((m: any) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
+    if (q.has('anims')) { const ag = await new GLTFLoader().loadAsync('tmp/' + q.get('anims') + '.glb'); gl.animations = ag.animations; const hip = o.getObjectByName('Hips')!; const sh = ag.scene.getObjectByName('Hips')!; const kk = hip.position.y / sh.position.y; for (const a of gl.animations) for (const t of a.tracks) if (t.name.endsWith('.position')) for (let n = 0; n < t.values.length; n++) t.values[n] *= kk; }
+    if (q.has('clip')) { const a = gl.animations.find((x) => x.name === q.get('clip')) ?? gl.animations[+q.get('clip')!]; if (a) { const mx = new THREE.AnimationMixer(o); mx.clipAction(a).play(); mx.setTime(num('t', 0.3) + i * num('dt', 0)); o.traverse((m: any) => { if (m.isSkinnedMesh) m.frustumCulled = false; }); } }
+    info.push(f + ' ' + sz.toArray().map((v) => v.toFixed(2)).join('x') + ' anims:' + gl.animations.map((a) => a.name).join('/')); (window as any).__info = info; pending--; }));
+  dist = 4; target.set(0, 0.5, -Math.floor((files.length - 1) / cols) * gap * 0.7);
+} else if (show === 'kit') {
+  await loadKit('/mira-i-kot/'); const all = [...KIT.keys()]; const sel = q.has('sel') ? q.get('sel')!.split(',').flatMap((k) => all.filter((n) => n === k || (k.endsWith('*') && n.startsWith(k.slice(0, -1))))) : all; const cols = num('cols', 8), gap = num('gap', 3); const kb = new KitBatch(); const info: string[] = [];
+  sel.forEach((n, i) => { const md = KIT.get(n)!; const k = q.has('fit') ? num('fit', 2) / Math.max(md.size.x, md.size.y, md.size.z) : 1; kb.add(n, (i % cols - (cols - 1) / 2) * gap, 0, -Math.floor(i / cols) * gap, num('ryaw', 0), k); info.push(n + ' ' + md.size.toArray().map((v) => v.toFixed(2)).join('x')); });
+  kb.build(scene); (window as any).__info = info; dist = num('dist', 14); target.set(0, 1, -Math.floor((sel.length - 1) / cols) * gap * 0.5);
+} else if (show === 'cars') {
   const g = new GB(), l = new GB();
   CARS.forEach((c, i) => { const x = (i % 4) * 3.2 - 4.8, z = i < 4 ? 2.6 : -3.4; g.at(x, 0, z, num('cyaw', 0.5)); l.like(g); drawCar(g, l, c[0], CAR_COLS[(i * 3 + 1) % CAR_COLS.length]); });
   const a = new THREE.Mesh(g.geo(), opaque); a.castShadow = a.receiveShadow = true; scene.add(a, new THREE.Mesh(l.geo(), lit)); dist = 13; target.set(0, 0.6, 0);
 } else if (show === 'car') {
   const g = new GB(), l = new GB(); const c = CARS[num('i', 0)]; g.at(0, 0, 0, 0); l.like(g); drawCar(g, l, c[0], CAR_COLS[num('col', 1)]);
   const a = new THREE.Mesh(g.geo(), opaque); a.castShadow = a.receiveShadow = true; scene.add(a, new THREE.Mesh(l.geo(), lit)); dist = 6;
+} else if (show === 'poses') {
+  const who = q.get('who') ?? 'mira'; const mk = () => (who === 'mira' ? miraRig(M) : who === 'cat' ? mrakRig(M) : who.startsWith('a:') ? animalRig(who.slice(2), num('seed', 1), M) : npcRig(who, num('seed', 3), M)); const gap = num('gap', who === 'mira' ? 1.0 : 0.7);
+  const P: Pose[] = [pose('move'), pose('move', num('v1', 1.2)), pose('move', num('v2', 4.6)), pose('move', 0, { sit: true, state: who === 'cat' ? 'move' : 'sit' }), pose('climb', 0, { ground: false, climbV: 1 }), pose('move', 2, { ground: false, vy: 5 }), pose('move', 2, { ground: false, vy: -5 }), pose('move', 0, { carry: true }), pose(who === 'cat' ? 'sleep' : 'hold'), pose('move', 0, { act: 0.2 }), pose('mantle', 0, { ground: false }), pose('move', 0, { wave: true })];
+  const sel = q.has('sel') ? q.get('sel')!.split(',').map(Number) : P.map((_, i) => i);
+  sel.forEach((pi, i) => add(mk(), (i - (sel.length - 1) / 2) * gap, 0, num('ryaw', 0.5), P[pi])); dist = sel.length * gap * 1.25; target.set(0, who === 'cat' ? 0.2 : 0.65, 0);
+  const w = q.get('wear'); if (w) for (const o of rigs) o.rig.setWear?.({ shape: w.split(':')[0], col: 0xe85d4a }, { shape: w.split(':')[1] ?? 'scarf', col: 0x4aa3df }, w.split(':')[2] ? parseInt(w.split(':')[2], 16) : null);
 } else if (show === 'cat') {
   add(mrakRig(M), -0.9, 0, 0.6, pose('idle')); add(mrakRig(M), 0, 0, Math.PI / 2, pose('walk', 2.2)); add(mrakRig(M), 0.9, 0, -0.5, pose('idle', 0, { sit: true })); add(animalRig('cat2', 1, M), 1.7, 0, 2.4, pose('walk', 5)); add(animalRig('kitten', 2, M), -1.6, 0.3, 1, pose('idle'));
   dist = 2.6; target.set(0, 0.25, 0);
@@ -43,5 +66,5 @@ cam.position.set(target.x + Math.sin(yaw) * Math.cos(pitch) * dist, target.y + M
 let t = 0; const step = (dt: number) => { t += dt; for (const o of rigs) { o.pose.time = t; o.rig.update(dt, o.pose); } };
 for (let i = 0; i < num('steps', 90); i++) step(1 / 60);
 const freeze = q.has('freeze'); let last = performance.now();
-const loop = () => { const now = performance.now(); if (!freeze) step(Math.min(0.05, (now - last) / 1000)); last = now; r.render(scene, cam); (window as any).__lab = true; requestAnimationFrame(loop); };
+const loop = () => { const now = performance.now(); if (!freeze) step(Math.min(0.05, (now - last) / 1000)); last = now; r.render(scene, cam); if (!pending) (window as any).__lab = true; requestAnimationFrame(loop); };
 loop();

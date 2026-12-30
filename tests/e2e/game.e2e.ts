@@ -40,7 +40,7 @@ test('игровой экран: не больше шести кнопок, ра
   for (const e of hud) { expect(e.h, e.c).toBeGreaterThanOrEqual(56); expect(e.x, e.c).toBeGreaterThanOrEqual(0); expect(e.y, e.c).toBeGreaterThanOrEqual(0); expect(e.r, e.c).toBeLessThanOrEqual(vp.width); expect(e.b, e.c).toBeLessThanOrEqual(vp.height); }
   const jump = hud.find((e) => e.c.includes('b-jump'))!; expect(jump.w).toBeGreaterThanOrEqual(76); expect(jump.h).toBeGreaterThanOrEqual(76);
   // цель сворачивается в картинку
-  await expect(page.locator('.goal')).not.toHaveClass(/min/); await expect(page.locator('.goal')).toHaveClass(/min/, { timeout: 30_000 });
+  await expect(page.locator('.goal')).not.toHaveClass(/min/); await expect(page.locator('.goal')).toHaveClass(/min/, { timeout: 90_000 }); // без видеокарты анимированные модели рисуются 1–2 кадра в секунду
   // пауза и разделы
   await page.locator('.b-pause').click(); await expect(page.getByText('Продолжить')).toBeVisible(); await shot(page, '03-pause');
   const fits = await page.evaluate(() => { const p = document.querySelector('.panel')!.getBoundingClientRect(), b = [...document.querySelectorAll('.panel .btn')].map((e) => e.getBoundingClientRect()); return b.every((r) => r.top >= p.top && r.bottom <= p.bottom + 1 && r.height >= 56); });

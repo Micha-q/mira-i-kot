@@ -52,7 +52,7 @@ export const d2: DDef = {
     // --- О4: сквозь пекарню ---
     { t: 'box', at: [43, 30], s: [0.3, 4.7, 15.2], col: 0xe6d3b0, vis: 'wall' },
     { t: 'zone', a: [43, 22], b: [48, 38], open: 'never' },
-    { t: 'latch', id: 'damper', in: 'P', off: [10.5, -3], y: 0.9, look: 'damper', icon: '🔥' },
+    { t: 'latch', id: 'damper', in: 'P', off: [8.4, -3], y: 0.9, look: 'damper', icon: '🔥' },
     { t: 'hold', id: 'bellows', in: 'P', off: [3.5, 3.5], look: 'bellows', icon: '💨' },
     { t: 'npc', id: 'baker', k: 'baker', in: 'P', off: [-3, -4], giver: 'p5', yaw: 0 },
     ...props('oven', [[41.5, 28, 1.57]]), ...props('counter', [[30, 26]]), ...props('table', [[27, 33]]), ...props('shelf', [[23.2, 28, 1.57]]),

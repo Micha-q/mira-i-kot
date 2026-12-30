@@ -1,5 +1,6 @@
 // Герои, жители и животные: модели собираются кодом, движения считаются на лету.
 import * as THREE from 'three';
+import { SkinCat, SkinHuman, hasCat, hasChar } from './chars';
 import { GB, mix, shade } from './gb';
 
 export interface Pose { state: string; speed: number; ground: boolean; vy: number; carry: boolean; act: number; sit?: boolean; time: number; climbV?: number; wave?: boolean }
@@ -220,8 +221,8 @@ class Dog implements Rig {
   update(dt: number, p: Pose) { this.ph += dt * (3 + p.speed * 3); const s = Math.sin(this.ph) * Math.min(1, p.speed / 2) * 0.7; this.legs[0].rotation.x = s; this.legs[1].rotation.x = -s; this.legs[2].rotation.x = -s; this.legs[3].rotation.x = s; this.tail.rotation.z = Math.sin(p.time * (p.wave ? 14 : 5)) * (p.wave ? 0.7 : 0.25); this.head.rotation.z = Math.sin(p.time * 0.8) * 0.12; this.head.rotation.x = Math.sin(p.time * 1.1) * 0.06; }
 }
 
-export function miraRig(M: ActorMats): Rig { return new Human({ H: 1.3, hr: 0.182, skin: SKIN[0], hair: 0x5a3a2a, style: 'pig', top: 0xf2c84b, bottom: 0x3f8f9a, shoes: 0xd8493c, skirt: true, hood: true, pack: true }, M); }
-export function mrakRig(M: ActorMats): Rig { return new Cat({ col: 0x17171d, eye: 0x7fe04a, s: 1, glow: true }, M); }
+export function miraRig(M: ActorMats): Rig { if (hasChar('mira')) return new SkinHuman('mira', { H: 1.3, head: 1.1, legs: 0.93 }, M); return new Human({ H: 1.3, hr: 0.182, skin: SKIN[0], hair: 0x5a3a2a, style: 'pig', top: 0xf2c84b, bottom: 0x3f8f9a, shoes: 0xd8493c, skirt: true, hood: true, pack: true }, M); }
+export function mrakRig(M: ActorMats): Rig { if (hasCat()) return new SkinCat({ s: 1, glow: true }, M); return new Cat({ col: 0x17171d, eye: 0x7fe04a, s: 1, glow: true }, M); }
 
 const TOPS = [0xe85d4a, 0x4aa3df, 0x6cc070, 0xf2b63c, 0x9b7fd1, 0xf28ab2, 0x5fb7a8, 0xd9d2c4, 0x7a8fb5], BOT = [0x3d4a66, 0x5a4a3c, 0x4a5a4a, 0x6a6a78, 0x2f3d50], HAIR = [0x3a2a22, 0x6a4a2e, 0xc79a4a, 0x8a3a2a, 0x22222a, 0xa8a8b0];
 export function npcRig(kind: string, seed: number, M: ActorMats): Rig {
@@ -235,16 +236,16 @@ export function npcRig(kind: string, seed: number, M: ActorMats): Rig {
     case 'gramps': return new Human({ H: 1.62, hr: 0.15, skin: SKIN[1], hair: 0xd0d0d8, style: 'bald', top: pick([0x7a6a4a, 0x5a6a7a], 1), bottom: 0x4a4a4a, shoes: 0x3a2a22, beard: 0xe0e0e6, glasses: true, hat: { shape: 'beret', col: 0x4a4a5a } }, M);
     case 'kid': return new Human({ H: 1.16, hr: 0.158, skin: pick(SKIN, 1), hair: pick(HAIR.slice(0, 5), 2), style: seed % 2 ? 'short' : 'bob', top: pick(TOPS, 3), bottom: pick(BOT, 4), shoes: 0xf4f1e8, skirt: seed % 2 === 0, hat: seed % 3 === 0 ? { shape: 'cap', col: pick(TOPS, 5) } : undefined }, M);
     case 'woman': return new Human({ H: 1.62 + (seed % 3) * 0.04, hr: 0.15, skin: pick(SKIN, 1), hair: pick(HAIR, 2), style: (['long', 'bob', 'bun'] as const)[seed % 3], top: pick(TOPS, 3), bottom: pick(BOT, 4), shoes: 0x5a3a3a, skirt: seed % 2 === 0, neck: seed % 4 === 0 ? { shape: 'scarf', col: pick(TOPS, 6) } : undefined }, M);
-    case 'whitecat': return new Cat({ col: 0xf4f1e8, belly: 0xffffff, eye: 0x6cc0e0, s: 1.05 }, M);
+    case 'whitecat': if (hasCat()) return new SkinCat({ s: 1.05, coat: 'white' }, M); return new Cat({ col: 0xf4f1e8, belly: 0xffffff, eye: 0x6cc0e0, s: 1.05 }, M);
     case 'duck': return new Bird(0x9a7a5a, 0xe8dcc8, 1.7, 'duck', M);
     default: return new Human({ H: 1.74 + (seed % 3) * 0.04, hr: 0.15, skin: pick(SKIN, 1), hair: pick(HAIR, 2), style: seed % 4 === 0 ? 'bald' : 'short', top: pick(TOPS, 3), bottom: pick(BOT, 4), shoes: 0x3a2a22, beard: seed % 3 === 0 ? pick(HAIR, 2) : undefined, hat: seed % 5 === 0 ? { shape: 'cap', col: pick(TOPS, 6) } : undefined, glasses: seed % 4 === 1, wide: 1.08 }, M);
   }
 }
 export function animalRig(kind: string, seed: number, M: ActorMats): Rig {
   switch (kind) {
-    case 'cat2': return new Cat({ col: 0xd98a3a, belly: 0xfff0d8, eye: 0x6cc070, s: 0.95 }, M);
-    case 'cat3': return new Cat({ col: 0x8a8a96, belly: 0xe8e8ee, eye: 0xf2c84b, s: 0.95 }, M);
-    case 'kitten': return new Cat({ col: [0xd98a3a, 0xf4f1e8, 0x8a8a96, 0x4a3a32, 0xe8c89a][seed % 5], belly: 0xffffff, eye: 0x6cc0e0, s: 0.55 }, M);
+    case 'cat2': if (hasCat()) return new SkinCat({ s: 0.95, coat: 'ginger' }, M); return new Cat({ col: 0xd98a3a, belly: 0xfff0d8, eye: 0x6cc070, s: 0.95 }, M);
+    case 'cat3': if (hasCat()) return new SkinCat({ s: 0.95, coat: 'grey' }, M); return new Cat({ col: 0x8a8a96, belly: 0xe8e8ee, eye: 0xf2c84b, s: 0.95 }, M);
+    case 'kitten': if (hasCat()) return new SkinCat({ s: 0.55, coat: ['ginger', 'white', 'grey'][seed % 3] }, M); return new Cat({ col: [0xd98a3a, 0xf4f1e8, 0x8a8a96, 0x4a3a32, 0xe8c89a][seed % 5], belly: 0xffffff, eye: 0x6cc0e0, s: 0.55 }, M);
     case 'dog': return new Dog([0xc79a5b, 0x8a6a4a, 0xe8dcc8][seed % 3], 'dog', M);
     case 'squirrel': return new Dog(0xc8642a, 'squirrel', M);
     case 'duck': return new Bird(0x9a7a5a, 0xe8dcc8, 1.7, 'duck', M);

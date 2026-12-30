@@ -136,6 +136,15 @@ export class EntViews {
     if (p.on || p.onLit || p.glow) { v.on = new THREE.Group(); add(v.on, p.on, this.M.opaque); add(v.on, p.onLit, this.M.glow, false); if (p.glow) { v.glow = this.sprite(p.glow[0], p.glow[1], p.glow[2], p.glow[3], p.glow[4]); v.on.add(v.glow); } v.root.add(v.on); }
     v.anim = p.anim;
   }
+  /** Стойка, щиток или полка под предметом, если под ним нет опоры (см. mountEnts). */
+  private mount(e: Ent, v: View) {
+    const post = e.o.post as number | undefined, shelf = e.o.shelf as number | undefined; if (!post && !shelf) return; const g = new GB(); const IRON = 0x5f6a78, DK = 0x39424e;
+    if (shelf) { g.box(-0.32, -0.05, -shelf - 0.02, 0.32, 0, 0.26, 0xb98d55, { ao: 0.1 }); for (const sx of [-0.24, 0.24]) g.beam([sx, -0.05, 0.16], [sx, -0.05 - Math.min(0.5, shelf + 0.2), -shelf], 0.03, DK); }
+    else if (e.o.board) { g.box(-0.05, -post!, -0.13, 0.05, 0.42, -0.05, IRON, { ao: 0.1 }); g.box(-0.3, -0.36, -0.05, 0.3, 0.42, -0.02, 0xd9c8a0, { ao: 0.08 }); g.box(-0.2, -post!, -0.24, 0.2, -post! + 0.06, 0.06, DK, { ao: 0 }); }
+    else if (e.o.look === 'bell') { for (const sx of [-0.46, 0.46]) { g.box(sx - 0.05, -post!, -0.05, sx + 0.05, 0.16, 0.05, 0x6a4a32, { ao: 0.1 }); g.box(sx - 0.14, -post!, -0.14, sx + 0.14, -post! + 0.06, 0.14, 0x4a3628, { ao: 0 }); } }
+    else { const slim = e.t === 'latch' || e.o.look === 'hook'; g.cyl(0, -post!, 0, slim ? 0.045 : 0.08, slim ? 0.045 : 0.07, post!, IRON, 8); g.cyl(0, -post!, 0, 0.2, 0.16, 0.05, DK, 10); if (!slim || e.o.look === 'gull' || e.o.look === 'chime') g.cyl(0, -0.04, 0, e.t === 'plate' ? 0.8 : 0.3, e.t === 'plate' ? 0.8 : 0.3, 0.04, DK, 12); }
+    const m = this.mesh(g, this.M.opaque); if (m) v.root.add(m);
+  }
   private make(e: Ent) {
     const v: View = { e, root: new THREE.Group(), t: Math.random() * 10, home: [...e.p] as V3, s: 0, a: 0 }; v.root.position.set(e.p[0], e.p[1], e.p[2]); v.root.rotation.y = e.yaw; const seed = Math.abs(Math.round(e.p[0] * 7 + e.p[2] * 13));
     switch (e.t) {
@@ -147,7 +156,7 @@ export class EntViews {
       case 'item': case 'knock': { const g = new GB(), l = new GB(); drawItem(g, l, e.o.k); const m = new THREE.Group(); m.add(this.mesh(g, this.M.opaque)!); const lm = this.mesh(l, this.M.glow, false); if (lm) m.add(lm); v.mv = m; v.root.add(m); if (e.o.k === 'lantern') { v.glow = this.sprite(0, 0.2, 0, 6, 0xffc860); m.add(v.glow); } this.itemViews.set(e.id, v); break; }
       case 'spark': { const g = new GB(); for (let i = 0; i < 4; i++) { const a = (i / 4) * Math.PI * 2; const px = Math.cos(a) * 0.22, py = Math.sin(a) * 0.22; const qx = Math.cos(a + 0.785) * 0.07, qy = Math.sin(a + 0.785) * 0.07, rx = Math.cos(a - 0.785) * 0.07, ry = Math.sin(a - 0.785) * 0.07; g.tri([px, py, 0], [qx, qy, 0.05], [rx, ry, 0.05], 0xfff6c0); g.tri([px, py, 0], [rx, ry, -0.05], [qx, qy, -0.05], 0xfff6c0); g.tri([px, py, 0], [rx, ry, 0.05], [rx, ry, -0.05], 0xffe07a); g.tri([px, py, 0], [qx, qy, -0.05], [qx, qy, 0.05], 0xffe07a); } g.ball(0, 0, 0, 0.09, 0.09, 0.07, 0xfffbe0, 6, 4, 0); v.mv = new THREE.Group(); v.mv.add(this.mesh(g, this.M.glow, false)!); v.mv.add(this.sprite(0, 0, 0, 1.5, 0xffd860)); v.root.add(v.mv); v.anim = 'spark'; break; }
       case 'ball': { const g = new GB(), l = new GB(); drawItem(g, l, 'ball'); v.mv = new THREE.Group(); v.mv.add(this.mesh(g, this.M.opaque)!); v.root.add(v.mv); break; }
-      default: { const p = parts(e); if (!p) { if (e.t !== 'photo' && e.t !== 'spirit') return; } else this.fromParts(p, v); }
+      default: { const p = parts(e); if (!p) { if (e.t !== 'photo' && e.t !== 'spirit') return; } else this.fromParts(p, v); this.mount(e, v); }
     }
     if (['lever', 'hold', 'latch', 'slot', 'item', 'knock', 'photo', 'nap', 'pot', 'npc', 'push'].includes(e.t)) { const who = e.t === 'npc' ? 'any' : e.who; v.mark = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.markTex[who], depthTest: false, transparent: true, fog: false })); v.mark.scale.setScalar(0.42); v.mark.renderOrder = 20; v.mark.visible = false; this.group.add(v.mark); }
     this.views.push(v); this.group.add(v.root);

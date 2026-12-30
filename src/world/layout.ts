@@ -221,7 +221,48 @@ export function compileDistrict(def: DDef): District {
       if (t === 'trail') e.o.ptsW = (o.pts as P[]).map((q) => loc(q));
     }
   }
+  mountEnts(ents, solids);
   return { def, cells, blds, byName, solids, climbs, wires, movers, ents, zones, anchors, decor: [] };
+}
+
+const WALL_DEV = new Set(['lever:handle', 'lever:switch', 'latch:switch', 'latch:bolt', 'latch:damper', 'latch:lamp', 'slot:lock']);
+const STAND_DEV = new Set(['lever:', 'lever:lever', 'hold', 'plate', 'pot', 'nap', 'slot:box', 'slot:hook', 'latch:bell', 'latch:chime', 'latch:hook', 'latch:mirror', 'latch:flag', 'latch:bud', 'latch:gull']);
+/**
+ * Крепление предметов: ничто не висит в воздухе. Настенные (выключатели, ручки, задвижки, замки, фонари)
+ * прижимаются к ближайшей стене и разворачиваются от неё; если стены рядом нет, получают стойку со щитком.
+ * Остальные, если под ними пусто, получают полку на стене или стойку до опоры.
+ */
+export function mountEnts(ents: Ent[], solids: Solid[]) {
+  const cl = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
+  const wallNear = (x: number, y: number, z: number, max: number) => {
+    let bd = max, hit: { px: number; pz: number; nx: number; nz: number; d: number } | null = null;
+    for (const s of solids) {
+      if ((s.g ?? 'w') !== 'w' || s.when || s.gable || s.mover) continue; const y0 = s.y - s.sy / 2, y1 = s.y + s.sy / 2; if (y0 > y - 0.2 || y1 < y + 0.2) continue;
+      const x0 = s.x - s.sx / 2, x1 = s.x + s.sx / 2, z0 = s.z - s.sz / 2, z1 = s.z + s.sz / 2; if (x < x0 - max || x > x1 + max || z < z0 - max || z > z1 + max) continue;
+      const cx = cl(x, x0, x1), cz = cl(z, z0, z1); const dx = x - cx, dz = z - cz; let d = Math.hypot(dx, dz), nx = 0, nz = 0, px = cx, pz = cz;
+      if (d < 1e-6) { const l = x - x0, r = x1 - x, n = z - z0, f = z1 - z, m = Math.min(l, r, n, f); d = m; if (m === l) { nx = -1; px = x0; } else if (m === r) { nx = 1; px = x1; } else if (m === n) { nz = -1; pz = z0; } else { nz = 1; pz = z1; } }
+      else {
+        // у угла выбираем ту грань, на которой предмет помещается
+        const okX = dx !== 0 && s.sz >= 0.5, okZ = dz !== 0 && s.sx >= 0.5; if (!okX && !okZ) continue;
+        if (okX && (!okZ || Math.abs(dx) >= Math.abs(dz))) { nx = Math.sign(dx); pz = cl(z, z0 + 0.25, z1 - 0.25); } else { nz = Math.sign(dz); px = cl(x, x0 + 0.25, x1 - 0.25); }
+        d = Math.hypot(x - px, z - pz);
+      }
+      if ((nx ? s.sz : s.sx) < 0.5) continue;
+      if (d < bd) { bd = d; hit = { px, pz, nx, nz, d }; }
+    }
+    return hit;
+  };
+  for (const e of ents) {
+    const key = `${e.t}:${e.o.look ?? ''}`; const wall = WALL_DEV.has(key); if (!wall && !STAND_DEV.has(key) && !STAND_DEV.has(e.t)) continue;
+    const [x, y, z] = e.p;
+    if (wall) { const h = wallNear(x, y, z, 1.35); if (h) { e.p = [h.px + h.nx * 0.02, y, h.pz + h.nz * 0.02]; e.yaw = Math.atan2(h.nx, h.nz); continue; } }
+    let top = 0; for (const s of solids) { if (s.g === 'm' || s.when || s.mover || s.gable) continue; if (Math.abs(x - s.x) > s.sx / 2 + 0.05 || Math.abs(z - s.z) > s.sz / 2 + 0.05) continue; const t = s.y + s.sy / 2; if (t <= y + 0.08 && t > top) top = t; }
+    let gap = y - top;
+    if (wall) { const need = e.who === 'mira' ? 1.05 : 0.45; if (gap < need - 0.15) { e.p = [x, top + need, z]; gap = need; } e.o.post = gap; e.o.board = true; continue; }
+    if (gap <= 0.08) continue;
+    if (gap > 1.6) { const h = wallNear(x, y - 0.3, z, 1.1); if (h) { e.yaw = Math.atan2(h.nx, h.nz); e.o.shelf = Math.max(0.2, h.d); continue; } }
+    e.o.post = gap;
+  }
 }
 
 /** Размеры столкновений для декоративных предметов: [ширина, высота, глубина, поверхность]. */

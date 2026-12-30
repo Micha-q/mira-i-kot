@@ -3,8 +3,9 @@ import type { Decor } from '../world/defs';
 import { drawCar } from './cars';
 import { CARS } from '../world/dress';
 import { GB, mix, shade } from './gb';
+import { kitDecor, type KitSet } from './kitmap';
 
-export interface DSet { g: GB; lit: GB; gl: GB }
+export interface DSet { g: GB; lit: GB; gl: GB; kit?: KitSet }
 type R = () => number;
 const TAU = Math.PI * 2;
 /** Нарисовать что-то в местной системе координат внутри текущей. */
@@ -116,6 +117,7 @@ export function sagWire(g: GB, a: number[], b: number[], sag = 0.7, t = 0.016, c
 export function drawDecor(S: DSet, e: Decor, leaf: number[], r: R) {
   const g = S.g; const v = e.v; const col = e.col ?? 0xe8584a; const s = e.s ?? 1;
   if (e.k === 'wire') { const to = e.to!; const dx = to[0] - e.x, dz = to[2] - e.z, L = Math.hypot(dx, dz) || 1, px = (-dz / L), pz = dx / L; for (const o of [-0.9, 0, 0.9]) sagWire(g, [e.x + px * o, e.y, e.z + pz * o], [to[0] + px * o, to[1], to[2] + pz * o], 0.5 + L * 0.02); for (const o of [-0.7, 0.7]) sagWire(g, [e.x + px * o, e.y - 0.6, e.z + pz * o], [to[0] + px * o, to[1] - 0.6, to[2] + pz * o], 0.6 + L * 0.02); return; }
+  if (S.kit && kitDecor(S.kit, e, r)) return;
   g.at(e.x, e.y, e.z, e.yaw, 1);
   switch (e.k) {
     case 'car': { const c = CARS[v % CARS.length]; S.lit.like(g); drawCar(g, S.lit, c[0], col); break; }

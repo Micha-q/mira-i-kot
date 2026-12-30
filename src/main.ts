@@ -9,6 +9,8 @@ import { world } from '../content/world';
 import { Sound } from './core/audio';
 import { Controls } from './core/input';
 import { loadSettings } from './core/settings';
+import { loadChars } from './gfx/chars';
+import { loadKit } from './gfx/kit';
 import { loadModels } from './gfx/gb';
 import { Gfx } from './gfx/render';
 import { CUTSCENES, MAIN, QBY, type Beat } from './quests/quests';
@@ -22,6 +24,7 @@ const STEP = 1 / 60;
 const canvas = document.getElementById('scene') as HTMLCanvasElement, root = document.getElementById('ui') as HTMLElement;
 try { await Promise.race([document.fonts.load('900 40px Nunito', 'АБВ'), new Promise((r) => setTimeout(r, 1500))]); } catch { /* шрифт подгрузится позже */ }
 try { loadModels(await (await fetch(`${import.meta.env.BASE_URL}models.bin`)).arrayBuffer()); } catch { /* без готовых моделей город рисуется проще */ }
+try { await Promise.all([loadChars(import.meta.env.BASE_URL), loadKit(import.meta.env.BASE_URL)]); } catch { /* без готовых моделей город и герои рисуются проще */ }
 const st = loadSettings(), snd = new Sound(), store = new SaveStore();
 const sim = new Sim(world()), blank = sim.serialize();
 const gfx = new Gfx(canvas, sim);

@@ -1,0 +1,574 @@
+{
+ "car_kei0": {
+  "src": "mint/blue-city-car.glb",
+  "tris": 2600,
+  "tex": 512,
+  "l": 3.4,
+  "lod": 420
+ },
+ "car_kei1": {
+  "src": "mint/yellow-city-car.glb",
+  "tris": 2600,
+  "tex": 512,
+  "l": 3.4,
+  "lod": 420
+ },
+ "car_retro0": {
+  "src": "mint/orange-city-car.glb",
+  "tris": 2600,
+  "tex": 512,
+  "l": 3.5,
+  "lod": 420
+ },
+ "car_hatch0": {
+  "src": "mint/1990s-compact-hatchback.glb",
+  "tris": 2600,
+  "tex": 512,
+  "l": 3.7,
+  "lod": 420
+ },
+ "car_hatch1": {
+  "src": "mint/teal-compact-hatchback.glb",
+  "tris": 2600,
+  "tex": 512,
+  "l": 3.7,
+  "lod": 420
+ },
+ "car_sedan0": {
+  "src": "mint/green-sedan-car.glb",
+  "tris": 2600,
+  "tex": 512,
+  "l": 4.3,
+  "lod": 420
+ },
+ "car_sedan1": {
+  "src": "mint/silver-sedan-car.glb",
+  "tris": 2600,
+  "tex": 512,
+  "l": 4.3,
+  "lod": 420
+ },
+ "car_truck0": {
+  "src": "mint/blue-pickup-truck.glb",
+  "tris": 2600,
+  "tex": 512,
+  "l": 3.9,
+  "lod": 420
+ },
+ "car_van0": {
+  "src": "mint/white-delivery-van.glb",
+  "tris": 2600,
+  "tex": 512,
+  "l": 4.4,
+  "lod": 420
+ },
+ "car_van1": {
+  "src": "mint/1990s-minivan.glb",
+  "tris": 2600,
+  "tex": 512,
+  "l": 4.4,
+  "lod": 420
+ },
+ "car_taxi0": {
+  "src": "mint/white-taxi-sedan.glb",
+  "tris": 2600,
+  "tex": 512,
+  "l": 4.3,
+  "lod": 420
+ },
+ "car_wagon0": {
+  "src": "mint/wood-panel-station-wagon.glb",
+  "tris": 2600,
+  "tex": 512,
+  "l": 4.2,
+  "lod": 420
+ },
+ "bike": {
+  "src": "mint/city-commuter-bicycle.glb",
+  "tris": 1080,
+  "tex": 256,
+  "l": 1.75
+ },
+ "moped": {
+  "src": "mint/black-moped.glb",
+  "tris": 1200,
+  "tex": 256,
+  "l": 1.8
+ },
+ "lamp": {
+  "src": "mint/cast-iron-street-lamp.glb",
+  "tris": 979,
+  "tex": 256,
+  "h": 4.15,
+  "lod": 176
+ },
+ "bench": {
+  "src": "mint/slatted-park-bench.glb",
+  "tris": 900,
+  "tex": 256,
+  "w": 1.8
+ },
+ "bench2": {
+  "src": "mint/wooden-park-bench.glb",
+  "tris": 900,
+  "tex": 256,
+  "w": 1.8
+ },
+ "dumpster": {
+  "src": "mint/green-metal-dumpster.glb",
+  "tris": 840,
+  "tex": 256,
+  "w": 2.0,
+  "lod": 151
+ },
+ "bin": {
+  "src": "mint/metal-street-trash-can.glb",
+  "tris": 480,
+  "tex": 256,
+  "h": 0.95
+ },
+ "bin2": {
+  "src": "mint/wheeled-trash-bin.glb",
+  "tris": 480,
+  "tex": 256,
+  "h": 1.05
+ },
+ "hydrant": {
+  "src": "mint/red-fire-hydrant.glb",
+  "tris": 420,
+  "tex": 256,
+  "h": 0.75
+ },
+ "mailbox": {
+  "src": "mint/curbside-collection-mailbox.glb",
+  "tris": 420,
+  "tex": 256,
+  "h": 1.25
+ },
+ "busstop": {
+  "src": "mint/bus-stop-shelter.glb",
+  "tris": 1400,
+  "tex": 512,
+  "w": 4.0,
+  "lod": 252
+ },
+ "newsstand": {
+  "src": "mint/street-newsstand-kiosk.glb",
+  "tris": 1750,
+  "tex": 512,
+  "h": 2.8,
+  "lod": 315
+ },
+ "vend": {
+  "src": "mint/outdoor-vending-machine.glb",
+  "tris": 630,
+  "tex": 512,
+  "h": 1.9,
+  "lod": 120
+ },
+ "phone": {
+  "src": "mint/telephone-kiosk.glb",
+  "tris": 1050,
+  "tex": 512,
+  "h": 2.5,
+  "lod": 189
+ },
+ "bikerack": {
+  "src": "mint/steel-bike-rack.glb",
+  "tris": 720,
+  "tex": 256,
+  "w": 2.0
+ },
+ "ebox": {
+  "src": "mint/street-electrical-box.glb",
+  "tris": 300,
+  "tex": 256,
+  "h": 1.4
+ },
+ "dish": {
+  "src": "mint/satellite-dish-antenna.glb",
+  "tris": 540,
+  "tex": 256,
+  "h": 0.95
+ },
+ "wtower": {
+  "src": "mint/wooden-water-tower.glb",
+  "tris": 1540,
+  "tex": 512,
+  "h": 4.4,
+  "lod": 277
+ },
+ "barrelpl": {
+  "src": "mint/half-barrel-planter.glb",
+  "tris": 720,
+  "tex": 256,
+  "h": 0.75
+ },
+ "pot0": {
+  "src": "mint/terracotta-flower-pot.glb",
+  "tris": 500,
+  "tex": 256,
+  "h": 0.42
+ },
+ "pot1": {
+  "src": "mint/potted-red-geranium.glb",
+  "tris": 500,
+  "tex": 256,
+  "h": 0.62
+ },
+ "pot2": {
+  "src": "mint/potted-pink-hydrangea.glb",
+  "tris": 500,
+  "tex": 256,
+  "h": 0.7
+ },
+ "pot4": {
+  "src": "mint/potted-sunflower.glb",
+  "tris": 500,
+  "tex": 256,
+  "h": 0.9
+ },
+ "pot5": {
+  "src": "mint/potted-tulips.glb",
+  "tris": 500,
+  "tex": 256,
+  "h": 0.55
+ },
+ "hedge": {
+  "src": "mint/boxwood-hedge-section.glb",
+  "tris": 700,
+  "tex": 512,
+  "w": 2.9,
+  "lod": 140
+ },
+ "shrub0": {
+  "src": "mint/flowering-hydrangea-shrub.glb",
+  "tris": 800,
+  "tex": 512,
+  "h": 1.3
+ },
+ "shrub1": {
+  "src": "mint/flowering-rose-bush.glb",
+  "tris": 800,
+  "tex": 512,
+  "h": 1.2
+ },
+ "shrub2": {
+  "src": "mint/pink-azalea-bush.glb",
+  "tris": 800,
+  "tex": 512,
+  "h": 1.1
+ },
+ "shrub4": {
+  "src": "mint/round-green-bush.glb",
+  "tris": 800,
+  "tex": 256,
+  "h": 1.0
+ },
+ "shrub5": {
+  "src": "mint/green-garden-bush.glb",
+  "tris": 800,
+  "tex": 512,
+  "h": 1.15
+ },
+ "cone": {
+  "src": "mint/orange-traffic-cone.glb",
+  "tris": 250,
+  "tex": 256,
+  "h": 0.6
+ },
+ "stall": {
+  "src": "mint/wooden-market-stall.glb",
+  "tris": 1819,
+  "tex": 512,
+  "w": 3.2,
+  "lod": 327
+ },
+ "clock": {
+  "src": "mint/post-street-clock.glb",
+  "tris": 909,
+  "tex": 256,
+  "h": 4.0,
+  "lod": 163
+ },
+ "fountain": {
+  "src": "mint/stone-garden-fountain.glb",
+  "tris": 1560,
+  "tex": 512,
+  "w": 5.0
+ },
+ "statue": {
+  "src": "mint/classical-marble-statue.glb",
+  "tris": 1560,
+  "tex": 512,
+  "h": 3.2
+ },
+ "slide": {
+  "src": "mint/playground-slide.glb",
+  "tris": 1080,
+  "tex": 256,
+  "h": 2.2
+ },
+ "swing": {
+  "src": "mint/wooden-swing-set.glb",
+  "tris": 1080,
+  "tex": 256,
+  "w": 3.0
+ },
+ "sandbox": {
+  "src": "mint/wooden-sandbox.glb",
+  "tris": 720,
+  "tex": 256,
+  "w": 3.4
+ },
+ "carousel": {
+  "src": "mint/playground-merry-go-round.glb",
+  "tris": 960,
+  "tex": 256,
+  "w": 2.4
+ },
+ "rowboat": {
+  "src": "mint/wooden-rowboat.glb",
+  "tris": 960,
+  "tex": 256,
+  "l": 3.5
+ },
+ "bollard": {
+  "src": "mint/steel-street-bollard.glb",
+  "tris": 250,
+  "tex": 256,
+  "h": 0.8
+ },
+ "meter": {
+  "src": "mint/coin-parking-meter.glb",
+  "tris": 360,
+  "tex": 256,
+  "h": 1.4
+ },
+ "newsbox": {
+  "src": "mint/newspaper-vending-box.glb",
+  "tris": 360,
+  "tex": 256,
+  "h": 1.15
+ },
+ "winbox": {
+  "src": "mint/wooden-window-box-planter.glb",
+  "tris": 780,
+  "tex": 256,
+  "w": 1.0
+ },
+ "house0": {
+  "src": "mint/brownstone-townhouse.glb",
+  "tris": 5000,
+  "tex": 1024,
+  "h": 10,
+  "lod": 800
+ },
+ "house1": {
+  "src": "mint/flower-shop-storefront.glb",
+  "tris": 5000,
+  "tex": 1024,
+  "h": 10,
+  "lod": 800
+ },
+ "house2": {
+  "src": "mint/brick-bakery-shop.glb",
+  "tris": 5000,
+  "tex": 1024,
+  "h": 10,
+  "lod": 800
+ },
+ "house3": {
+  "src": "mint/bookstore-storefront.glb",
+  "tris": 5000,
+  "tex": 1024,
+  "h": 10,
+  "lod": 800
+ },
+ "house4": {
+  "src": "mint/antique-shop-storefront.glb",
+  "tris": 5000,
+  "tex": 1024,
+  "h": 10,
+  "lod": 800
+ },
+ "house5": {
+  "src": "mint/corner-grocery-store.glb",
+  "tris": 5000,
+  "tex": 1024,
+  "h": 10,
+  "lod": 800
+ },
+ "house6": {
+  "src": "mint/brick-apartment-building.glb",
+  "tris": 5000,
+  "tex": 1024,
+  "h": 10,
+  "lod": 800
+ },
+ "house7": {
+  "src": "mint/italian-apartment-building.glb",
+  "tris": 5000,
+  "tex": 1024,
+  "h": 10,
+  "lod": 800
+ },
+ "house8": {
+  "src": "mint/british-terraced-house.glb",
+  "tris": 5000,
+  "tex": 1024,
+  "h": 10,
+  "lod": 800
+ },
+ "house10": {
+  "src": "mint/laundromat-building.glb",
+  "tris": 5000,
+  "tex": 1024,
+  "h": 10,
+  "lod": 800
+ },
+ "house11": {
+  "src": "mint/ice-cream-shop.glb",
+  "tris": 5000,
+  "tex": 1024,
+  "h": 10,
+  "lod": 800
+ },
+ "house12": {
+  "src": "mint/donut-shop.glb",
+  "tris": 5000,
+  "tex": 1024,
+  "h": 10,
+  "lod": 800
+ },
+ "house13": {
+  "src": "mint/georgian-brick-house.glb",
+  "tris": 5000,
+  "tex": 1024,
+  "h": 10,
+  "lod": 800
+ },
+ "house14": {
+  "src": "mint/art-deco-apartment-building.glb",
+  "tris": 5000,
+  "tex": 1024,
+  "h": 10,
+  "lod": 800
+ },
+ "house15": {
+  "src": "mint/kyoto-machiya-townhouse.glb",
+  "tris": 5000,
+  "tex": 1024,
+  "h": 10,
+  "lod": 800
+ },
+ "tree0": {
+  "src": "nat/CommonTree_1.gltf",
+  "tex": 512,
+  "h": 7.0,
+  "tris": 3200,
+  "lod": 600
+ },
+ "tree1": {
+  "src": "nat/CommonTree_2.gltf",
+  "tex": 512,
+  "h": 7.0,
+  "tris": 3200,
+  "lod": 600
+ },
+ "tree2": {
+  "src": "nat/CommonTree_3.gltf",
+  "tex": 512,
+  "h": 7.0,
+  "tris": 3200,
+  "lod": 600
+ },
+ "tree3": {
+  "src": "nat/CommonTree_4.gltf",
+  "tex": 512,
+  "h": 7.0,
+  "tris": 3200,
+  "lod": 600
+ },
+ "tree4": {
+  "src": "nat/CommonTree_5.gltf",
+  "tex": 512,
+  "h": 7.0,
+  "tris": 3200,
+  "lod": 600
+ },
+ "qbush0": {
+  "src": "nat/Bush_Common.gltf",
+  "tex": 512,
+  "h": 1.1,
+  "tris": 600
+ },
+ "qbush1": {
+  "src": "nat/Bush_Common_Flowers.gltf",
+  "tex": 512,
+  "h": 1.1,
+  "tris": 700
+ },
+ "flower0": {
+  "src": "nat/Flower_3_Group.gltf",
+  "tex": 512,
+  "h": 0.55,
+  "tris": 260
+ },
+ "flower1": {
+  "src": "nat/Flower_4_Group.gltf",
+  "tex": 512,
+  "h": 0.6,
+  "tris": 320
+ },
+ "grass1": {
+  "src": "nat/Grass_Common_Tall.gltf",
+  "tex": 512,
+  "h": 0.5,
+  "tris": 120
+ },
+ "grass2": {
+  "src": "nat/Grass_Wispy_Tall.gltf",
+  "tex": 512,
+  "h": 0.55,
+  "tris": 220
+ },
+ "fern": {
+  "src": "nat/Fern_1.gltf",
+  "tex": 512,
+  "h": 0.6,
+  "tris": 150
+ },
+ "plant0": {
+  "src": "nat/Plant_1_Big.gltf",
+  "tex": 512,
+  "h": 0.6,
+  "tris": 200
+ },
+ "plant1": {
+  "src": "nat/Plant_7_Big.gltf",
+  "tex": 512,
+  "h": 0.6
+ },
+ "clover": {
+  "src": "nat/Clover_2.gltf",
+  "tex": 512,
+  "h": 0.16,
+  "tris": 160
+ },
+ "qrock0": {
+  "src": "nat/Rock_Medium_1.gltf",
+  "tex": 512,
+  "h": 0.7
+ },
+ "qrock1": {
+  "src": "nat/Rock_Medium_2.gltf",
+  "tex": 512,
+  "h": 0.6
+ },
+ "qrock2": {
+  "src": "nat/Rock_Medium_3.gltf",
+  "tex": 512,
+  "h": 0.7
+ }
+}

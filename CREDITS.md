@@ -11,9 +11,11 @@
 | [fake-indexeddb](https://github.com/dumbmatter/fakeIndexedDB) | Проверка сохранений в тестах | Apache-2.0 |
 | Модели [Kenney](https://kenney.nl/) (взяты из [mintdotgg/free-low-poly-models](https://github.com/mintdotgg/free-low-poly-models)) | Уличные предметы, киоски | CC0 1.0 |
 | Модели [Quaternius](https://quaternius.com/) (взяты из [trebeljahr/quaternius-showcase](https://github.com/trebeljahr/quaternius-showcase)) | Растения, знаки, мебель | CC0 1.0 |
+| Модели [Mint](https://mint.gg/free-3d-models) | Мира (`anime-girl-in-casual-clothes`), Мрак и другие коты (анимированная модель кота), машины, дома-вставки, уличная мебель, кусты и цветы в горшках — полный список в `assets/kit.json` | CC0 1.0 |
+| [Quaternius Stylized Nature MegaKit](https://quaternius.com/packs/stylizednaturemegakit.html) (взят из [series-ai/jam-ready-assets](https://github.com/series-ai/jam-ready-assets)) | Деревья, кусты, трава, цветы, папоротники, камни | CC0 1.0 |
 | [KayKit City Builder Bits](https://github.com/KayKit-Game-Assets/KayKit-City-Builder-Bits-1.0) | Скамейки, гидранты, баки | CC0 1.0 |
 
-Дома, земля, герои, жители, значки и звуки созданы кодом этого проекта. Готовые модели перечислены в `assets/models.json`, исходные файлы лежат в `assets/src`, в игру они попадают одним файлом `public/models.bin` (его собирает `tools/pack_models.py`). Текстур, музыки и звуковых записей в игре нет.
+Сюжетные дома, земля, жители, значки и звуки созданы кодом этого проекта. Мира, коты, машины, дома-вставки, деревья и уличная мебель — готовые свободные модели с текстурами: они перечислены в `assets/kit.json` и попадают в игру файлом `public/kit.glb` (сборка: `tools/assets/kit_build.py`, затем `tools/assets/kit_pack.py`), герои лежат в `public/chars/` (сборка: `tools/assets/rig/`). Простые модели без текстур перечислены в `assets/models.json` и попадают в игру файлом `public/models.bin` (`tools/pack_models.py`). Музыки и звуковых записей в игре нет.
 
 Пиктограммы на карточках и в подсказках — системные эмодзи устройства (на iPhone и iPad это Apple Color Emoji), в сборку они не входят.
 

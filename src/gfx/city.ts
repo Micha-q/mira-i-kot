@@ -7,10 +7,12 @@ import { drawDecor } from './decor';
 import { drawBuilding, type SignQ } from './facade';
 import { drawGround } from './ground';
 import { drawProp } from './props';
+import { KIT, KitBatch } from './kit';
+import { kitProp, type KitSet } from './kitmap';
 
 export interface Mats { opaque: THREE.MeshLambertMaterial; lit: THREE.MeshLambertMaterial; glass: THREE.MeshLambertMaterial }
 export interface CondMesh { obj: THREE.Object3D; when: string }
-export interface HollowView { b: Bld; H: number; plane: THREE.Plane; lit: THREE.MeshLambertMaterial }
+export interface HollowView { b: Bld; H: number; plane: THREE.Plane; lit: THREE.MeshLambertMaterial; gl: THREE.MeshLambertMaterial; glBase: number }
 export interface DistrictView { group: THREE.Group; cond: CondMesh[]; hollow: HollowView[]; lamps: number[][]; water: THREE.BufferGeometry | null; signs: SignQ[] }
 type Set3 = { g: GB; lit: GB; gl: GB; signs: SignQ[] };
 const mk = (signs: SignQ[] = []): Set3 => ({ g: new GB(), lit: new GB(), gl: new GB(), signs });
@@ -94,13 +96,23 @@ export function buildDistrict(d: District, M: Mats, cellAt: (x: number, z: numbe
   const owner = (x: number, y: number, z: number): Set3 => { for (const [b, s] of hsets) if (x > b.x0 - 0.3 && x < b.x1 + 0.3 && z > b.z0 - 0.3 && z < b.z1 + 0.3 && y < b.h + 0.5) return s; return S; };
   const fills = new Set<number>(); for (const b of d.blds) if ((b as any).fill) fills.add(Math.floor((b.z0 - d.def.oz) / CELL) * N + Math.floor((b.x0 - d.def.ox) / CELL));
   const lamps: number[][] = []; const water = drawGround(S.g, d, cellAt, fills);
+  const K: KitSet | undefined = KIT.size ? { far: new KitBatch(32), near: new KitBatch(24) } : undefined;
   for (const b of d.blds) {
+    const kh = (b as any).kit as [string, number, number, number, number] | undefined;
+    if (K && kh && K.far.add(kh[0], (b.x0 + b.x1) / 2, 0, (b.z0 + b.z1) / 2, kh[1], kh[2], kh[3], kh[4])) continue;
     const br = rng(b.seed); const hs = hsets.get(b); const H = b.def.hollow === true ? b.h : (b.def.hollow as number | undefined);
     const others = (x: number, z: number) => d.blds.some((o) => o !== b && x > o.x0 && x < o.x1 && z > o.z0 && z < o.z1) || cellAt(x, z) === ' ';
     drawBuilding(hs ? { ...hs, signs: S.signs } : S, b, d, br, H && H < b.h ? H : 0, others);
     if (hs && H) {
       const fc = b.def.floorCol ?? 0xc9a06c; const nP = Math.round((b.x1 - b.x0) / 0.8);
       for (let i = 0; i < nP; i++) hs.g.quad([b.x0 + ((b.x1 - b.x0) * i) / nP, 0.012, b.z1], [b.x0 + ((b.x1 - b.x0) * (i + 1)) / nP, 0.012, b.z1], [b.x0 + ((b.x1 - b.x0) * (i + 1)) / nP, 0.012, b.z0], [b.x0 + ((b.x1 - b.x0) * i) / nP, 0.012, b.z0], shade(fc, i % 2 ? 0.94 : 1.02));
+      // потолок и плинтус: изнутри видно только само помещение
+      if (!b.def.glass) {
+        const cy = H - 0.03, cc = mix(b.def.col ?? pal.wall[0], 0xffffff, 0.72); hs.g.quad([b.x0, cy, b.z0], [b.x1, cy, b.z0], [b.x1, cy, b.z1], [b.x0, cy, b.z1], cc);
+        const nx = Math.max(1, Math.round((b.x1 - b.x0) / 6)), nz = Math.max(1, Math.round((b.z1 - b.z0) / 6));
+        for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const lx = b.x0 + ((b.x1 - b.x0) * (i + 0.5)) / nx, lz = b.z0 + ((b.z1 - b.z0) * (j + 0.5)) / nz; hs.g.cube(lx, cy - 0.3, lz, 0.03, 0.3, 0.03, 0x4a4a52, { ao: 0 }); hs.g.cyl(lx, cy - 0.52, lz, 0.3, 0.12, 0.22, 0xf2b84b, 10, { ao: 0 }); hs.lit.ball(lx, cy - 0.5, lz, 0.11, 0.11, 0.11, 0xfff3c0, 7, 5, 0); }
+        const bc = shade(fc, 0.62), t = 0.47; for (const [x0, z0, x1, z1] of [[b.x0 + 0.4, b.z0 + 0.4, b.x1 - 0.4, b.z0 + t], [b.x0 + 0.4, b.z1 - t, b.x1 - 0.4, b.z1 - 0.4], [b.x0 + 0.4, b.z0 + 0.4, b.x0 + t, b.z1 - 0.4], [b.x1 - t, b.z0 + 0.4, b.x1 - 0.4, b.z1 - 0.4]]) hs.g.box(x0, 0.012, z0, x1, 0.14, z1, bc, { ao: 0 });
+      }
     }
   }
   const wallCol = (s: Solid): number => { for (const b of hsets.keys()) if (s.x > b.x0 - 0.3 && s.x < b.x1 + 0.3 && s.z > b.z0 - 0.3 && s.z < b.z1 + 0.3) return b.def.col ?? pal.wall[0]; return pal.wall[0]; };
@@ -125,20 +137,22 @@ export function buildDistrict(d: District, M: Mats, cellAt: (x: number, z: numbe
   for (const e of d.ents) {
     if (e.t !== 'prop') continue; const k = e.o.k as string; const pr = rng(Math.round(e.p[0] * 13 + e.p[2] * 7 + 5));
     const tgt = e.o.when ? mk() : owner(e.p[0], e.p[1], e.p[2]);
+    if (K && !e.o.when && tgt === S && kitProp(K, k, e.p[0], e.p[1], e.p[2], e.o.yaw ?? e.yaw ?? 0, pr)) { if (k === 'lamp') { S.lit.ball(e.p[0], e.p[1] + 3.52, e.p[2], 0.15, 0.2, 0.15, 0xfff3c0, 7, 5, 0); lamps.push([e.p[0], e.p[1] + 3.85, e.p[2]]); } continue; }
     tgt.g.at(e.p[0], e.p[1], e.p[2], e.o.yaw ?? e.yaw ?? 0); drawProp(tgt.g, k, pr, { leaf: pal.leaf, trim: pal.trim }); tgt.g.at();
     if (k === 'lamp') { tgt.lit.ball(e.p[0], e.p[1] + 3.82, e.p[2], 0.2, 0.2, 0.2, 0xfff3c0, 7, 5, 0); lamps.push([e.p[0], e.p[1] + 3.85, e.p[2]]); }
     if (e.o.when && tgt.g.count) { const mesh = new THREE.Mesh(tgt.g.geo(), M.opaque); mesh.castShadow = true; mesh.visible = false; group.add(mesh); cond.push({ obj: mesh, when: e.o.when }); }
   }
   // мелочь рисуется отдельно и только вблизи: издалека её всё равно не видно
-  const near = { ...S, g: new GB() };
-  for (const e of d.decor) { const dr = rng(Math.round(e.x * 17 + e.z * 29 + e.v)); drawDecor(FAR.has(e.k) ? S : near, e, pal.leaf, dr); }
+  const near = { ...S, g: new GB(), kit: K }; const SK = { ...S, kit: K };
+  for (const e of d.decor) { const dr = rng(Math.round(e.x * 17 + e.z * 29 + e.v)); drawDecor(FAR.has(e.k) ? SK : near, e, pal.leaf, dr); }
+  if (K) { K.far.build(group, 1); K.near.build(group, 3); }
   const add = (gb: GB, m: THREE.Material, cast: boolean, nearOnly = false) => { if (!gb.count) return; for (const geo of gb.tiles(nearOnly ? 20 : 28)) { const mesh = new THREE.Mesh(geo, m); mesh.castShadow = cast; mesh.receiveShadow = true; mesh.userData.tile = nearOnly ? 2 : 1; group.add(mesh); } };
   add(near.g, M.opaque, true, true);
   add(S.g, M.opaque, true); add(S.lit, M.lit, false); add(S.gl, M.glass, false);
   for (const [b, hs] of hsets) {
     const plane = new THREE.Plane(new THREE.Vector3(0, -1, 0), 1e6); const H = b.def.hollow === true ? b.h : (b.def.hollow as number);
     const mo = M.opaque.clone(), ml = M.lit.clone(), mg = M.glass.clone(); for (const m of [mo, ml, mg]) { m.clippingPlanes = [plane]; m.clipShadows = true; }
-    add(hs.g, mo, true); add(hs.lit, ml, false); add(hs.gl, mg, false); hollow.push({ b, H, plane, lit: ml });
+    add(hs.g, mo, true); add(hs.lit, ml, false); add(hs.gl, mg, false); hollow.push({ b, H, plane, lit: ml, gl: mg, glBase: mg.opacity });
   }
   return { group, cond, hollow, lamps, water: water.count ? water.geo() : null, signs: S.signs };
 }

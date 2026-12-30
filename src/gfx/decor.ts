@@ -1,5 +1,6 @@
 // Уличные украшения: деревья, велосипеды, автоматы, машины, вещи на крышах. Часть — готовые свободные модели, часть собрана кодом.
 import type { Decor } from '../world/defs';
+import { drawCar } from './cars';
 import { CARS } from '../world/dress';
 import { GB, mix, shade } from './gb';
 
@@ -117,7 +118,7 @@ export function drawDecor(S: DSet, e: Decor, leaf: number[], r: R) {
   if (e.k === 'wire') { const to = e.to!; const dx = to[0] - e.x, dz = to[2] - e.z, L = Math.hypot(dx, dz) || 1, px = (-dz / L), pz = dx / L; for (const o of [-0.9, 0, 0.9]) sagWire(g, [e.x + px * o, e.y, e.z + pz * o], [to[0] + px * o, to[1], to[2] + pz * o], 0.5 + L * 0.02); for (const o of [-0.7, 0.7]) sagWire(g, [e.x + px * o, e.y - 0.6, e.z + pz * o], [to[0] + px * o, to[1] - 0.6, to[2] + pz * o], 0.6 + L * 0.02); return; }
   g.at(e.x, e.y, e.z, e.yaw, 1);
   switch (e.k) {
-    case 'car': { const c = CARS[v % CARS.length]; g.model(c[0], { tint: c[0] === 'taxi' ? undefined : col, gl: undefined }); break; }
+    case 'car': { const c = CARS[v % CARS.length]; S.lit.like(g); drawCar(g, S.lit, c[0], col); break; }
     case 'tree': tree(g, r, s, leaf, v % 5 === 0 ? 1 : v % 7 === 0 ? 2 : 0); break;
     case 'pit': g.flat(-0.8, -0.8, 0.8, 0.8, 0.012, 0x6a5240); for (const [x0, z0, x1, z1] of [[-0.9, -0.9, 0.9, -0.78], [-0.9, 0.78, 0.9, 0.9], [-0.9, -0.78, -0.78, 0.78], [0.78, -0.78, 0.9, 0.78]]) g.box(x0, 0, z0, x1, 0.05, z1, 0xbdb8ac, { ao: 0 }); break;
     case 'bush': bush(g, r, s, leaf, v % 3 === 0); break;

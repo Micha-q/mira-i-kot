@@ -132,7 +132,7 @@ export function buildDistrict(d: District, M: Mats, cellAt: (x: number, z: numbe
   // мелочь рисуется отдельно и только вблизи: издалека её всё равно не видно
   const near = { ...S, g: new GB() };
   for (const e of d.decor) { const dr = rng(Math.round(e.x * 17 + e.z * 29 + e.v)); drawDecor(FAR.has(e.k) ? S : near, e, pal.leaf, dr); }
-  const add = (gb: GB, m: THREE.Material, cast: boolean, nearOnly = false) => { if (!gb.count) return; for (const geo of gb.tiles(nearOnly ? 20 : 40)) { const mesh = new THREE.Mesh(geo, m); mesh.castShadow = cast; mesh.receiveShadow = true; mesh.userData.tile = nearOnly ? 2 : 1; group.add(mesh); } };
+  const add = (gb: GB, m: THREE.Material, cast: boolean, nearOnly = false) => { if (!gb.count) return; for (const geo of gb.tiles(nearOnly ? 20 : 28)) { const mesh = new THREE.Mesh(geo, m); mesh.castShadow = cast; mesh.receiveShadow = true; mesh.userData.tile = nearOnly ? 2 : 1; group.add(mesh); } };
   add(near.g, M.opaque, true, true);
   add(S.g, M.opaque, true); add(S.lit, M.lit, false); add(S.gl, M.glass, false);
   for (const [b, hs] of hsets) {

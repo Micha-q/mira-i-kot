@@ -137,7 +137,34 @@ export class GB {
     rings.push([0, ra, 0, 0], [L, rb, 0, 1]); for (let j = 1; j <= H; j++) { const t = (j / H) * (Math.PI / 2); rings.push([L + Math.sin(t) * rb, Math.cos(t) * rb, Math.sin(t), 1]); }
     const A = new THREE.Color(col), B = new THREE.Color(colB);
     for (const [t, r, na, cb] of rings) { const nr = Math.sqrt(Math.max(0, 1 - na * na)); const C = cb ? B : A; for (let s = 0; s <= seg; s++) { const an = (s / seg) * Math.PI * 2, c = Math.cos(an), sn = Math.sin(an); const ox = ux * c + wx * sn, oy = uy * c + wy * sn, oz = uz * c + wz * sn; this.v(a[0] + dx * t + ox * r, a[1] + dy * t + oy * r, a[2] + dz * t + oz * r, ox * nr + dx * na, oy * nr + dy * na, oz * nr + dz * na, C.r, C.g, C.b); } }
-    const w = seg + 1; for (let j = 0; j < rings.length - 1; j++) for (let s = 0; s < seg; s++) { const p = base + j * w + s, q = p + w; this.i.push(p, p + 1, q + 1, p, q + 1, q); }
+    const w = seg + 1; for (let j = 0; j < rings.length - 1; j++) for (let s = 0; s < seg; s++) { const p = base + j * w + s, q = p + w; this.i.push(p, q + 1, p + 1, p, q, q + 1); }
+  }
+  /**
+   * Гладкое тело по сечениям (как корпус лодки по шпангоутам). Сечение: c — центр, r — вектор «вправо» (полуширина),
+   * u — вектор «вверх» (полувысота), n — квадратность (2 — овал, 4 и больше — скруглённый прямоугольник),
+   * kb — во сколько раз нижняя половина ниже верхней, tp — сужение кверху, col — цвет сечения.
+   * Нормали считаются по соседним точкам, поэтому тело выходит гладким при любом изгибе.
+   */
+  loft(secs: { c: number[]; r: number[]; u: number[]; n?: number; kb?: number; tp?: number; col?: number }[], col: number, o: { seg?: number; ao?: number; capA?: boolean; capB?: boolean; paint?: (j: number, fx: number, fy: number, p: number[]) => number | undefined } = {}) {
+    const seg = o.seg ?? 10, ao = o.ao ?? 0.15, m = secs.length; const P: number[][][] = [], F: number[][][] = [];
+    for (let j = 0; j < m; j++) { const q = secs[j]; const e = 2 / (q.n ?? 2); const row: number[][] = [], fr: number[][] = [];
+      for (let s = 0; s < seg; s++) { const a = (s / seg) * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a); let fx = Math.sign(ca) * Math.pow(Math.abs(ca), e), fy = Math.sign(sa) * Math.pow(Math.abs(sa), e); const f0 = fy; if (fy < 0 && q.kb !== undefined) fy *= q.kb; if (q.tp !== undefined) fx *= 1 + (q.tp - 1) * (f0 + 1) / 2;
+        row.push([q.c[0] + q.r[0] * fx + q.u[0] * fy, q.c[1] + q.r[1] * fx + q.u[1] * fy, q.c[2] + q.r[2] * fx + q.u[2] * fy]); fr.push([fx, f0]); }
+      P.push(row); F.push(fr); }
+    const base = this.count; const w = seg + 1; const N: number[][][] = [];
+    for (let j = 0; j < m; j++) { const row: number[][] = []; const ja = Math.max(0, j - 1), jb = Math.min(m - 1, j + 1);
+      for (let s = 0; s < seg; s++) { const a = P[j][(s + 1) % seg], b = P[j][(s + seg - 1) % seg], c = P[jb][s], d = P[ja][s]; const sx = a[0] - b[0], sy = a[1] - b[1], sz = a[2] - b[2], tx = c[0] - d[0], ty = c[1] - d[1], tz = c[2] - d[2];
+        let nx = sy * tz - sz * ty, ny = sz * tx - sx * tz, nz = sx * ty - sy * tx; let l = Math.hypot(nx, ny, nz); const q = secs[j]; const ox = P[j][s][0] - q.c[0], oy = P[j][s][1] - q.c[1], oz = P[j][s][2] - q.c[2];
+        if (l < 1e-9) { nx = ox; ny = oy; nz = oz; l = Math.hypot(nx, ny, nz) || 1; } else if (nx * ox + ny * oy + nz * oz < 0) { nx = -nx; ny = -ny; nz = -nz; }
+        row.push([nx / l, ny / l, nz / l]); }
+      N.push(row); }
+    for (let j = 0; j < m; j++) { const cj = secs[j].col ?? col; for (let s = 0; s <= seg; s++) { const k = s % seg; const p = P[j][k], n = N[j][k], f = F[j][k]; const pc = o.paint ? o.paint(j, f[0], f[1], p) : undefined; TC.setHex(pc ?? cj); const sh = 1 - ao * (1 - (n[1] + 1) / 2); this.v(p[0], p[1], p[2], n[0], n[1], n[2], TC.r * sh, TC.g * sh, TC.b * sh); } }
+    // сторона обхода: по первому невырожденному четырёхугольнику
+    let flip = false; for (let j = 0; j < m - 1; j++) { const a = P[j][0], b = P[j][1], c = P[j + 1][1]; const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2]; const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; if (Math.hypot(nx, ny, nz) < 1e-9) continue; const n = N[j][0]; flip = nx * n[0] + ny * n[1] + nz * n[2] < 0; break; }
+    for (let j = 0; j < m - 1; j++) for (let s = 0; s < seg; s++) { const a = base + j * w + s, c = a + w; if (flip) this.i.push(a, c + 1, a + 1, a, c, c + 1); else this.i.push(a, a + 1, c + 1, a, c + 1, c); }
+    for (const [on, j, dir] of [[o.capA, 0, -1], [o.capB, m - 1, 1]] as [boolean | undefined, number, number][]) { if (!on) continue; const q = secs[j], q2 = secs[j === 0 ? 1 : m - 2]; let nx = (q.c[0] - q2.c[0]), ny = (q.c[1] - q2.c[1]), nz = (q.c[2] - q2.c[2]); const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l; TC.setHex(q.col ?? col);
+      const c0 = this.v(q.c[0], q.c[1], q.c[2], nx, ny, nz, TC.r, TC.g, TC.b); for (let s = 0; s <= seg; s++) { const p = P[j][s % seg]; this.v(p[0], p[1], p[2], nx, ny, nz, TC.r, TC.g, TC.b); }
+      const f2 = flip !== (dir > 0); for (let s = 0; s < seg; s++) { if (f2) this.i.push(c0, c0 + 1 + s, c0 + 2 + s); else this.i.push(c0, c0 + 2 + s, c0 + 1 + s); } }
   }
   /** Бублик: axis — ось отверстия. */
   torus(x: number, y: number, z: number, R: number, r: number, col: number, axis: 'x' | 'y' | 'z' = 'y', seg = 14, tseg = 6) {

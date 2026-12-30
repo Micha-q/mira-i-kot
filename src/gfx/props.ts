@@ -1,4 +1,5 @@
 // Уличные и домашние предметы. Каждый рисуется кодом в начале координат, лицом к +Z.
+import { drawCar } from './cars';
 import { GB, shade } from './gb';
 
 type R = () => number;
@@ -27,11 +28,7 @@ function crate(g: GB, s = 1, h = 1) {
   g.cube(0, h, 0, s * 0.96, 0.02, 0.1, DWOOD); g.cube(0, h, 0, 0.1, 0.02, s * 0.96, DWOOD);
 }
 function car(g: GB, r: R) {
-  const col = [0xe85d4a, 0x4aa3df, 0xf2b63c, 0x6cc070, 0xf4f1e8, 0x8a6fb3][(r() * 6) | 0];
-  g.box(-0.9, 0.3, -2.05, 0.9, 0.85, 2.05, col, { ao: 0.2 }); g.box(-0.8, 0.85, -1.2, 0.8, 1.38, 0.9, shade(col, 1.05)); g.box(-0.82, 0.92, -1.1, 0.82, 1.28, 0.8, 0x2f3d50);
-  g.box(-0.78, 0.92, -1.22, 0.78, 1.28, 0.92, 0x2f3d50); g.box(-0.8, 1.3, -1.2, 0.8, 1.4, 0.9, shade(col, 1.08));
-  for (const x of [-0.9, 0.9]) for (const z of [-1.3, 1.3]) { g.cube(x, 0, z, 0.24, 0.62, 0.62, 0x22262c); g.cube(x * 1.02, 0.18, z, 0.22, 0.26, 0.26, 0xc9ced4); }
-  g.cube(-0.6, 0.55, 2.06, 0.3, 0.16, 0.04, 0xfff3c0); g.cube(0.6, 0.55, 2.06, 0.3, 0.16, 0.04, 0xfff3c0); g.cube(-0.6, 0.55, -2.06, 0.3, 0.14, 0.04, 0xd8493c); g.cube(0.6, 0.55, -2.06, 0.3, 0.14, 0.04, 0xd8493c);
+  const col = [0xe85d4a, 0x4aa3df, 0xf2b63c, 0x6cc070, 0xf4f1e8, 0x8a6fb3][(r() * 6) | 0]; drawCar(g, g, r() < 0.5 ? 'sedan' : 'wagon', col);
 }
 function stall(g: GB, r: R) {
   const col = [0xe85d4a, 0x4aa3df, 0xf2b63c, 0x6cc070][(r() * 4) | 0];

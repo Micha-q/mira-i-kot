@@ -22,7 +22,7 @@ const TOD: Record<string, TodDef> = {
 const LEVELS = [{ pr: 2, sh: 2048 }, { pr: 1.5, sh: 2048 }, { pr: 1.5, sh: 1024 }, { pr: 1.25, sh: 1024 }, { pr: 1, sh: 0 }];
 const CAM_CAT = 2.35, CAM_MIRA = 4.4;
 /** Дальность прорисовки города по уровням качества, м. */
-const CULL = [200, 175, 150, 130, 110];
+const CULL = [150, 132, 115, 100, 86];
 /** Доля этой дальности для мелких уличных предметов. */
 const NEAR = 0.45;
 export type Quality = 'auto' | 'high' | 'low';

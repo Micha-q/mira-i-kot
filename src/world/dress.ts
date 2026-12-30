@@ -14,17 +14,20 @@ export const DCOL: Record<string, [number, number, number, string?]> = {
   lwall: [2.9, 1.15, 0.24, 'stone'], rail: [2.9, 0.95, 0.12, 'metal'], hedge: [2.9, 0.8, 0.6], pole2: [0.2, 2.6, 0.2, 'metal'], stool: [0.4, 0.5, 0.4, 'wood'], pump: [0.5, 1.2, 0.5, 'metal'],
 };
 /** Машины для парковки: [модель, ширина, высота, длина]. */
-export const CARS: [string, number, number, number][] = [['car1', 1.87, 1.5, 4.1], ['car2', 2.1, 1.7, 4.2], ['car3', 2.3, 1.95, 4.5], ['car4', 1.88, 1.6, 4.2], ['car5', 2.0, 1.7, 3.9], ['car6', 1.95, 1.65, 4.4], ['van', 2.3, 2.0, 5.0], ['taxi', 1.88, 1.75, 4.2]];
+/** Машины: название, ширина, высота, длина. По этим же размерам их рисует src/gfx/cars.ts. */
+export const CARS: [string, number, number, number][] = [['kei', 1.48, 1.7, 3.4], ['hatch', 1.62, 1.48, 3.7], ['sedan', 1.68, 1.42, 4.3], ['truck', 1.48, 1.75, 3.4], ['van', 1.72, 1.95, 4.4], ['taxi', 1.68, 1.42, 4.3], ['retro', 1.56, 1.45, 3.5], ['wagon', 1.66, 1.5, 4.2]];
 export const CAR_COLS = [0xe8584a, 0x4f9fe0, 0xf5f1e6, 0xf2c14a, 0x6cc48a, 0x9a8fe0, 0xf29a6a, 0x58c4c8, 0xdfe4ea, 0x3d4a5c, 0xf2a0b8];
 
 const SIDES: Side[] = ['S', 'E', 'N', 'W'];
+/** Улица в поперечнике, метры от внешнего края дороги: ряд домов, бордюр, стенка там, где домов нет, столбы, белая линия, середина стоящей машины. */
+export const BAND_IN = 0.3, BAND_OUT = 6.2, KERB = 6.45, WALL_AT = 6.05, POLE_AT = 6.95, EDGE_LINE = 7.2, CAR_AT = 7.9;
 
 /** План фасада: где двери, витрины и окна. Один и тот же для картинки и для расстановки вещей. */
 export function facadePlan(b: Bld, d: District, bAt: (x: number, z: number) => boolean): Plan {
   const r = rng(b.seed * 31 + 7); const bd = b.def; const style = bd.style ?? d.def.style ?? 'house'; const roof = bd.roof ?? (style === 'old' ? 'gable' : 'flat');
   const y0 = bd.hollow && bd.hollow !== true ? (bd.hollow as number) : 0; const nf = Math.max(1, Math.round((b.h - y0 - 0.6) / 3)); const fh = (b.h - y0 - 0.5) / nf;
   const open = (s: Side) => { const si = sideInfo(b, s); return !bAt(si.x + si.nx * 0.6, si.z + si.nz * 0.6); };
-  let di = (r() * 4) | 0; for (let k = 0; k < 4 && !open(SIDES[di]); k++) di = (di + 1) % 4; const doorSide = SIDES[di];
+  let di = (r() * 4) | 0; const fr = (b as any).front as Side | undefined; if (fr && open(fr)) di = SIDES.indexOf(fr); for (let k = 0; k < 4 && !open(SIDES[di]); k++) di = (di + 1) % 4; const doorSide = SIDES[di];
   const sides: FacadeSide[] = SIDES.map((side) => {
     const si = sideInfo(b, side); const L = si.len; const bays: Bay[] = []; const op = open(side);
     if (!op || style === 'container' || b.h < 1.5) return { side, len: L, bays, open: op };
@@ -71,6 +74,8 @@ function dress(d: District, cellAt: (x: number, z: number) => string, clear?: st
   }
   for (const c of d.climbs) { keep(c.x, c.z, 1.2); keep(c.x + c.nx * 1.3, c.z + c.nz * 1.3, 1.5); }
   for (const w of d.wires) { keep(w.a[0], w.a[2], 1.2); keep(w.b[0], w.b[2], 1.2); }
+  for (const w of d.wires) occ.line(w.a[0], w.a[2], w.b[0], w.b[2], 1.1, 4); // под проводами новых домов нет
+  for (const z of d.zones) occ.mark(z.x0 - 1.5, z.z0 - 1.5, z.x1 + 1.5, z.z1 + 1.5, 2);
   for (const m of d.movers) { if (m.circle) { keep(m.circle.c[0], m.circle.c[2], m.circle.r + 2.5); continue; } const w = Math.max(m.s[0], m.s[2]) / 2 + 1.2; occ.line(m.a[0], m.a[2], m.b[0], m.b[2], w, 2); }
   if (d.def.id === 1) keep(30, 31, 4);
   if (clear) { const bits = b64(clear); const M = CELL * N; for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) if (bits[(j * M + i) >> 3] & (1 << ((j * M + i) & 7))) occ.mark(ox + i - 0.7, oz + j - 0.7, ox + i + 1.7, oz + j + 1.7, 2); }
@@ -89,28 +94,62 @@ function dress(d: District, cellAt: (x: number, z: number) => string, clear?: st
   const cell = (c: number, rr: number) => (c >= 0 && rr >= 0 && c < N && rr < N ? d.cells[rr][c] : cellAt(ox + c * CELL + 5, oz + rr * CELL + 5));
   const bAt = (x: number, z: number) => d.blds.some((o) => x > o.x0 && x < o.x1 && z > o.z0 && z < o.z1) || cellAt(x, z) === ' ';
 
-  // --- дополнительные домики на пустых участках: город становится тесным, с узкими проходами ---
-  const FILL: Record<number, [number, string[]]> = { 1: [0.62, ['house', 'house', 'house', 'shop', 'garage']], 2: [0.66, ['shop', 'shop', 'house', 'house']], 3: [0.3, ['house', 'old', 'kiosk']], 4: [0.5, ['ware', 'garage', 'house', 'shop']], 5: [0.68, ['old', 'old', 'old', 'shop']] };
+  // --- дополнительные домики: город тесный, с узкими проходами между стенами ---
+  const FILL: Record<number, [number, string[]]> = { 1: [0.9, ['house', 'house', 'house', 'shop', 'garage']], 2: [0.9, ['shop', 'shop', 'house', 'house']], 3: [0.4, ['house', 'old', 'kiosk']], 4: [0.78, ['ware', 'garage', 'house', 'shop']], 5: [0.92, ['old', 'old', 'old', 'shop']] };
   const FCOL = [0xf3e3c8, 0xe9d2bd, 0xd9e3e6, 0xf0c9b0, 0xe3e9d0, 0xcfd8e2, 0xf5ecd8, 0xd7c3ad, 0xe6b8a8, 0xc9d9c2, 0xb9c7d6, 0xf2d6a2, 0xd9a48a, 0xbfb5a8];
   const FROOF = [0x7d726b, 0xa85a48, 0x5f7a8a, 0x8c6a55, 0x4f6a5a, 0x6a6f80, 0xb8553e];
   const filled = new Set<number>(); const [fp, fst] = FILL[d.def.id] ?? [0.5, ['house']];
+  const high = d.ents.filter((e) => e.p[1] > 2.5);
+  /** Высокий дом не ставится рядом с тем, что лежит на крышах: прыжки между крышами остаются прежними. */
+  const canTall = (x: number, z: number) => !high.some((e) => Math.hypot(e.p[0] - x, e.p[2] - z) < 14) && !d.climbs.some((c) => Math.hypot(c.x - x, c.z - z) < 9);
+  const freeB = (x0: number, z0: number, x1: number, z1: number, m: number) => !occ.test(x0 - m, z0 - m, x1 + m, z1 + m, 7);
+  const addBld = (x0: number, z0: number, x1: number, z1: number, style: string, cr: () => number, seed: number, front?: Side): Bld => {
+    const w = x1 - x0, l = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, small = Math.min(w, l) < 5; const k = cr();
+    const h = style === 'garage' ? 2.4 + cr() * 0.4 : style === 'kiosk' ? 3 : style === 'ware' ? 4.5 + cr() * 2 : k < (small ? 0.5 : 0.22) ? 3.5 + cr() * 0.4 : k < 0.7 || !canTall(cx, cz) ? 6.4 + cr() * 0.5 : 9.3 + cr() * 0.6;
+    const roof = style === 'old' || (style === 'house' && cr() < 0.6) ? 'gable' : 'flat';
+    const b: Bld = { d: d.def.id, x0, z0, x1, z1, h, def: { h, style: style as any, roof: roof as any, col: FCOL[(cr() * FCOL.length) | 0], roofCol: FROOF[(cr() * FROOF.length) | 0] }, seed };
+    d.blds.push(b); d.solids.push({ x: cx, y: h / 2, z: cz, sx: w, sy: h, sz: l, surf: 'roof', vis: 'bld' });
+    if (roof === 'gable') { const axis = w >= l ? 'x' : 'z'; const span = axis === 'x' ? l : w; d.solids.push({ x: cx, y: h, z: cz, sx: w, sy: 0, sz: l, gable: { rh: Math.min(3.2, span * 0.28), axis }, surf: 'tile', vis: 'none' }); }
+    occ.mark(x0 - 0.25, z0 - 0.25, x1 + 0.25, z1 + 0.25, 1); (b as any).fill = true; if (front) (b as any).front = front; return b;
+  };
+  const SMALL: [number, number, number][] = [[5.6, 0, 0], [4.8, -1.3, -1.3], [4.8, 1.3, -1.3], [4.8, -1.3, 1.3], [4.8, 1.3, 1.3], [4.2, -1.8, 0], [4.2, 1.8, 0], [4.2, 0, -1.8], [4.2, 0, 1.8]];
   for (let rr = 1; rr < N - 1; rr++) for (let c = 1; c < N - 1; c++) {
     if (d.cells[rr][c] !== '.' || filled.has(rr * N + c)) continue; const cr = rng(d.def.seed * 733 + rr * 41 + c * 7); if (cr() > fp) continue;
     const x0c = ox + c * CELL, z0c = oz + rr * CELL; let w = 5.4 + cr() * 2.2, l = 5.4 + cr() * 2.2; let cx = x0c + 5 + (cr() - 0.5) * (7.6 - w), cz = z0c + 5 + (cr() - 0.5) * (7.6 - l); let two = 0;
     if (cr() < 0.3 && c + 1 < N - 1 && d.cells[rr][c + 1] === '.' && !filled.has(rr * N + c + 1)) { w = 12 + cr() * 5; cx = x0c + 10 + (cr() - 0.5) * (17.4 - w); two = 1; }
     else if (cr() < 0.3 && rr + 1 < N - 1 && d.cells[rr + 1][c] === '.' && !filled.has((rr + 1) * N + c)) { l = 12 + cr() * 5; cz = z0c + 10 + (cr() - 0.5) * (17.4 - l); two = 2; }
-    let bx0 = cx - w / 2, bx1 = cx + w / 2, bz0 = cz - l / 2, bz1 = cz + l / 2;
-    if (occ.test(bx0 - 0.9, bz0 - 0.9, bx1 + 0.9, bz1 + 0.9, 3)) { if (!two) continue; two = 0; w = 5.6; l = 5.6; cx = x0c + 5; cz = z0c + 5; bx0 = cx - w / 2; bx1 = cx + w / 2; bz0 = cz - l / 2; bz1 = cz + l / 2; if (occ.test(bx0 - 0.9, bz0 - 0.9, bx1 + 0.9, bz1 + 0.9, 3)) continue; }
-    const style = fst[(cr() * fst.length) | 0] as any; const h = style === 'garage' ? 2.4 + cr() * 0.4 : style === 'kiosk' ? 3 : style === 'ware' ? 4.5 + cr() * 2 : cr() < 0.55 ? 3.5 + cr() * 0.4 : 6.4 + cr() * 0.5;
-    const roof = style === 'old' || (style === 'house' && cr() < 0.6) ? 'gable' : 'flat';
-    const b: Bld = { d: d.def.id, x0: bx0, z0: bz0, x1: bx1, z1: bz1, h, def: { h, style, roof: roof as any, col: FCOL[(cr() * FCOL.length) | 0], roofCol: FROOF[(cr() * FROOF.length) | 0] }, seed: d.def.seed * 5000 + rr * 20 + c };
-    d.blds.push(b); d.solids.push({ x: cx, y: h / 2, z: cz, sx: w, sy: h, sz: l, surf: 'roof', vis: 'bld' });
-    if (roof === 'gable') { const axis = w >= l ? 'x' : 'z'; const span = axis === 'x' ? l : w; d.solids.push({ x: cx, y: h, z: cz, sx: w, sy: 0, sz: l, gable: { rh: Math.min(3.2, span * 0.28), axis }, surf: 'tile', vis: 'none' }); }
-    occ.mark(bx0 - 0.25, bz0 - 0.25, bx1 + 0.25, bz1 + 0.25, 1); filled.add(rr * N + c); if (two === 1) filled.add(rr * N + c + 1); if (two === 2) filled.add((rr + 1) * N + c);
-    (b as any).fill = true;
+    let ok = freeB(cx - w / 2, cz - l / 2, cx + w / 2, cz + l / 2, 0.9);
+    if (!ok) { two = 0; for (const [sz, dx, dz] of SMALL) { w = l = sz; cx = x0c + 5 + dx; cz = z0c + 5 + dz; if (freeB(cx - w / 2, cz - l / 2, cx + w / 2, cz + l / 2, 0.7)) { ok = true; break; } } }
+    if (!ok) continue;
+    let style = fst[(cr() * fst.length) | 0]; if (Math.min(w, l) < 5 && (style === 'shop' || style === 'ware')) style = cr() < 0.5 ? 'garage' : 'house';
+    addBld(cx - w / 2, cz - l / 2, cx + w / 2, cz + l / 2, style, cr, d.def.seed * 5000 + rr * 20 + c);
+    filled.add(rr * N + c); if (two === 1) filled.add(rr * N + c + 1); if (two === 2) filled.add((rr + 1) * N + c);
   }
 
-  // --- улицы: тротуар, парковка, деревья, столбы ---
+  // --- ряды домов вдоль дорог: широкая дорога превращается в узкую улицу между стенами ---
+  const BAND: Record<number, string[]> = { 1: ['house', 'house', 'shop', 'house', 'garage'], 2: ['shop', 'shop', 'shop', 'house'], 3: ['kiosk', 'house'], 4: ['ware', 'shop', 'house', 'garage'], 5: ['old', 'shop', 'old', 'old'] };
+  const band = new Set<number>(); const bst = BAND[d.def.id] ?? ['house'];
+  for (let rr = 0; rr < N; rr++) for (let c = 0; c < N; c++) {
+    if (d.cells[rr][c] !== '=') continue;
+    const L = cell(c - 1, rr) === '=', R = cell(c + 1, rr) === '=', U = cell(c, rr - 1) === '=', D = cell(c, rr + 1) === '=';
+    let nx = 0, nz = 0; if (L && R && U !== D) nz = U ? 1 : -1; else if (U && D && L !== R) nx = L ? 1 : -1; else continue;
+    if (cell(c + nx, rr + nz) !== '.') continue;
+    const cr = rng(d.def.seed * 919 + rr * 37 + c * 11); const cx = ox + c * CELL + 5, cz = oz + rr * CELL + 5, tx = Math.abs(nz), tz = Math.abs(nx);
+    const rect = (s0: number, s1: number): [number, number, number, number] => { const ax = cx + nx * (5 - BAND_IN) + tx * s0, az = cz + nz * (5 - BAND_IN) + tz * s0, bx = cx + nx * (5 - BAND_OUT) + tx * s1, bz = cz + nz * (5 - BAND_OUT) + tz * s1; return [Math.min(ax, bx), Math.min(az, bz), Math.max(ax, bx), Math.max(az, bz)]; };
+    const free: boolean[] = []; for (let i = 0; i < 5; i++) { const q = rect(-5 + i * 2, -3 + i * 2); free.push(!occ.test(q[0] + 0.05, q[1] + 0.05, q[2] - 0.05, q[3] - 0.05, 7) && !occ.test(q[0] - 0.3 * tx + 0.05, q[1] - 0.3 * tz + 0.05, q[2] + 0.3 * tx - 0.05, q[3] + 0.3 * tz - 0.05, 6)); }
+    // проход между домами: один на клетку, не всегда
+    if (cr() < 0.4) { const g = 1 + ((cr() * 3) | 0); if (free[g - 1] && free[g + 1]) free[g] = false; }
+    const front: Side = nz === 1 ? 'N' : nz === -1 ? 'S' : nx === 1 ? 'W' : 'E'; let i = 0, n = 0;
+    while (i < 5) {
+      if (!free[i]) { i++; continue; } let j = i; while (j < 5 && free[j]) j++; let len = j - i;
+      if (len < 2) { i = j; continue; }
+      if (len >= 4 && cr() < 0.55) len = len === 5 ? (cr() < 0.5 ? 2 : 3) : 2;
+      const q = rect(-5 + i * 2, -5 + (i + len) * 2); let style = bst[(cr() * bst.length) | 0]; if (len < 3 && style === 'ware') style = 'garage';
+      addBld(q[0], q[1], q[2], q[3], style, cr, d.def.seed * 5000 + 600 + (rr * 20 + c) * 7 + n, front); n++; band.add(rr * N + c); i += len;
+    }
+  }
+
+  // --- улицы: узкий проезд между стенами, столбы у стен, машины по одной стороне ---
   let lastPole: V3 | null = null;
   for (let rr = 0; rr < N; rr++) for (let c = 0; c < N; c++) {
     if (d.cells[rr][c] !== '=') continue;
@@ -119,22 +158,24 @@ function dress(d: District, cellAt: (x: number, z: number) => string, clear?: st
     const edge = cell(c + nx, rr + nz); if (edge === '~' || edge === ' ') continue;
     const cx = ox + c * CELL + 5, cz = oz + rr * CELL + 5, tx = Math.abs(nz), tz = Math.abs(nx); const yaw = tx ? Math.PI / 2 : 0;
     const at = (dEdge: number, s: number): [number, number] => [cx + nx * (5 - dEdge) + tx * s, cz + nz * (5 - dEdge) + tz * s];
-    // припаркованная машина
-    if (r() < 0.78) { const car = pick(CARS); const [x, z] = at(5.85, (r() - 0.5) * 2.5); put('car', x, z, yaw + (r() < 0.5 ? Math.PI : 0), { v: CARS.indexOf(car), col: pick(CAR_COLS), size: [car[1], car[2], car[3], 'metal'] }); }
-    else if (r() < 0.3) { const [x, z] = at(5.6, (r() - 0.5) * 5); put('cone', x, z, 0); const [x2, z2] = at(5.9, (r() - 0.5) * 5); put('cone', x2, z2, 0); }
-    else if (r() < 0.25) { const [x, z] = at(5.5, (r() - 0.5) * 4); put('scooter', x, z, yaw, { col: pick(CAR_COLS) }); }
-    // кромка тротуара: дерево, столб, фонарь, знак
-    const slotA = at(3.85, -2.6), slotB = at(3.85, 2.4); const idx = tx ? c : rr;
-    if (idx % 2 === 0 || r() < 0.35) { if (put('tree', slotA[0], slotA[1], r() * 6, { v: (r() * 1000) | 0, s: 0.85 + r() * 0.3 })) { /* приствольный круг рисует картинка */ } }
-    else { const [x, z] = slotA; if (put('upole', x, z, yaw)) { const top: V3 = [x, 7.6, z]; if (lastPole && Math.hypot(lastPole[0] - x, lastPole[2] - z) < 26) out.push({ k: 'wire', x: lastPole[0], y: lastPole[1], z: lastPole[2], yaw: 0, v: 0, to: top }); lastPole = top; } }
+    const idx = tx ? c : rr; const hasB = band.has(rr * N + c);
+    // там, где ряда домов нет, улицу держит стенка или изгородь с проходом, а за ней — палисадник
+    if (!hasB) {
+      const kind = r(), gap = (r() * 3) | 0, along = tz === 1;
+      for (let i = 0; i < 3; i++) { if (i === gap) continue; const [x, z] = at(WALL_AT, [-3.1, 0, 3.1][i]); if (kind < 0.4) put('hedge', x, z, 0, { size: along ? [0.6, 0.8, 2.9] : [2.9, 0.8, 0.6], v: along ? 1 : 0 }); else put('lwall', x, z, 0, { size: along ? [0.24, 1.15, 2.9, 'stone'] : [2.9, 1.15, 0.24, 'stone'], v: (along ? 1 : 0) + 2 * (kind < 0.62 ? 0 : kind < 0.82 ? 1 : 2) }); }
+      for (let i = 0; i < 2; i++) if (r() < 0.7) { const [x, z] = at(1.6 + r() * 2.6, -3.6 + i * 4.6 + r() * 2.4); put('tree', x, z, r() * 6, { v: (r() * 1000) | 0, s: 0.8 + r() * 0.3 }); }
+      for (let i = 0; i < 3; i++) if (r() < 0.6) { const [x, z] = at(4.6 + r() * 0.5, -3.6 + i * 3.4 + (r() - 0.5)); put(pick(['bush', 'bush', 'planter', 'pot', 'flowers']), x, z, r() * 6, { v: (r() * 1000) | 0, s: 0.8 + r() * 0.4 }); }
+    }
+    // машина у стены: стороны чередуются, чтобы проезд оставался свободным
+    const mySide = ((idx >> 1) & 1) === (nx + nz > 0 ? 1 : 0);
+    if (mySide && r() < 0.62) { const car = pick(CARS); const [x, z] = at(CAR_AT, (r() - 0.5) * 2.5); put('car', x, z, yaw + (r() < 0.5 ? Math.PI : 0), { v: CARS.indexOf(car), col: pick(CAR_COLS), size: [car[1], car[2], car[3], 'metal'] }); }
+    else if (r() < 0.16) { const [x, z] = at(POLE_AT + 0.1, (r() - 0.5) * 5); put('cone', x, z, 0); const [x2, z2] = at(POLE_AT + 0.4, (r() - 0.5) * 5); put('cone', x2, z2, 0); }
+    else if (r() < 0.22) { const [x, z] = at(POLE_AT + 0.25, (r() - 0.5) * 4); put('scooter', x, z, yaw, { col: pick(CAR_COLS) }); }
+    // у самой стены: столб с проводами, знак, колонка
+    const slotA = at(POLE_AT, -2.6), slotB = at(POLE_AT, 2.4);
+    if (idx % 2 === 0) { const [x, z] = slotA; if (put('upole', x, z, yaw)) { const top: V3 = [x, 7.6, z]; if (lastPole && Math.hypot(lastPole[0] - x, lastPole[2] - z) < 46) out.push({ k: 'wire', x: lastPole[0], y: lastPole[1], z: lastPole[2], yaw: 0, v: 0, to: top }); lastPole = top; } }
     const kB = r(); const [bx, bz] = slotB;
-    if (kB < 0.2) put('signpost', bx, bz, yaw + (nx + nz > 0 ? 0 : Math.PI), { v: (r() * 4) | 0 }); else if (kB < 0.36) put('hydrant', bx, bz, 0); else if (kB < 0.52) { put('bollard', bx, bz, 0); const q = at(3.85, 3.6); put('bollard', q[0], q[1], 0); } else if (kB < 0.66) put('bike', bx, bz, yaw + 0.0, { col: pick(CAR_COLS) }); else if (kB < 0.78) put('bin', bx, bz, 0, { v: (r() * 3) | 0 });
-    // ограждение вдоль проезжей части
-    if (r() < 0.45) { const q = at(4.3, 0.2); put('rail', q[0], q[1], 0, { size: tx ? [2.9, 0.95, 0.12, 'metal'] : [0.12, 0.95, 2.9, 'metal'], v: tx ? 0 : 1 }); }
-    // вдоль домов и заборов: скамейки, цветы, автоматы, велосипеды
-    const INNER = ['planter', 'planter', 'pot', 'pot', 'bench', 'vend', 'bike', 'aframe', 'mailbox', 'bin', 'crates', 'scooter', 'capsule', 'planter'];
-    for (let i = 0; i < 3; i++) { if (r() > 0.72) continue; const k = pick(INNER); const [x, z] = at(0.75 + r() * 0.35, -3.3 + i * 3.3 + (r() - 0.5) * 1.6); put(k, x, z, k === 'bike' || k === 'scooter' ? yaw : Math.atan2(-nx, -nz), { v: (r() * 1000) | 0, col: pick(CAR_COLS) }); }
-    if (r() < 0.3) { const [x, z] = at(1.6 + r() * 1.2, (r() - 0.5) * 8); put('flowers', x, z, r() * 6, { v: (r() * 1000) | 0 }); }
+    if (kB < 0.2) put('signpost', bx, bz, yaw + (nx + nz > 0 ? 0 : Math.PI), { v: (r() * 4) | 0 }); else if (kB < 0.32) put('hydrant', bx, bz, 0); else if (kB < 0.44) { put('bollard', bx, bz, 0); const q = at(POLE_AT, 3.6); put('bollard', q[0], q[1], 0); } else if (kB < 0.56) put('bike', bx, bz, yaw, { col: pick(CAR_COLS) }); else if (kB < 0.64) put('bin', bx, bz, 0, { v: (r() * 3) | 0 });
   }
 
   // --- у стен домов ---
@@ -189,6 +230,7 @@ function dress(d: District, cellAt: (x: number, z: number) => string, clear?: st
   }
 
   // --- открытая земля, газоны, площади ---
+  const straightRoad = (c: number, rr: number) => { const L = cell(c - 1, rr) === '=', R = cell(c + 1, rr) === '=', U = cell(c, rr - 1) === '=', D = cell(c, rr + 1) === '='; return (L && R && U !== D) || (U && D && L !== R); };
   const yard: number[] = new Array(N * N).fill(0); d.yard = yard;
   for (let rr = 0; rr < N; rr++) for (let c = 0; c < N; c++) { if (d.cells[rr][c] !== '.' || filled.has(rr * N + c)) continue; const u = rng(d.def.seed * 733 + (rr >> 1) * 37 + (c >> 1) * 11)(); yard[rr * N + c] = u < 0.36 ? 2 : u < 0.52 ? 3 : 0; }
   for (let rr = 0; rr < N; rr++) for (let c = 0; c < N; c++) {
@@ -218,6 +260,6 @@ function dress(d: District, cellAt: (x: number, z: number) => string, clear?: st
       if (ch === '.') for (let i = 0; i < 2; i++) if (cr() < 0.5) put(pick(['pot', 'planter', 'cone', 'bin', 'crates', 'barrel', 'bush', 'bike', 'tires']), x0 + 0.8 + cr() * 8.4, z0 + 0.8 + cr() * 8.4, ((cr() * 4) | 0) * Math.PI / 2, { v: (cr() * 1000) | 0, col: pick(CAR_COLS), s: 0.8 + cr() * 0.3 });
     }
     // живая изгородь, каменная стенка или заборчик вдоль границы с дорогой
-    if (ch === '.' && !filled.has(rr * N + c)) for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { if (cell(c + dc, rr + dr) !== '=' || cr() < 0.12) continue; const ex = x0 + 5 + dc * 4.55, ez = z0 + 5 + dr * 4.55; const along = dc !== 0; const kind = cr(); const gap = (cr() * 3) | 0; for (let i = 0; i < 3; i++) { if (i === gap) continue; const sft = [-3.1, 0, 3.1][i]; if (kind < 0.4) put('hedge', ex + (along ? 0 : sft), ez + (along ? sft : 0), 0, { size: along ? [0.6, 0.8, 2.9] : [2.9, 0.8, 0.6], v: along ? 1 : 0 }); else put('lwall', ex + (along ? 0 : sft), ez + (along ? sft : 0), 0, { size: along ? [0.24, 1.15, 2.9, 'stone'] : [2.9, 1.15, 0.24, 'stone'], v: (along ? 1 : 0) + 2 * (kind < 0.62 ? 0 : kind < 0.82 ? 1 : 2) }); } }
+    if (ch === '.' && !filled.has(rr * N + c)) for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { if (cell(c + dc, rr + dr) !== '=' || straightRoad(c + dc, rr + dr) || cr() < 0.12) continue; const ex = x0 + 5 + dc * 4.55, ez = z0 + 5 + dr * 4.55; const along = dc !== 0; const kind = cr(); const gap = (cr() * 3) | 0; for (let i = 0; i < 3; i++) { if (i === gap) continue; const sft = [-3.1, 0, 3.1][i]; if (kind < 0.4) put('hedge', ex + (along ? 0 : sft), ez + (along ? sft : 0), 0, { size: along ? [0.6, 0.8, 2.9] : [2.9, 0.8, 0.6], v: along ? 1 : 0 }); else put('lwall', ex + (along ? 0 : sft), ez + (along ? sft : 0), 0, { size: along ? [0.24, 1.15, 2.9, 'stone'] : [2.9, 1.15, 0.24, 'stone'], v: (along ? 1 : 0) + 2 * (kind < 0.62 ? 0 : kind < 0.82 ? 1 : 2) }); } }
   }
 }

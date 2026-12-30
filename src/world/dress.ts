@@ -5,7 +5,7 @@ import { rng, sideInfo } from './layout';
 
 /** Размер столкновения: [ширина, высота, длина, поверхность]. Нет записи — предмет только для красоты. */
 export const DCOL: Record<string, [number, number, number, string?]> = {
-  pot: [0.5, 0.55, 0.5, 'stone'], planter: [1.7, 0.5, 0.55, 'wood'], acunit: [0.95, 0.72, 0.45, 'metal'], bike: [0.45, 1.0, 1.75, 'metal'], scooter: [0.6, 1.05, 1.6, 'metal'],
+  pot: [0.5, 0.55, 0.5, 'stone'], planter: [1.7, 0.5, 0.55, 'wood'], acunit: [0.95, 0.72, 0.45, 'metal'], bike: [0.48, 0.97, 1.64, 'metal'], scooter: [0.6, 1.05, 1.6, 'metal'],
   vend: [1.05, 1.9, 0.8, 'metal'], crates: [0.85, 0.8, 0.85, 'wood'], bin: [0.6, 0.9, 0.6, 'metal'], mailbox: [0.5, 1.2, 0.45, 'metal'], aframe: [0.65, 0.95, 0.55, 'wood'],
   bench: [2.0, 0.5, 0.7, 'wood'], cone: [0.36, 0.6, 0.36], bollard: [0.26, 0.8, 0.26, 'stone'], hydrant: [0.42, 0.75, 0.42, 'metal'], tires: [0.75, 0.62, 0.75], barrel: [0.72, 0.95, 0.72, 'metal'],
   tree: [0.55, 5, 0.55, 'wood'], rock: [0.9, 0.5, 0.8, 'stone'], upole: [0.34, 8, 0.34, 'wood'], slamp: [0.3, 4.6, 0.3, 'metal'], signpost: [0.22, 2.4, 0.22, 'metal'], tlight: [0.36, 3.8, 0.36, 'metal'],

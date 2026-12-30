@@ -8,6 +8,8 @@ import { GB } from './gb';
 import { drawHat, drawNeck, type ActorMats, type Pose, type Rig, type Wear } from './actors';
 
 interface HumanModel { scene: THREE.Object3D; clips: THREE.AnimationClip[]; H: number; hipY: number; headC: THREE.Vector3; headR: number; neckR: number }
+import { MiraLook } from './look';
+import { prepareCat, CatMotion, jumpPhase } from './feline';
 interface CatModel { scene: THREE.Object3D; clips: THREE.AnimationClip[]; H: number; len: number; coats: Record<string, THREE.Texture> }
 /** Люди с готовыми моделями в public/chars. Остальные жители рисуются кодом. */
 const HUMANS = ['mira'];
@@ -44,6 +46,7 @@ export async function loadChars(base: string): Promise<void> {
     });
   }
   if (cat) {
+    prepareCat(cat.scene);
     const bb = new THREE.Box3().setFromObject(cat.scene); const coats: Record<string, THREE.Texture> = {}; const TL = new THREE.TextureLoader();
     await Promise.all(['ginger', 'grey', 'white'].map(async (c) => { try { const t = await TL.loadAsync(`${base}chars/cat_${c}.jpg`); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; coats[c] = t; } catch { /* останется основная масть */ } }));
     cat.scene.traverse((o) => { const m = o as THREE.SkinnedMesh; if (m.isSkinnedMesh) { m.frustumCulled = false; m.castShadow = true; } });
@@ -60,7 +63,7 @@ export interface HumanOpt { H: number; head?: number; hat?: Wear; neck?: Wear; t
 export class SkinHuman implements Rig {
   root = new THREE.Group(); height: number;
   private model: THREE.Object3D; private B: Record<string, THREE.Bone>; private mixer: THREE.AnimationMixer; private act: Record<string, THREE.AnimationAction> = {};
-  private md: HumanModel; private hatG = new THREE.Group(); private neckG = new THREE.Group(); private mat: THREE.MeshStandardMaterial | null = null; private jacket = { value: new THREE.Color(1, 1, 1) }; private jacketOn = { value: 0 };
+  private md: HumanModel; private hatG = new THREE.Group(); private neckG = new THREE.Group(); private look?: MiraLook;
   private wP = 0; private wA = 0; private wR = 0; private ph = Math.random() * 6; private hipK = 1; private sc = 1;
   private r = { aL: 0, aR: 0, zL: 0, zR: 0, eL: 0, eR: 0, lL: 0, lR: 0, kL: 0, kR: 0, lean: 0, hy: 0, head: 0, hipX: 0 };
   private wt = { idle: 1, walk: 0, jog: 0, wave: 0 };
@@ -74,20 +77,14 @@ export class SkinHuman implements Rig {
     this.B.Head.add(this.hatG); this.hatG.position.copy(md.headC); this.B.Neck.add(this.neckG);
     this.setWear(o.hat ?? null, o.neck ?? null, o.tint ?? null); this.mixer.update(0);
   }
-  /** У Миры свой материал: цвет свитера меняется нарядом. */
-  private ownMaterial() {
-    this.model.traverse((ob) => { const m = ob as THREE.SkinnedMesh; if (!m.isSkinnedMesh) return; const mt = (m.material as THREE.MeshStandardMaterial).clone(); m.material = mt; this.mat = mt; const H = this.md.H;
-      mt.onBeforeCompile = (sh) => { sh.uniforms.uJacket = this.jacket; sh.uniforms.uJacketOn = this.jacketOn;
-        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vBindY;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBindY = position.y;');
-        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vBindY; uniform vec3 uJacket; uniform float uJacketOn;')
-          .replace('#include <map_fragment>', `#include <map_fragment>\n{ float mx = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)), mn = min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b)); float k = uJacketOn * step(${(H * 0.5).toFixed(3)}, vBindY) * step(vBindY, ${(H * 0.83).toFixed(3)}) * smoothstep(0.22, 0.36, mx) * (1.0 - smoothstep(0.27, 0.35, (mx - mn) / max(mx, 0.001))); diffuseColor.rgb = mix(diffuseColor.rgb, uJacket * (0.35 + 0.75 * mx), k); }`); };
-    });
+  private ownMaterial(){
+    this.model.traverse(o=>{if((o as THREE.SkinnedMesh).isSkinnedMesh)this.look=new MiraLook(o as THREE.SkinnedMesh);});
   }
-  setWear(hat: Wear | null, neck: Wear | null, jacket: number | null) {
+  setWear(hat:Wear|null,neck:Wear|null,jacket:number|null,w:Record<string,string>={}) {
     for (const g of [this.hatG, this.neckG]) { g.traverse((c) => { if ((c as THREE.Mesh).isMesh) (c as THREE.Mesh).geometry.dispose(); }); g.clear(); }
     if (hat) { const g = new GB(); drawHat(g, hat.shape, hat.col, this.md.headR * 1.04); const m = wearMesh(g, this.M); this.hatG.add(m); }
     if (neck) { const g = new GB(); drawNeck(g, neck.shape, neck.col, this.md.neckR, 1); const m = wearMesh(g, this.M); m.position.y = this.md.neckR * 0.2; this.neckG.add(m); }
-    if (jacket != null) { this.jacket.value.setHex(jacket); this.jacketOn.value = 1; } else this.jacketOn.value = 0;
+    this.look?.apply(w,jacket);
   }
   update(dt: number, p: Pose) {
     const B = this.B, md = this.md, hipW = md.hipY * this.sc * this.hipK, sp = p.speed, k = Math.min(1, dt * 10);
@@ -124,7 +121,7 @@ export class SkinHuman implements Rig {
 }
 
 export interface CatOpt { s: number; coat?: string; glow?: boolean; hat?: Wear; neck?: Wear }
-let furMat: THREE.MeshPhysicalMaterial | null = null;
+let furMat: THREE.MeshLambertMaterial | null = null;
 
 /** Кот со скелетом и готовыми движениями: шаг, рысь, бег, удар лапой; сидит, спит и лезет позами костей. */
 export class SkinCat implements Rig {
@@ -132,12 +129,24 @@ export class SkinCat implements Rig {
   private model: THREE.Object3D; private B: Record<string, THREE.Bone>; private mixer: THREE.AnimationMixer; private act: Record<string, THREE.AnimationAction> = {};
   private hatG = new THREE.Group(); private neckG = new THREE.Group(); private wt: Record<string, number> = { Idle: 1, LookAround: 0, Walk: 0, Trot: 0, Run: 0, Attack: 0, Jump: 0 };
   private wP = 0; private st = ''; private look = 3 + Math.random() * 6; private lookOn = 0; private ph = Math.random() * 6; private hip0: THREE.Vector3; private sc: number;
+  private motion: CatMotion; private airT=0; private stride=0;
+  private rest: {joint:THREE.Bone;rot:THREE.Quaternion;pos:THREE.Vector3}[]=[];
   private pose: Record<string, [number, number, number]> = {}; private hipT = new THREE.Vector3();
   constructor(private o: CatOpt, private M: ActorMats) {
-    const md = LIB.cat!; this.sc = (0.44 / md.len) * o.s; this.height = md.H * this.sc; this.model = cloneSkinned(md.scene); this.model.scale.setScalar(this.sc); this.root.add(this.model); this.B = bones(this.model); this.hip0 = this.B.Hips.position.clone();
+    const md=LIB.cat!; this.sc=1.16*o.s; this.height=.44*o.s; this.model=cloneSkinned(md.scene);
+    this.model.scale.set(1.33*o.s,this.sc,1.44*o.s); this.root.add(this.model); this.B=bones(this.model);
+    this.B.Head.scale.set(1.35,1.25,1.17); this.hip0=this.B.Hips.position.clone(); this.motion=new CatMotion(this.B);
     this.model.traverse((ob) => { const m = ob as THREE.SkinnedMesh; if (!m.isSkinnedMesh) return; const src = m.material as THREE.MeshStandardMaterial;
       if (!o.coat) { // чёрная шерсть Мрака: мягкий отлив по краю и блики от солнца
-        if (!furMat) { furMat = new THREE.MeshPhysicalMaterial({ map: src.map, normalMap: src.normalMap, normalScale: new THREE.Vector2(1.3, 1.3), color: new THREE.Color(0.5, 0.5, 0.56), roughness: 0.4, metalness: 0, sheen: 0.55, sheenColor: new THREE.Color(0.3, 0.36, 0.52), sheenRoughness: 0.4, emissiveMap: src.emissiveMap, emissive: new THREE.Color(1, 1, 1), emissiveIntensity: 0.9, specularIntensity: 1 }); }
+        if (!furMat) {
+          furMat = new THREE.MeshLambertMaterial({ map:src.map, color:0xffffff, emissiveMap:src.emissiveMap, emissive:0xffffff, emissiveIntensity:.68 });
+          furMat.onBeforeCompile = sh => {
+            sh.fragmentShader=sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+              float edge = pow(max(0.,1.0-abs(dot(normalize(normal),normalize(vViewPosition)))),2.7);
+              totalEmissiveRadiance += vec3(.003,.003,.005)+vec3(.023,.025,.045)*edge;
+            `);
+          };
+        }
         m.material = furMat;
       } else { const mt = src.clone(); mt.map = md.coats[o.coat] ?? src.map; mt.emissiveMap = null; mt.emissive = new THREE.Color(0, 0, 0); mt.roughness = 0.7; m.material = mt; }
     });
@@ -158,12 +167,19 @@ export class SkinCat implements Rig {
     this.look -= dt; if (this.look < 0) { this.lookOn = this.lookOn ? 0 : 1; this.look = this.lookOn ? 5 : 4 + Math.random() * 8; if (this.lookOn && A.LookAround) A.LookAround.time = 0; }
     const run = sstep(3.0, 4.2, v), trot = sstep(1.1, 1.9, v) * (1 - run), walk = 1 - run - trot, atk = p.act > 0 ? 1 : 0;
     const T: Record<string, number> = { Idle: !mv && !air && !this.lookOn ? 1 : 0, LookAround: !mv && !air && this.lookOn ? 1 : 0, Walk: mv ? walk : 0, Trot: mv ? trot : 0, Run: mv ? run : 0, Jump: air ? 1 : 0, Attack: 0 };
-    if (atk) { for (const n in T) T[n] *= 0.15; T.Attack = 1; }
+    if (atk && !air) { for (const n in T) T[n] *= 0.15; T.Attack = 1; }
     for (const n in w) { w[n] = ease(w[n], T[n], n === 'Jump' || n === 'Attack' ? Math.min(1, dt * 16) : k); A[n]?.setEffectiveWeight(w[n]); }
-    if (A.Walk) A.Walk.timeScale = Math.min(2.4, Math.max(0.8, v / 0.5)); if (A.Trot) A.Trot.timeScale = Math.min(2.0, Math.max(0.9, v / 1.5)); if (A.Run) A.Run.timeScale = Math.min(2.3, Math.max(1.2, v / 2.6));
-    if (A.Jump) { A.Jump.timeScale = 0; const d = A.Jump.getClip().duration; A.Jump.time = d * (p.vy > 0 ? 0.36 + 0.1 * (1 - Math.min(1, p.vy / 8)) : 0.5 + 0.12 * Math.min(1, -p.vy / 9)); }
+    this.stride=(this.stride+dt*v/(.48+.43*trot+.85*run))%1;
+    for(const name of ['Walk','Trot','Run']) { const a=A[name]; if(a){a.timeScale=0;a.time=this.stride*a.getClip().duration;} }
+    this.airT=air?this.airT+dt:0;
+    if(A.Jump) { A.Jump.timeScale=0; A.Jump.time=jumpPhase(p.vy,p.air??this.airT,p.clearance??2)*A.Jump.getClip().duration; }
     if (A.Attack) { A.Attack.timeScale = 0; A.Attack.time = A.Attack.getClip().duration * (0.3 + 0.25 * (0.5 + 0.5 * Math.sin(p.act * 16))); }
+    // Смеситель может не переписать неизменившуюся кость. Убираем поправки
+    // прошлого кадра до смешивания, в том числе во время паузы и в полёте.
+    for(const {joint,rot,pos} of this.rest){joint.quaternion.copy(rot);joint.position.copy(pos);}
     this.mixer.update(dt);
+    if(!this.rest.length)this.rest=Object.values(B).map(joint=>({joint,rot:joint.quaternion.clone(),pos:joint.position.clone()}));
+    else for(const {joint,rot,pos} of this.rest){rot.copy(joint.quaternion);pos.copy(joint.position);}
     // --- позы: сидит, спит, лезет ---
     if (st) { this.st = st; this.ph += dt * (st === 'climb' ? 9 : 0); }
     this.wP = ease(this.wP, st ? 1 : 0, Math.min(1, dt * (st ? 10 : 7))); const wp = this.wP;
@@ -181,7 +197,7 @@ export class SkinCat implements Rig {
       this.hipT.set(hx, hy, hz); B.Hips.position.lerp(this.hipT, wp);
     }
     // хвост живёт сам по себе
-    const sw = Math.sin(p.time * (1.5 + Math.min(1, sp / 4) * 3)) * 0.22 * (1 - wp * 0.7);
-    B.Tail1.quaternion.multiply(qe(-0.25 * (1 - wp), sw * 0.5, 0)); B.Tail2.quaternion.multiply(qe(-0.2 * (1 - wp), sw, 0)); B.Tail3.quaternion.multiply(qe(-0.25 * (1 - wp), sw * 1.3, 0));
+    this.motion.update(dt,air,p.vy,sp,this.root.rotation.y,wp,this.st==='climb');
+
   }
 }

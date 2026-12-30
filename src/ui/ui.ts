@@ -1,5 +1,6 @@
 // Весь интерфейс игры: заставка, ячейки, кнопки, карта, наряды, альбом, настройки, «Родителям».
 import './style.css';
+import { choices, choice, swatches, type Feature } from '../core/look';
 import type { Sound } from '../core/audio';
 import type { Controls } from '../core/input';
 import { saveSettings, type Settings } from '../core/settings';
@@ -28,7 +29,7 @@ const fmtTime = (s: number) => { const m = Math.floor(s / 60); return m < 60 ? `
 
 export interface Actions {
   play(slot: number, fresh: boolean): void; resume(): void; quit(): void; slots(): Promise<SlotInfo[]>; remove(slot: number): Promise<void>;
-  exportSave(): void; importSave(file: File): Promise<string>; clearCache(): void; settingsChanged(): void; travel(d: number): void; skip(): void; pause(): void; storageInfo(): string; view(who: 'mira' | 'cat' | null): void; version: string;
+  exportSave(): void; importSave(file: File): Promise<string>; clearCache(): void; settingsChanged(): void; travel(d: number): void; skip(): void; pause(): void; storageInfo(): string; saveLook():void; view(who: 'mira' | 'cat' | null): void; version: string;
 }
 interface Bub { el: HTMLDivElement; at: string; until: number; p: V3 | null }
 
@@ -112,7 +113,7 @@ export class UI {
   }
 
   // ---------- окна ----------
-  private mount(name: string, node: HTMLElement, clear = false) { this.host.replaceChildren(el('div', 'veil' + (clear ? ' clear' : ''), node)); (this.host.firstChild as HTMLElement).style.pointerEvents = 'auto'; this.panel = name; this.showHud(false); this.titleEl?.style.setProperty('display', 'none'); this.ctl.release(); }
+  private mount(name: string, node: HTMLElement, clear = false) { if(name!=='outfits')this.act.view(null); this.host.replaceChildren(el('div', 'veil' + (clear ? ' clear' : ''), node)); (this.host.firstChild as HTMLElement).style.pointerEvents = 'auto'; this.panel = name; this.showHud(false); this.titleEl?.style.setProperty('display', 'none'); this.ctl.release(); }
   close() { if (!this.panel) return; this.host.replaceChildren(); this.panel = ''; this.act.view(null); if (this.inGame) { this.showHud(true); this.act.resume(); } else this.titleEl?.style.removeProperty('display'); }
   private frame(title: string, body: Kid[], cls = '', back?: () => void) {
     const x = el('button', 'x', svg(back ? IC.back : IC.x)); x.setAttribute('aria-label', back ? 'Назад' : 'Закрыть'); x.onclick = () => { this.click(true); back ? back() : this.close(); };
@@ -205,10 +206,49 @@ export class UI {
     const src = (o: Outfit) => (o.src[0] === 's' ? `✨ ${o.src.slice(1)}` : `${QBY[o.src]?.icon ?? '⭐'} ${QBY[o.src]?.name ?? ''}`);
     const cards = OUTFITS.filter((o) => o.who === who).map((o) => {
       const has = sim.outfits.has(o.id), key = `${o.who}.${o.slot}`, on = sim.wear[key] === o.id; const ci = el('div', 'ci', has ? SHAPE[o.shape] ?? '🎀' : '❓'); ci.style.background = hex(o.col) + '55';
-      const c = el('button', 'card' + (on ? ' on' : '') + (has ? '' : ' lock'), ci, has ? o.name : src(o)); if (has) c.onclick = () => { this.click(); if (on) delete sim.wear[key]; else sim.wear[key] = o.id; sim.dirty = true; this.gfx.ents.applyWear(); this.snd.play('outfit'); this.openOutfits(who); }; return c;
+      const c = el('button', 'card' + (on ? ' on' : '') + (has ? '' : ' lock'), ci, has ? o.name : src(o)); c.dataset.slot=o.slot; if (has) c.onclick = () => { this.click(); if (sim.wear[key]===o.id) delete sim.wear[key]; else sim.wear[key] = o.id; sim.dirty = true; this.gfx.ents.applyWear(); this.act.saveLook(); this.snd.play('outfit'); this.openOutfits(who); }; return c;
     });
     const n = OUTFITS.filter((o) => o.who === who && sim.outfits.has(o.id)).length, all = OUTFITS.filter((o) => o.who === who).length;
-    this.mount('outfits', this.frame(`Наряды · ${n} из ${all}`, [el('div', 'tabs', tab('mira', 'Мира'), tab('cat', 'Мрак')), el('div', 'cards', ...cards)], 'side', () => this.openPause()), true);
+    const features=el('div','features');
+    const previous=this.host.querySelector('.side .tab.on')?.textContent;
+    const keep=previous===(who==='mira'?'Мира':'Мрак')?this.host.querySelector('.pb')?.scrollTop??0:0;
+    const panel=this.frame('Наряды',[el('div','tabs',tab('mira','Мира'),tab('cat','Мрак')),who==='mira'?features:null,
+      el('h3','reward-title',`За задания · ${n} из ${all}`),el('div','cards',...cards)],'side',()=>this.openPause());
+    this.mount('outfits',panel,true);
+    const pane=panel.querySelector('.pb') as HTMLElement;
+    const redraw=()=>{
+      const scroll=pane.scrollTop;
+      features.replaceChildren();
+      for(const f of Object.keys(choices) as Feature[]){
+        const list=choices[f], v=choice(sim.wear,f), label=list[0];
+        const set=(i:number)=>{
+          this.click();sim.wear['look.'+f]=String((i+list.length-1)%(list.length-1));
+          if(f==='shirt'||f==='fabric')delete sim.wear['mira.jacket'];
+          sim.dirty=true;this.gfx.ents.applyWear();this.act.saveLook();
+          if(f==='shirt'||f==='fabric')panel.querySelectorAll('.card.on').forEach((card,i)=>{if(!sim.wear['mira.jacket']&&card.getAttribute('data-slot')==='jacket')card.classList.remove('on');});
+          redraw();
+        };
+        if(f==='hair'||f==='fabric'||f==='leather'){
+          const row=el('div','paint-row');
+          swatches[f].forEach((ink,i)=>{
+            const b=el('button','pigment');b.style.setProperty('--ink',hex(ink));
+            b.setAttribute('aria-label',label+': '+list[i+1]);b.setAttribute('aria-pressed',String(i===v));
+            b.onclick=()=>set(i);row.append(b);
+          });
+          features.append(el('section','paint',el('div','paint-title',label,el('span','',list[v+1])),row));
+        }else{
+          const turn=(d:number)=>{const b=el('button','look-arrow',svg(IC.back));b.setAttribute('aria-label',label+(d>0?': дальше':': назад'));b.onclick=()=>set(v+d);return b;};
+          features.append(el('div','look-line',turn(-1),el('div','look-name',el('span','',label),el('strong','',list[v+1])),turn(1)));
+        }
+      }
+      pane.scrollTop=scroll;
+    };
+    if(who==='mira')redraw();
+    pane.scrollTop=keep;
+    const drag=el('div','turn-model',el('span','','Проведи, чтобы повернуть'));
+    panel.parentElement!.append(drag);let last=0;
+    drag.onpointerdown=e=>{drag.setPointerCapture(e.pointerId);last=e.clientX;};
+    drag.onpointermove=e=>{if(!drag.hasPointerCapture(e.pointerId))return; this.gfx.studio.turn(e.clientX-last);last=e.clientX;};
   }
   photoKey(id: string) { return `mira.photo.${this.slot}.${id}`; }
   openAlbum() {

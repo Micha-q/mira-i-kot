@@ -23,7 +23,7 @@ const SPEED = { mira: 4.6, cat: 5.6 }, JV = { mira: 7.15, cat: 10.45 };
 const TRANSIENT = new Set<string>();
 
 function mkHero(who: Who, x: number, y: number, z: number): Hero {
-  return { who, x, y, z, vx: 0, vy: 0, vz: 0, r: who === 'cat' ? 0.2 : 0.28, h: who === 'cat' ? 0.5 : 1.3, ground: true, gbox: null, gwire: false, hit: null, hnx: 0, hnz: 0,
+  return { who, x, y, z, vx: 0, vy: 0, vz: 0, r: who === 'cat' ? 0.2 : 0.28, h: who === 'cat' ? 0.46 : 1.425, ground: true, gbox: null, gwire: false, hit: null, hnx: 0, hnz: 0,
     yaw: 0, state: 'move', ci: -1, t: 0, from: [0, 0, 0], to: [0, 0, 0], holdId: null, carry: null, coy: 0, jb: 0, safe: [x, y, z], mode: 'follow', stuck: 0, fallTop: y, speed: 0, onPlate: false, air: 0, actT: 0, jumpT: 0, lastX: x, lastZ: z, jmp: false, nc: 0 };
 }
 

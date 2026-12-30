@@ -80,6 +80,23 @@ button { font: inherit; color: inherit; border: 0; padding: 0; background: none;
 /* окна */
 .veil { pointer-events: auto; position: absolute; inset: 0; background: rgba(20, 26, 52, .55); display: grid; place-items: center; padding: calc(10px + var(--st)) calc(12px + var(--sr)) calc(10px + var(--sb)) calc(12px + var(--sl)); animation: vin .2s both; }
 .veil.clear { background: none; place-items: center end; }
+.veil.clear .side { position: relative; z-index: 1; }
+.turn-model { position:absolute; inset:0 min(54%,484px) 0 0; touch-action:none;cursor:grab;display:flex;align-items:end;justify-content:center;padding-bottom:calc(8px + var(--sb)); }
+.turn-model span { color:#245353;font-size:clamp(12px,1.6vw,17px);font-weight:800;pointer-events:none; }
+.look-line,.paint { border-bottom:1px solid #e4d7bf; padding:6px 0; }
+.look-line,.paint-title,.paint-row { display:flex;align-items:center;justify-content:space-between; }
+.look-name { text-align:center;display:grid;gap:2px; }
+.look-name span,.paint-title { font-weight:800;color:#6a5b51;font-size:14px; }
+.paint-title { padding:6px 6px 2px; }
+.paint-title span { color:#263050; }
+.look-arrow { width:56px;height:56px;border-radius:50%;background:#fff;display:grid;place-items:center; }
+.look-arrow svg { width:22px;height:22px; }
+.look-arrow:last-child svg { transform:rotate(180deg); }
+.pigment { display:grid;place-items:center;min-height:56px;flex:1;background:none; }
+.pigment:before { content:'';width:34px;height:34px;background:var(--ink);border-radius:50%;box-shadow:inset 0 -3px 1px #20274923; }
+.pigment[aria-pressed=true]:before { outline:3px solid #253150;outline-offset:3px; }
+.reward-title { font-size:17px;margin:16px 0 12px; }
+@media(max-width:735px){.paint-row{display:grid;grid-template-columns:repeat(3,1fr)}.turn-model span{font-size:11px}.look-name strong{font-size:14px}}
 @keyframes vin { from { opacity: 0; } }
 .panel { background: var(--cream); border-radius: 28px; box-shadow: 0 16px 50px rgba(0, 0, 0, .4); width: min(100%, 940px); max-height: 100%; display: flex; flex-direction: column; overflow: hidden; animation: pin .28s cubic-bezier(.2, 1.3, .4, 1) both; }
 .panel.narrow { width: min(100%, 460px); } .panel.mid { width: min(100%, 640px); } .panel.side { width: min(52%, 460px); height: 100%; }

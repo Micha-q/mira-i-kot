@@ -56,6 +56,28 @@ test('игровой экран: не больше шести кнопок, ра
   expect(w.errors).toEqual([]); expect(w.foreign).toEqual([]);
 });
 
+test('примерка: все группы внешности, поворот, сохранение и повторный вход',async({page})=>{
+  const w=watch(page);await boot(page);await newGame(page);
+  expect(await page.evaluate(()=>{
+    const g=(window as any).__mira.gfx;
+    return !!(g.ents.cat.root.getObjectByName('Plume7')&&g.ents.mira.root.getObjectByName('Hips')&&g.scene.getObjectByName('bike'));
+  }),'игра загрузила обе анимированные модели и набор города').toBe(true);
+  await page.locator('.b-pause').click();await page.getByText('Наряды').click();
+  await expect(page.getByText('Чуть ниже плеч')).toBeVisible();
+  await page.mouse.move(110,158);await page.mouse.down();await page.mouse.move(295,158,{steps:6});await page.mouse.up();
+  for(const name of ['Причёска: дальше','Длина: дальше','Волосы: Медные','Верх: дальше','Цвет верха: Коралл','Брюки: дальше','Обувь: дальше','Цвет обуви: Вишня']){
+    await page.getByRole('button',{name,exact:true}).click();
+  }
+  await shot(page,'14-styled');
+  await page.locator('.tab').last().click();await expect(page.locator('.features')).toHaveCount(0);
+  await page.locator('.tab').first().click();await expect(page.getByText('До лопаток')).toBeVisible();
+  await page.waitForFunction(async()=>Object.keys((await (window as any).__mira.store.read(0))?.wear??{}).filter(k=>k.startsWith('look.')).length===8);
+  await page.reload();await page.getByText('Играть').click();await page.getByText('Продолжить').first().click();
+  await page.waitForFunction(()=>(window as any).__mira.mode==='play');
+  expect(await page.evaluate(()=>(window as any).__mira.sim.wear)).toMatchObject({'look.style':'1','look.length':'2','look.hair':'3','look.shirt':'1','look.fabric':'1','look.pants':'1','look.shoes':'1','look.leather':'1'});
+  expect(w.errors).toEqual([]);
+});
+
 test('управление: стик двигает героя, кнопки прыжка и смены героя работают', async ({ page }) => {
   const w = watch(page); await boot(page); await newGame(page);
   const pos = () => page.evaluate(() => { const s = (window as any).__mira.sim; return { x: s.cur.x, y: s.cur.y, z: s.cur.z, who: s.active }; });

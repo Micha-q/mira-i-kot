@@ -49,6 +49,7 @@ if (show === 'glb') {
   const sel = q.has('sel') ? q.get('sel')!.split(',').map(Number) : P.map((_, i) => i);
   sel.forEach((pi, i) => add(mk(), (i - (sel.length - 1) / 2) * gap, 0, num('ryaw', 0.5), P[pi])); dist = sel.length * gap * 1.25; target.set(0, who === 'cat' ? 0.2 : 0.65, 0);
   const w = q.get('wear'); if (w) for (const o of rigs) o.rig.setWear?.({ shape: w.split(':')[0], col: 0xe85d4a }, { shape: w.split(':')[1] ?? 'scarf', col: 0x4aa3df }, w.split(':')[2] ? parseInt(w.split(':')[2], 16) : null);
+  if(q.has('style'))rigs.forEach(({rig},i)=>rig.setWear?.(null,null,null,{'look.style':String(i%3),'look.length':String((i+1)%3),'look.hair':String(i),'look.shirt':String(i%4),'look.fabric':String(i),'look.shoes':String(i%3),'look.leather':String(i),'look.pants':String(i%4)}));
 } else if (show === 'cat') {
   add(mrakRig(M), -0.9, 0, 0.6, pose('idle')); add(mrakRig(M), 0, 0, Math.PI / 2, pose('walk', 2.2)); add(mrakRig(M), 0.9, 0, -0.5, pose('idle', 0, { sit: true })); add(animalRig('cat2', 1, M), 1.7, 0, 2.4, pose('walk', 5)); add(animalRig('kitten', 2, M), -1.6, 0.3, 1, pose('idle'));
   dist = 2.6; target.set(0, 0.25, 0);

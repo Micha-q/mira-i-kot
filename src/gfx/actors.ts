@@ -3,9 +3,9 @@ import * as THREE from 'three';
 import { SkinCat, SkinHuman, hasCat, hasChar } from './chars';
 import { GB, mix, shade } from './gb';
 
-export interface Pose { state: string; speed: number; ground: boolean; vy: number; carry: boolean; act: number; sit?: boolean; time: number; climbV?: number; wave?: boolean }
+export interface Pose { state: string; speed: number; ground: boolean; vy: number; carry: boolean; act: number; sit?: boolean; time: number; climbV?: number; wave?: boolean; clearance?: number; air?: number }
 export interface ActorMats { body: THREE.Material; cat: THREE.Material; glow: THREE.Material }
-export interface Rig { root: THREE.Group; update(dt: number, p: Pose): void; height: number; setWear?(hat: Wear | null, neck: Wear | null, jacket: number | null): void }
+export interface Rig { root: THREE.Group; update(dt: number, p: Pose): void; height: number; setWear?(hat: Wear | null, neck: Wear | null, jacket: number | null, w?: Record<string,string>): void }
 export interface Wear { shape: string; col: number }
 
 const SKIN = [0xf6d2b4, 0xeec3a0, 0xd9a47c, 0xfadcc4];
@@ -78,6 +78,12 @@ class Human implements Rig {
     for (const s of [-1, 1]) { h.ball(s * hr * 0.36, hr * 0.02, hr * 0.88, hr * 0.095, hr * 0.13, hr * 0.06, 0x2a2430, 7, 5, 0); h.ball(s * hr * 0.33, hr * 0.07, hr * 0.93, hr * 0.033, hr * 0.042, hr * 0.03, 0xffffff, 4, 3, 0); h.ball(s * hr * 0.56, -hr * 0.26, hr * 0.74, hr * 0.15, hr * 0.085, hr * 0.06, 0xf5a39a, 6, 3, 0); h.ball(s * hr * 0.97, -hr * 0.02, 0, hr * 0.1, hr * 0.17, hr * 0.13, L.skin, 5, 4, 0); h.beam([s * hr * 0.22, hr * 0.27, hr * 0.92], [s * hr * 0.5, hr * 0.25, hr * 0.84], hr * 0.022, shade(L.hair, 0.8)); }
     h.ball(0, -hr * 0.12, hr * 0.96, hr * 0.07, hr * 0.06, hr * 0.06, shade(L.skin, 0.94), 6, 4, 0); h.ball(0, -hr * 0.4, hr * 0.88, hr * 0.13, hr * 0.04, hr * 0.04, 0xb5534f, 6, 3, 0);
     const hc = L.hair, hd = shade(hc, 0.85);
+    for(const side of [-1,1]){
+      h.ball(.95*hr*side,-.06*hr,0,.114*hr,.188*hr,.108*hr,L.skin,7,5,.12);
+      h.beam([.21*hr*side,.202*hr,.902*hr],[.39*hr*side,.237*hr,.855*hr],.023*hr,hd);
+      h.beam([.39*hr*side,.237*hr,.855*hr],[.51*hr*side,.19*hr,.796*hr],.017*hr,hd);
+      h.ball(.36*hr*side,.078*hr,.895*hr,.118*hr,.061*hr,.028*hr,hd,7,4,0);
+    }
     if (L.style !== 'bald') { h.ball(0, hr * 0.2, -hr * 0.12, hr * 1.06, hr * 0.92, hr * 1.02, hc, 12, 7, 0.15); h.ball(-hr * 0.3, hr * 0.56, hr * 0.5, hr * 0.62, hr * 0.34, hr * 0.5, hc, 8, 5, 0.1); h.ball(hr * 0.42, hr * 0.52, hr * 0.48, hr * 0.5, hr * 0.32, hr * 0.5, hd, 8, 5, 0.1); }
     else h.ball(0, hr * 0.1, -hr * 0.35, hr * 1.0, hr * 0.55, hr * 0.75, hc, 9, 5, 0.1);
     if (L.style === 'pig') for (const s of [-1, 1]) { h.ball(s * hr * 1.12, -hr * 0.28, -hr * 0.15, hr * 0.3, hr * 0.42, hr * 0.3, hc, 7, 5, 0.2); h.ball(s * hr * 1.0, hr * 0.02, -hr * 0.12, hr * 0.14, hr * 0.11, hr * 0.14, 0xf28ab2, 5, 4, 0); h.ball(s * hr * 1.18, -hr * 0.7, -hr * 0.18, hr * 0.2, hr * 0.26, hr * 0.2, hd, 6, 4, 0.2); }
@@ -88,6 +94,7 @@ class Human implements Rig {
     if (L.glasses) for (const s of [-1, 1]) { h.cyl(s * hr * 0.36, -hr * 0.1, hr * 0.92, hr * 0.2, hr * 0.2, 0.01, 0x39424e, 8, { noCap: true }); h.box(s * hr * 0.36 - hr * 0.2, hr * 0.04, hr * 0.93, s * hr * 0.36 + hr * 0.2, hr * 0.08, hr * 0.96, 0x39424e, { ao: 0 }); }
     if (L.hat) drawHat(h, L.hat.shape, L.hat.col, hr);
     this.head = grp(0, tH * 0.98 + neckL + hr * 0.97, 0, mesh(h, this.M.body)); this.hip.add(this.head);
+    this.head.scale.set(kid?.96:.89,1,.96);
     // --- руки: плечо и предплечье с кистью ---
     const ua = H * 0.155, fa = H * 0.14, sleeve = L.short ? L.skin : top;
     const arm = (s: number): [THREE.Group, THREE.Group] => { const a = new GB(); a.cap([0, 0, 0], [0, -ua, 0], rl * 1.12, rl * 0.92, top, 8); const f = new GB(); f.cap([0, 0, 0], [0, -fa, 0], rl * 0.92, rl * 0.76, sleeve, 8); if (!L.short) f.cyl(0, -fa - rl * 0.1, 0, rl * 0.84, rl * 0.84, rl * 0.5, shade(top, 0.86), 8, { noCap: true, ao: 0 }); f.ball(0, -fa - rl * 0.75, 0, rl * 0.86, rl * 1.12, rl * 0.74, L.skin, 7, 5, 0.1); f.ball(-s * rl * 0.5, -fa - rl * 0.5, rl * 0.35, rl * 0.3, rl * 0.5, rl * 0.3, L.skin, 5, 4, 0);
@@ -221,7 +228,7 @@ class Dog implements Rig {
   update(dt: number, p: Pose) { this.ph += dt * (3 + p.speed * 3); const s = Math.sin(this.ph) * Math.min(1, p.speed / 2) * 0.7; this.legs[0].rotation.x = s; this.legs[1].rotation.x = -s; this.legs[2].rotation.x = -s; this.legs[3].rotation.x = s; this.tail.rotation.z = Math.sin(p.time * (p.wave ? 14 : 5)) * (p.wave ? 0.7 : 0.25); this.head.rotation.z = Math.sin(p.time * 0.8) * 0.12; this.head.rotation.x = Math.sin(p.time * 1.1) * 0.06; }
 }
 
-export function miraRig(M: ActorMats): Rig { if (hasChar('mira')) return new SkinHuman('mira', { H: 1.3, head: 1.1, legs: 0.93 }, M); return new Human({ H: 1.3, hr: 0.182, skin: SKIN[0], hair: 0x5a3a2a, style: 'pig', top: 0xf2c84b, bottom: 0x3f8f9a, shoes: 0xd8493c, skirt: true, hood: true, pack: true }, M); }
+export function miraRig(M: ActorMats): Rig { if (hasChar('mira')) return new SkinHuman('mira', { H: 1.425, head: 1.09, legs: 0.97 }, M); return new Human({ H: 1.425, hr: 0.182, skin: SKIN[0], hair: 0x5a3a2a, style: 'pig', top: 0xf2c84b, bottom: 0x3f8f9a, shoes: 0xd8493c, skirt: true, hood: true, pack: true }, M); }
 export function mrakRig(M: ActorMats): Rig { if (hasCat()) return new SkinCat({ s: 1, glow: true }, M); return new Cat({ col: 0x17171d, eye: 0x7fe04a, s: 1, glow: true }, M); }
 
 const TOPS = [0xe85d4a, 0x4aa3df, 0x6cc070, 0xf2b63c, 0x9b7fd1, 0xf28ab2, 0x5fb7a8, 0xd9d2c4, 0x7a8fb5], BOT = [0x3d4a66, 0x5a4a3c, 0x4a5a4a, 0x6a6a78, 0x2f3d50], HAIR = [0x3a2a22, 0x6a4a2e, 0xc79a4a, 0x8a3a2a, 0x22222a, 0xa8a8b0];

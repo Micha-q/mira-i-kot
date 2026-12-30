@@ -24,7 +24,8 @@ const STEP = 1 / 60;
 const canvas = document.getElementById('scene') as HTMLCanvasElement, root = document.getElementById('ui') as HTMLElement;
 try { await Promise.race([document.fonts.load('900 40px Nunito', 'АБВ'), new Promise((r) => setTimeout(r, 1500))]); } catch { /* шрифт подгрузится позже */ }
 try { loadModels(await (await fetch(`${import.meta.env.BASE_URL}models.bin`)).arrayBuffer()); } catch { /* без готовых моделей город рисуется проще */ }
-try { await Promise.all([loadChars(import.meta.env.BASE_URL), loadKit(import.meta.env.BASE_URL)]); } catch { /* без готовых моделей город и герои рисуются проще */ }
+// Ошибка одного набора не отменяет ожидание другого.
+await Promise.allSettled([loadChars(import.meta.env.BASE_URL), loadKit(import.meta.env.BASE_URL)]);
 const st = loadSettings(), snd = new Sound(), store = new SaveStore();
 const sim = new Sim(world()), blank = sim.serialize();
 const gfx = new Gfx(canvas, sim);
@@ -64,7 +65,8 @@ const ui = new UI(root, sim, gfx, snd, ctl, st, {
   travel(d) { ui.close(); ui.fade(true); held = true; setTimeout(() => { sim.travel(d); gfx.yaw = Math.PI; gfx.snapCamera(); held = false; ui.fade(false); snd.play('tram'); }, 320); },
   skip() { if (cs && cs.t > 0.35) cs.t = 1e9; },
   storageInfo: () => (persisted ? 'Сохранения закреплены за игрой на этом устройстве.' : 'Safari может стереть сохранения, если в игру долго не заходить. Добавьте игру на экран «Домой» и время от времени сохраняйте в файл.'),
-  view(who) { if (who) { const h = sim.hero(who), cy = h.y + (who === 'cat' ? 0.35 : 0.8), dist = who === 'cat' ? 2.6 : 4.2, yaw = gfx.freeYaw(h.x, cy, h.z, h.yaw + 0.5, dist, 0.18), k = innerWidth > innerHeight * 1.2 ? dist * 0.3 : 0; gfx.cine = { at: [h.x + Math.cos(yaw) * k, cy, h.z - Math.sin(yaw) * k], yaw, dist, pitch: 0.18 }; if (!viewing) gfx.cut(); viewing = true; } else if (viewing) { viewing = false; if (!cs) gfx.cine = null; } },
+  saveLook(){wantSave=true;},
+  view(who){gfx.studio.subject=who;viewing=!!who;},
 }, touch);
 let viewing = false, bannerT = 0; const banners: [string, string][] = [];
 
@@ -136,7 +138,7 @@ function frame(now: number) {
   if (portrait) return;
   const p = ctl.poll(dtReal);
   if (cs) { if (!held) tickCs(dtReal); gfx.frame(dtReal, dtReal, noLook); ui.update(dtReal, false); return; }
-  if (held || ui.panel) { gfx.frame(viewing ? dtReal : 0, dtReal, noLook); ui.update(dtReal, false); return; }
+  if (held || ui.panel) { if(wantSave && !saving)void save(); gfx.frame(viewing ? dtReal : 0, dtReal, noLook); ui.update(dtReal, false); return; }
   if (p.pause) { ui.openPause(); return; } if (p.map) { ui.openMap(false); return; }
   // джойстик → направление в мире относительно камеры
   const s = Math.sin(gfx.yaw), c = Math.cos(gfx.yaw); inp.mx = -s * p.y + c * p.x; inp.mz = -c * p.y - s * p.x; inp.jump = p.jump; inp.jumpHeld = p.jumpHeld; inp.act = p.act; inp.swap = p.swap; inp.call = p.call;

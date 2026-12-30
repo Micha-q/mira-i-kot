@@ -8,6 +8,9 @@ import { SIGN_COLS, SIGN_NAMES, type SignQ } from './facade';
 import { EntViews, type EMats } from './ents';
 import { Particles, glowTexture } from './fx';
 import { GB } from './gb';
+import { wind } from './garden';
+import { packVisible } from './kit';
+import { Studio } from './studio';
 
 interface TodDef { top: number; hor: number; sun: number; si: number; dir: V3; hs: number; hg: number; hi: number; fog: number; fn: number; ff: number; win: number; lamp: number; stars: number; cloud: number; water: number }
 const TOD: Record<string, TodDef> = {
@@ -19,14 +22,14 @@ const TOD: Record<string, TodDef> = {
   evening: { top: 0x10163a, hor: 0x3a4080, sun: 0x8fa8ff, si: 1.25, dir: [0.4, 0.7, -0.4], hs: 0x7888d8, hg: 0x3a3a60, hi: 1.55, fog: 0x283060, fn: 45, ff: 240, win: 1.5, lamp: 1, stars: 1, cloud: 0x4a5088, water: 0x2a3a78 },
   festival: { top: 0x161a48, hor: 0x6a4a98, sun: 0xa8b0ff, si: 1.3, dir: [0.4, 0.7, -0.4], hs: 0x9088e0, hg: 0x5a4a68, hi: 1.65, fog: 0x3a3070, fn: 50, ff: 260, win: 1.8, lamp: 1.2, stars: 1, cloud: 0x5a5098, water: 0x3a3a88 },
 };
-const LEVELS = [{ pr: 2, sh: 2048 }, { pr: 1.5, sh: 2048 }, { pr: 1.5, sh: 1024 }, { pr: 1.25, sh: 1024 }, { pr: 1, sh: 0 }];
-const CAM_CAT = 2.35, CAM_MIRA = 4.4;
+const LEVELS = [{ pr: 2, sh: 1536 }, { pr: 1.5, sh: 1280 }, { pr: 1.5, sh: 1024 }, { pr: 1.25, sh: 768 }, { pr: 1, sh: 0 }];
+const CAM_CAT = 2.22, CAM_MIRA = 3.95;
 /** Расстояние камеры в помещении: ближе к героям, чем на улице. */
 const IN_CAT = 1.7, IN_MIRA = 2.7;
 /** Дальность прорисовки города по уровням качества, м. */
-const CULL = [150, 132, 115, 100, 86];
+const CULL = [108, 98, 89, 79, 68];
 /** Доля этой дальности для мелких уличных предметов. */
-const NEAR = 0.45;
+const NEAR = 0.38;
 export type Quality = 'auto' | 'high' | 'low';
 export interface Cine { at: V3; yaw: number; dist: number; pitch: number }
 
@@ -47,6 +50,9 @@ function signMesh(signs: SignQ[], aniso: number): THREE.Mesh {
 }
 
 export class Gfx {
+  studio = new Studio();
+  private viewFrustum=new THREE.Frustum();private viewProjection=new THREE.Matrix4();
+  private lastEye=new THREE.Vector3();private lastQ=new THREE.Quaternion();private lastRoom:object|null=null;
   renderer: THREE.WebGLRenderer; scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(56, 1.6, 0.12, 1400);
   M: EMats & { glass: THREE.MeshLambertMaterial; opaque: THREE.MeshLambertMaterial; lit: THREE.MeshLambertMaterial };
   ents: EntViews; fx: Particles; yaw = 0.6; pitch = 0.16; cine: Cine | null = null; lightsOn = false; inside = false;
@@ -68,7 +74,7 @@ export class Gfx {
     const glow = new THREE.MeshBasicMaterial({ vertexColors: true }); const ghost = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.82, depthWrite: false });
     this.M = { opaque, lit, glass, body: opaque, cat, glow, glowTex, ghost };
     const sc = this.scene; sc.fog = new THREE.Fog(0xffffff, 60, 300); sc.add(this.hemi, this.sun, this.sun.target);
-    const sh = this.sun.shadow; this.sun.castShadow = true; sh.camera.near = 1; sh.camera.far = 220; sh.camera.left = sh.camera.bottom = -28; sh.camera.right = sh.camera.top = 28; sh.bias = -0.0005; sh.normalBias = 0.04; sh.mapSize.set(2048, 2048);
+    const sh = this.sun.shadow; this.sun.castShadow = true; sh.camera.near = 1; sh.camera.far = 220; sh.camera.left = sh.camera.bottom = -18; sh.camera.right = sh.camera.top = 18; sh.bias = -0.0005; sh.normalBias = 0.015; sh.mapSize.set(2048, 2048);
     // небо
     this.skyU = { top: { value: new THREE.Color() }, hor: { value: new THREE.Color() }, sunDir: { value: new THREE.Vector3(0, 1, 0) }, sunCol: { value: new THREE.Color() }, stars: { value: 0 } };
     this.sky = new THREE.Mesh(new THREE.SphereGeometry(1200, 24, 12), new THREE.ShaderMaterial({ uniforms: this.skyU, side: THREE.BackSide, depthWrite: false, fog: false,
@@ -83,7 +89,7 @@ export class Gfx {
     // город
     const signs: SignQ[] = [];
     for (const d of sim.ds) {
-      const dv = buildDistrict(d, this.M, (x, z) => sim.w.cellAt(x, z)); sc.add(dv.group); signs.push(...dv.signs); for (const o of dv.group.children) if (o.userData.tile) this.tiles.push(o as THREE.Mesh); this.cond.push(...dv.cond); this.hollow.push(...dv.hollow);
+      const dv = buildDistrict(d, this.M, (x, z) => sim.w.cellAt(x, z)); sc.add(dv.group); signs.push(...dv.signs); for (const o of dv.group.children) if (o.userData.tile) {o.userData.caster=o.castShadow; this.tiles.push(o as THREE.Mesh);} this.cond.push(...dv.cond); this.hollow.push(...dv.hollow);
       if (dv.lamps.length) {
         const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.Float32BufferAttribute(dv.lamps.flat(), 3));
         const pts = new THREE.Points(pg, fogToBlack(new THREE.PointsMaterial({ map: glowTex, size: 5.5, sizeAttenuation: true, color: 0xffcf80, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }))); pts.renderOrder = 7; pts.visible = false; sc.add(pts); this.lampPts.push(pts);
@@ -117,8 +123,8 @@ export class Gfx {
     for (const n of ['si', 'hi', 'fn', 'ff', 'win', 'lamp', 'stars'] as const) c[n] += (t[n] - c[n]) * k;
     (c.dir as THREE.Vector3).lerp(tc.set(...t.dir).normalize(), k).normalize();
     this.skyU.top.value.copy(c.top); this.skyU.hor.value.copy(c.hor); this.skyU.sunCol.value.copy(c.sun); this.skyU.sunDir.value.copy(c.dir); this.skyU.stars.value = c.stars;
-    this.sun.color.copy(c.sun); this.sun.intensity = c.si * (this.inside ? 0.75 : 1); this.hemi.color.copy(c.hs); this.hemi.groundColor.copy(c.hg); this.hemi.intensity = c.hi * (this.inside ? 1.9 : 1);
-    const f = this.scene.fog as THREE.Fog; f.color.copy(c.fog); f.far = Math.min(c.ff, CULL[this.level] - 8); f.near = Math.min(c.fn, f.far * 0.45); this.M.lit.emissiveIntensity = c.win; for (const h of this.hollow) h.lit.emissiveIntensity = c.win;
+    this.sun.color.copy(c.sun); this.sun.intensity = c.si * (this.inside ? 0.75 : .86); this.hemi.color.copy(c.hs); this.hemi.groundColor.copy(c.hg); this.hemi.intensity = c.hi * (this.inside ? 1.9 : 1.37);
+    const f = this.scene.fog as THREE.Fog; f.color.copy(c.fog); f.far = Math.min(c.ff, CULL[this.level] - 8); f.near = Math.min(c.fn, f.far * 0.19); this.M.lit.emissiveIntensity = c.win; for (const h of this.hollow) h.lit.emissiveIntensity = c.win;
     (this.water.material as THREE.MeshLambertMaterial).color.copy(c.water); ((this.clouds.children[0] as THREE.Mesh).material as THREE.MeshBasicMaterial).color.copy(c.cloud);
     const lamp = Math.max(c.lamp, this.lightsOn ? 1.2 : 0); for (const p of this.lampPts) { p.visible = lamp > 0.02; (p.material as THREE.PointsMaterial).opacity = Math.min(1, lamp) * 0.9; } for (const p of this.pools) { p.visible = lamp > 0.02; (p.material as THREE.MeshBasicMaterial).opacity = Math.min(1, lamp); }
     const fest = this.todName === 'festival' || this.lightsOn; for (const g of this.garland) { g.visible = fest; if (fest) (g.material as THREE.PointsMaterial).opacity = 0.75 + Math.sin(this.time * 3) * 0.2; }
@@ -126,6 +132,7 @@ export class Gfx {
   }
   setQuality(m: Quality) { this.mode = m; this.level = m === 'low' ? 3 : 0; this.applyLevel(); }
   private applyLevel() {
+    this.cullT=0;
     const L = LEVELS[this.level]; const dpr = Math.min(window.devicePixelRatio || 1, L.pr, Math.sqrt(2.8e6 / Math.max(1, this.w * this.h)));
     this.renderer.setPixelRatio(Math.max(0.75, dpr)); this.renderer.setSize(this.w, this.h, false);
     const sh = this.sun.shadow; this.sun.castShadow = L.sh > 0; if (L.sh && sh.mapSize.x !== L.sh) { sh.mapSize.set(L.sh, L.sh); sh.map?.dispose(); sh.map = null as any; }
@@ -145,7 +152,7 @@ export class Gfx {
   /** Мгновенный перенос камеры к точке сценки. */
   cut() { if (this.cine) { this.ct.set(this.cine.at[0], this.cine.at[1], this.cine.at[2]); this.dist = this.cine.dist; } }
   get eye() { return this.camera.position; }
-  snapCamera() { const h = this.sim.cur; this.ct.set(h.x, h.y + (h.who === 'cat' ? 0.36 : 1.1), h.z); this.dist = h.who === 'cat' ? CAM_CAT : CAM_MIRA; this.wasIn = false; }
+  snapCamera() { const h = this.sim.cur; this.ct.set(h.x, h.y + (h.who === 'cat' ? 0.36 : .98), h.z); this.dist = h.who === 'cat' ? CAM_CAT : CAM_MIRA; this.wasIn = false; this.cullT=0; }
   burst(kind: Parameters<Particles['burst']>[0], p: V3, col?: number, n?: number) { this.fx.burst(kind, p[0], p[1], p[2], col, n); }
   freeYaw(x: number, y: number, z: number, base: number, dist: number, pitch: number): number {
     const cp = Math.cos(pitch); let best = base, bd = -1;
@@ -163,6 +170,7 @@ export class Gfx {
     return best;
   }
   frame(dt: number, dtReal: number, look: { dx: number; dy: number }) {
+    if(this.studio.subject){this.studio.draw(this.renderer,this.ents[this.studio.subject],this.w,this.h,dt);return;}
     const sim = this.sim, h = sim.cur, cam = this.camera; this.time += dt; this.autoQuality(dtReal);
     // внутри ли герой пустотелого дома
     let room: { x0: number; z0: number; x1: number; z1: number; top: number } | null = null; this.inside = false;
@@ -173,8 +181,14 @@ export class Gfx {
     this.yaw -= look.dx; this.pitch = Math.max(-0.25, Math.min(1.3, this.pitch + look.dy)); const tp0 = this.pitch; const cat = h.who === 'cat';
     let ty = this.yaw, tp = this.pitch, td = (cat ? CAM_CAT : CAM_MIRA) * (1 + Math.max(0, tp0 - 0.35) * 0.9); const want = this.v;
     if (this.cine) { want.set(this.cine.at[0], this.cine.at[1], this.cine.at[2]); ty = this.cine.yaw; tp = this.cine.pitch; td = this.cine.dist; if (room) td = Math.min(td, 4.2); }
-    else { want.set(h.x, h.y + (cat ? 0.36 : 1.1), h.z); if (room) td = (cat ? IN_CAT : IN_MIRA) * (1 + Math.max(0, tp0 - 0.35) * 0.5); }
+    else { want.set(h.x, h.y + (cat ? 0.36 : .98), h.z); if (room) td = (cat ? IN_CAT : IN_MIRA) * (1 + Math.max(0, tp0 - 0.35) * 0.5); }
     this.swapT = Math.max(0, this.swapT - dt); const k = 1 - Math.exp(-dt * (this.cine ? 3 : this.swapT > 0 ? 7 : 16)); this.ct.lerp(want, k);
+    if(!this.cine && this.swapT<=0 && h.state==='move'){
+      // На быстром спуске запаздывающая камера теряла лапы за краем экрана.
+      const lag=cat?.14:.19;
+      this.ct.y=Math.min(this.ct.y,want.y+lag);
+      if(!room&&!h.ground)td+=Math.min(.42,h.air*2);
+    }
     const cp = Math.cos(tp), dx = Math.sin(ty) * cp, dy = Math.sin(tp), dz = Math.cos(ty) * cp;
     let d = td; if (!this.cine || room) d = Math.max(room ? 0.7 : 1.3, this.camRay(this.ct.x, this.ct.y, this.ct.z, dx, dy, dz, td) - 0.35);
     this.dist += (d - this.dist) * Math.min(1, dt * (d < this.dist ? 18 : 3.5));
@@ -184,10 +198,24 @@ export class Gfx {
       cx = Math.max(room.x0, Math.min(room.x1, cx)); cz = Math.max(room.z0, Math.min(room.z1, cz)); const hd = Math.hypot(cx - this.ct.x, cz - this.ct.z), need = cat ? 1.1 : 1.7;
       if (hd < need) cy = Math.max(cy, this.ct.y + (need - hd) * 1.15 + 0.25); cy = Math.min(cy, Math.max(room.top, this.ct.y + 0.3));
     }
-    const lift = this.cine ? 0 : (cat ? 0.34 : 0.6) * Math.max(0, Math.min(1, (this.dist - 1) / 1.4)) * (room ? 0.5 : 1);
+    const lift = this.cine ? 0 : (cat ? 0.24 : 0.38) * Math.max(0, Math.min(1, (this.dist - 1) / 1.4)) * (room ? 0.5 : 1);
     this.cp.x += (cx - this.cp.x) * (room && this.wasIn ? Math.min(1, dt * 14) : 1); this.cp.y += (cy - this.cp.y) * (room && this.wasIn ? Math.min(1, dt * 14) : 1); this.cp.z += (cz - this.cp.z) * (room && this.wasIn ? Math.min(1, dt * 14) : 1); this.wasIn = !!room;
     cam.position.copy(this.cp); cam.lookAt(this.ct.x, this.ct.y + lift, this.ct.z);
-    if ((this.cullT -= dtReal) <= 0) { this.cullT = 0.2; const rb = room ? this.roomB : null, R = CULL[this.level], cx = cam.position.x, cz = cam.position.z; const LA = R * 0.27; for (const m of this.tiles) { const bs = (m.userData.bs ?? m.geometry.boundingSphere) as THREE.Sphere; const dd = Math.hypot(bs.center.x - cx, bs.center.z - cz), k = m.userData.tile, lod = m.userData.lod; let vis = rb ? Math.hypot(Math.max(rb.x0 - bs.center.x, 0, bs.center.x - rb.x1), Math.max(rb.z0 - bs.center.z, 0, bs.center.z - rb.z1)) < bs.radius + 1 : dd < (k === 2 ? R * NEAR : k === 3 ? R * 0.3 : R) + bs.radius; if (lod === 0) vis = vis && dd < LA + bs.radius; else if (lod === 1) vis = vis && dd >= LA + bs.radius; m.visible = vis; } }
+    if(!this.lessMotion)wind.value=this.time;
+    cam.updateMatrixWorld();
+    this.viewFrustum.setFromProjectionMatrix(this.viewProjection.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));
+    const rb=room?this.roomB:null, R=CULL[this.level];
+    const turned=1-Math.abs(this.lastQ.dot(cam.quaternion))>.0015;
+    if((this.cullT-=dtReal)<=0||turned||this.lastRoom!==rb||this.lastEye.distanceToSquared(cam.position)>1){
+      this.cullT=.17;this.lastQ.copy(cam.quaternion);this.lastRoom=rb;this.lastEye.copy(cam.position);
+      for(const m of this.tiles){
+        if(m.userData.pack){packVisible(m as THREE.InstancedMesh,cam,this.viewFrustum,R,Math.min(25,R*.24),!!rb);continue;}
+        const bs=m.geometry.boundingSphere!,k=m.userData.tile,dx=bs.center.x-cam.position.x,dz=bs.center.z-cam.position.z;
+        const radius=(k===2?R*NEAR:k===4?Math.min(R*.32,33):R)+bs.radius;
+        m.visible=rb?Math.max(rb.x0-bs.center.x,0,bs.center.x-rb.x1)**2+Math.max(rb.z0-bs.center.z,0,bs.center.z-rb.z1)**2<(bs.radius+1)**2:dx*dx+dz*dz<radius*radius;
+        if(m.userData.caster)m.castShadow=m.visible&&dx*dx+dz*dz<(19+bs.radius)**2;
+      }
+    }
     // солнце и тень следуют за героем
     this.applyTod(dt); const sd = this.cur.dir as THREE.Vector3; const sx = Math.round(this.ct.x / 2) * 2, sz = Math.round(this.ct.z / 2) * 2;
     this.sun.target.position.set(sx, this.ct.y, sz); this.sun.position.set(sx + sd.x * 110, this.ct.y + sd.y * 110, sz + sd.z * 110); this.sun.target.updateMatrixWorld();

@@ -5,6 +5,7 @@ import { rng, sideInfo } from '../world/layout';
 import { GB, mix, shade } from './gb';
 import { drawDecor } from './decor';
 import { drawBuilding, type SignQ } from './facade';
+import { garden, streetSurface } from './garden';
 import { drawGround } from './ground';
 import { drawProp } from './props';
 import { KIT, KitBatch } from './kit';
@@ -95,8 +96,8 @@ export function buildDistrict(d: District, M: Mats, cellAt: (x: number, z: numbe
   for (const b of d.blds) if (b.def.hollow) hsets.set(b, mk());
   const owner = (x: number, y: number, z: number): Set3 => { for (const [b, s] of hsets) if (x > b.x0 - 0.3 && x < b.x1 + 0.3 && z > b.z0 - 0.3 && z < b.z1 + 0.3 && y < b.h + 0.5) return s; return S; };
   const fills = new Set<number>(); for (const b of d.blds) if ((b as any).fill) fills.add(Math.floor((b.z0 - d.def.oz) / CELL) * N + Math.floor((b.x0 - d.def.ox) / CELL));
-  const lamps: number[][] = []; const water = drawGround(S.g, d, cellAt, fills);
-  const K: KitSet | undefined = KIT.size ? { far: new KitBatch(32), near: new KitBatch(24) } : undefined;
+  const lamps: number[][] = []; const ground=new GB(); const water = drawGround(ground, d, cellAt, fills);
+  const K: KitSet | undefined = KIT.size ? { far: new KitBatch(), near: new KitBatch() } : undefined;
   for (const b of d.blds) {
     const kh = (b as any).kit as [string, number, number, number, number] | undefined;
     if (K && kh && K.far.add(kh[0], (b.x0 + b.x1) / 2, 0, (b.z0 + b.z1) / 2, kh[1], kh[2], kh[3], kh[4])) continue;
@@ -147,6 +148,7 @@ export function buildDistrict(d: District, M: Mats, cellAt: (x: number, z: numbe
   for (const e of d.decor) { const dr = rng(Math.round(e.x * 17 + e.z * 29 + e.v)); drawDecor(FAR.has(e.k) ? SK : near, e, pal.leaf, dr); }
   if (K) { K.far.build(group, 1); K.near.build(group, 3); }
   const add = (gb: GB, m: THREE.Material, cast: boolean, nearOnly = false) => { if (!gb.count) return; for (const geo of gb.tiles(nearOnly ? 20 : 28)) { const mesh = new THREE.Mesh(geo, m); mesh.castShadow = cast; mesh.receiveShadow = true; mesh.userData.tile = nearOnly ? 2 : 1; group.add(mesh); } };
+  add(ground,streetSurface(d,M.opaque),false);garden(group,d);
   add(near.g, M.opaque, true, true);
   add(S.g, M.opaque, true); add(S.lit, M.lit, false); add(S.gl, M.glass, false);
   for (const [b, hs] of hsets) {

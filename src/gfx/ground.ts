@@ -4,13 +4,13 @@ import { EDGE_LINE, KERB } from '../world/dress';
 import { rng } from '../world/layout';
 import { GB, mix, shade } from './gb';
 
-const WALK = 0xc6c8d0, CURB = 0xe6e6ea, LINE = 0xf4f1e8;
+const WALK = 0xbab9b6, CURB = 0xe6e6ea, LINE = 0xf4f1e8;
 export function drawGround(g: GB, d: District, cellAt: (x: number, z: number) => string, fills: Set<number>): GB {
   const { ox, oz, pal } = d.def; const water = new GB(); const r = rng(d.def.seed * 7919 + 13);
   const cell = (c: number, rr: number) => (c >= 0 && rr >= 0 && c < N && rr < N ? d.cells[rr][c] : cellAt(ox + c * CELL + 5, oz + rr * CELL + 5));
   const wet = (ch: string) => ch === '~' || ch === ' '; const road = (c: number, rr: number) => cell(c, rr) === '=';
   const yard = d.yard ?? []; const yk = (c: number, rr: number) => (c >= 0 && rr >= 0 && c < N && rr < N ? yard[rr * N + c] ?? 0 : 0); const isG = (c: number, rr: number) => { const o = cell(c, rr); return o === ',' || (o === '.' && yk(c, rr) === 2) || wet(o); };
-  const asphalt = mix(pal.road, 0x767e96, 0.6), grass = mix(pal.grass, 0x86c260, 0.5);
+  const asphalt = mix(pal.road, 0x73788a, 0.69), grass = mix(pal.grass, 0x86c260, 0.5);
   const pav = (x0: number, z0: number, x1: number, z1: number, y: number, col: number, step = 1) => { const nx = Math.max(1, Math.round((x1 - x0) / step)), nz = Math.max(1, Math.round((z1 - z0) / step)); for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) g.flat(x0 + ((x1 - x0) * i) / nx + 0.015, z0 + ((z1 - z0) * j) / nz + 0.015, x0 + ((x1 - x0) * (i + 1)) / nx - 0.015, z0 + ((z1 - z0) * (j + 1)) / nz - 0.015, y, shade(col, 0.965 + (((i * 7 + j * 13 + ((x0 + z0) | 0)) % 5) * 0.016))); g.flat(x0, z0, x1, z1, y - 0.006, shade(col, 0.8)); };
   for (let rr = 0; rr < N; rr++) for (let c = 0; c < N; c++) {
     const ch = d.cells[rr][c]; const x = ox + c * CELL, z = oz + rr * CELL; const j = 0.98 + r() * 0.04; const cr = rng(d.def.seed * 311 + rr * 20 + c);
@@ -46,7 +46,7 @@ export function drawGround(g: GB, d: District, cellAt: (x: number, z: number) =>
     if (ch === ',' || (ch === '.' && yk(c, rr) === 2)) {
       g.flat(x, z, x + CELL, z + CELL, 0, shade(grass, j));
       for (let i = 0; i < 3; i++) g.disc(x + 1.5 + cr() * 7, 0.008 + i * 0.003, z + 1.5 + cr() * 7, 1 + cr() * 1.6, shade(grass, i % 2 ? 1.07 : 0.94), 9, 0.8 + cr() * 1.4);
-      for (let i = 0; i < 22; i++) { const px = x + 0.2 + cr() * 9.6, pz = z + 0.2 + cr() * 9.6, h = 0.16 + cr() * 0.22; const c2 = shade(grass, 0.82 + cr() * 0.3); g.blade(px, pz, h, 0.05, cr() * 3.1, 0.6, c2); g.blade(px + 0.05, pz + 0.03, h * 0.8, 0.045, cr() * 3.1, -0.7, c2); }
+      for (let i = 0; i < 6; i++) { const px = x + 0.2 + cr() * 9.6, pz = z + 0.2 + cr() * 9.6, h = 0.04 + cr() * 0.09; const c2 = shade(grass, 0.82 + cr() * 0.3); g.blade(px, pz, h, 0.05, cr() * 3.1, 0.6, c2); g.blade(px + 0.05, pz + 0.03, h * 0.8, 0.045, cr() * 3.1, -0.7, c2); }
       for (const [o, x0, z0, x1, z1] of [[isG(c, rr - 1), x, z, x + CELL, z + 0.2], [isG(c, rr + 1), x, z + CELL - 0.2, x + CELL, z + CELL], [isG(c - 1, rr), x, z, x + 0.2, z + CELL], [isG(c + 1, rr), x + CELL - 0.2, z, x + CELL, z + CELL]] as [boolean, number, number, number, number][]) if (!o) g.box(x0, 0, z0, x1, 0.07, z1, 0xe2ddd0, { ao: 0.15, noBot: true });
       continue;
     }

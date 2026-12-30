@@ -4,13 +4,15 @@ import os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from 
 from PIL import Image, ImageFilter
 src,out=sys.argv[1:3]; mode=sys.argv[3] if len(sys.argv)>3 else 'black'
 j,b=load(src); b=bytearray(b)
+if not j.get('skins') or not any(a['name']=='Jump' for a in j.get('animations',[])):
+    raise ValueError('Нужна анимированная версия Russian Blue Cat со скелетом')
 def get(i):
     bv=j['bufferViews'][j['images'][i]['bufferView']]; return Image.open(io.BytesIO(bytes(b[bv.get('byteOffset',0):bv.get('byteOffset',0)+bv['byteLength']]))).convert('RGB')
 def fur(I,mode):
     a=np.asarray(I).astype(np.float32)/255; r,g,bl=a[...,0],a[...,1],a[...,2]; L=0.3*r+0.59*g+0.11*bl
     eye=(g>r*1.35)&(g>bl*1.15)&(g>0.35); pink=(r>bl*1.12)&(r>g*1.06)&(L>0.3)
     m=np.median(L[~eye]); d=np.clip(L/m,0,1.6)
-    if mode=='black': base=np.array([0.060,0.058,0.070]); f=(d**1.6)[...,None]*base
+    if mode=='black': base=np.array([0.075,0.072,0.094]); f=(d**1.55)[...,None]*base
     elif mode=='ginger': base=np.array([0.80,0.45,0.17]); f=(d**1.2)[...,None]*base
     elif mode=='white': base=np.array([0.86,0.84,0.80]); f=(d**0.8)[...,None]*base
     else: f=a.copy()
@@ -27,8 +29,9 @@ def fur(I,mode):
         m=(lab==k+1)&eye; cy,cx=ndi.center_of_mass(m); rad=np.sqrt(m.sum()/np.pi)
         o[m]=e[m]*np.clip(0.55+0.6*np.hypot(yy[m]-cy,xx[m]-cx)/rad,0,1.15)[:,None]   # радужка темнее к центру
         pup=m&(np.hypot(yy-cy,xx-cx)<rad*0.42); o[pup]=(0.02,0.02,0.02)
-        hl=m&(np.hypot(yy-cy+rad*0.3,xx-cx-rad*0.3)<rad*0.13); o[hl]=(1,1,1)
+        hl=m&(np.hypot(yy-cy+rad*0.36,xx-cx-rad*0.3)<rad*0.20); o[hl]=(1,1,1)
         em[m&~pup]=o[m&~pup]*0.5
+        em[hl]=1
         print('eye',int(cx),int(cy),round(rad,1))
     o=np.clip(o,0,1)
     return Image.fromarray((o*255).astype(np.uint8)),Image.fromarray((em*255).astype(np.uint8))
@@ -38,7 +41,7 @@ m=j['materials'][0]; ai=j['textures'][m['pbrMetallicRoughness']['baseColorTextur
 A,E=fur(get(ai),mode)
 if len(sys.argv)>4:   # только текстура другой масти
     open(out,'wb').write(enc(A,int(sys.argv[4]),86)); print(out); sys.exit()
-new={ai:enc(A,1024,88),ni:enc(get(ni),1024,84)}
+new={ai:enc(A,1024,95),ni:enc(get(ni),512,80)}
 oi=j['textures'][m['pbrMetallicRoughness']['metallicRoughnessTexture']['index']]['source']; new[oi]=enc(E,512,80)
 m['emissiveTexture']={'index':m['pbrMetallicRoughness']['metallicRoughnessTexture']['index']}; m['emissiveFactor']=[1,1,1]
 # пересборка буфера: все виды, кроме картинок, копируются; картинки заменяются/убираются

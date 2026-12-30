@@ -105,6 +105,17 @@ export class EntViews {
   group = new THREE.Group(); private views: View[] = []; private movers: { st: MoverState; obj: THREE.Object3D; spin?: THREE.Object3D }[] = []; private wheel: { obj: THREE.Object3D; id: string }[] = [];
   mira: Rig; cat: Rig; private mp = pose(); private cp = pose(); private carried = new THREE.Group(); private itemViews = new Map<string, View>(); private wearKey = '';
   spirit: THREE.Group; beacon: THREE.Mesh; marksOn = true; private markTex: Record<string, THREE.Texture> = {};
+  private contact = {mira:this.footShade(false),cat:this.footShade(true)};
+  private footShade(cat:boolean) {
+    const c=document.createElement('canvas');c.width=c.height=96;
+    const x=c.getContext('2d')!,a=x.createRadialGradient(48,48,0,48,48,48);
+    a.addColorStop(0,'#16152aec');a.addColorStop(.46,'#201d338f');a.addColorStop(1,'#22213700');
+    x.fillStyle=a;x.fillRect(0,0,96,96);
+    const map=new THREE.CanvasTexture(c);map.colorSpace=THREE.SRGBColorSpace;
+    const obj=new THREE.Mesh(new THREE.PlaneGeometry(cat?.54:.92,cat?.94:.68).rotateX(-Math.PI/2),
+      new THREE.MeshBasicMaterial({map,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1}));
+    this.group.add(obj);return obj;
+  }
   constructor(private sim: Sim, private M: EMats, private fx: Particles) {
     this.mira = miraRig(M); this.cat = mrakRig(M); this.group.add(this.mira.root, this.cat.root, this.carried);
     this.markTex.mira = this.icon('mira'); this.markTex.cat = this.icon('cat'); this.markTex.any = this.icon('any');
@@ -182,20 +193,32 @@ export class EntViews {
   /** Наряды героев по сохранению. */
   applyWear() {
     const k = JSON.stringify(this.sim.wear); if (k === this.wearKey) return; this.wearKey = k; const w = this.sim.wear; const f = (id: string | undefined) => { const o = OUTFITS.find((x) => x.id === id); return o ? { shape: o.shape, col: o.col } : null; };
-    this.mira.setWear!(f(w['mira.hat']), f(w['mira.neck']), f(w['mira.jacket'])?.col ?? null); this.cat.setWear!(f(w['cat.hat']), f(w['cat.neck']), null);
+    this.mira.setWear!(f(w['mira.hat']), f(w['mira.neck']), f(w['mira.jacket'])?.col ?? null,w); this.cat.setWear!(f(w['cat.hat']), f(w['cat.neck']), null);
   }
   update(dt: number, time: number, cam: THREE.Vector3, clip: { x0: number; z0: number; x1: number; z1: number; y: number } | null, lightsOn: boolean) {
     const sim = this.sim, f = sim.flags; this.applyWear();
     // герои
     for (const [h, rig, p] of [[sim.mira, this.mira, this.mp], [sim.cat, this.cat, this.cp]] as const) {
-      rig.root.position.set(h.x, h.y, h.z); rig.root.rotation.y = h.yaw; p.state = h.state; p.speed = h.speed; p.ground = h.ground || h.state !== 'move'; p.vy = h.vy; p.carry = !!h.carry; p.act = h.actT; p.time = time; p.sit = h.state === 'sit' || (h.who === 'cat' && h !== sim.cur && h.mode === 'wait' && h.speed < 0.1 && h.ground); rig.update(dt, p);
+      rig.root.position.set(h.x, h.y, h.z); rig.root.rotation.y = h.yaw; p.state = h.state; p.speed = h.speed; p.ground = h.ground || h.state !== 'move'; p.vy = h.vy; p.carry = !!h.carry; p.act = h.actT; p.time = time; p.sit = h.state === 'sit' || (h.who === 'cat' && h !== sim.cur && h.mode === 'wait' && h.speed < 0.1 && h.ground); p.air=h.air;
+      const floor=sim.w.support(h.who,h.x,h.z,h.r,h.y,.001,{y:0,box:null,wire:false});
+      p.clearance=Math.max(0,h.y-floor.y);
+      const shadow=this.contact[h.who];
+      shadow.visible=h.state==='move' && !floor.wire && !floor.box?.gable && p.clearance<2.9 && floor.y>=0;
+      if(shadow.visible){
+        shadow.position.set(h.x,floor.y+(floor.y===0?.027:.006),h.z);
+        shadow.rotation.y=h.yaw;
+        shadow.scale.setScalar((p.sit?.7:1)*(1+.12*p.clearance));
+        shadow.material.opacity=.58*(1-p.clearance/2.9)/(1+p.clearance*2.2);
+      }
+      rig.update(dt, p);
     }
     for (const m of this.movers) { const p = m.st.p; m.obj.position.set(p[0], p[1], p[2]); if (m.spin) m.spin.rotation.y += (Math.abs(m.st.d[1]) > 1e-5 ? 1.2 : 0) * dt; }
     for (const w of this.wheel) { const st = sim.w.mById[w.id + '_0']; if (st) w.obj.rotation.z = st.ang - (st.m.circle?.phase ?? 0); }
-    const a = sim.cur; const R2 = 95 * 95;
+    const a = sim.cur; const R2 = 66 * 66;
     for (const v of this.views) {
       const e = v.e, r = v.root; const dx = r.position.x - cam.x, dz = r.position.z - cam.z; const far = dx * dx + dz * dz > R2;
       let vis = !far && sim.shown(e);
+      if(v.rig&&dx*dx+dz*dz>(e.t==='animal'||e.t==='pick'?32:49)**2)vis=false;
       if (vis && clip && e.p[1] > clip.y && e.p[0] > clip.x0 && e.p[0] < clip.x1 && e.p[2] > clip.z0 && e.p[2] < clip.z1) vis = false;
       const got = sim.got.has(e.id); let st = !!f[e.id];
       if (e.t === 'spark' || e.t === 'pick') vis = vis && !got;

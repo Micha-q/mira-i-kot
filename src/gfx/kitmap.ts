@@ -1,5 +1,6 @@
 // Какая готовая модель заменяет какой предмет города и до какого размера она подгоняется.
 // Размеры столкновений остаются прежними: модель вписывается в ту же коробку, что и раньше.
+import { hasGarden } from './garden';
 import type { Decor } from '../world/defs';
 import { CARS } from '../world/dress';
 import { mix } from './gb';
@@ -8,9 +9,9 @@ import { KIT, type KitBatch } from './kit';
 export interface KitSet { far: KitBatch; near: KitBatch }
 type R = () => number;
 const CARK: Record<string, string[]> = { kei: ['car_kei0', 'car_kei1'], hatch: ['car_hatch0', 'car_hatch1'], sedan: ['car_sedan0', 'car_sedan1'], truck: ['car_truck0'], van: ['car_van0', 'car_van1'], taxi: ['car_taxi0'], retro: ['car_retro0'], wagon: ['car_wagon0'] };
-const TREES = ['tree0', 'tree1', 'tree3', 'tree4', 'tree0', 'tree1', 'tree4', 'tree3', 'tree2'];
+const TREES = ['tree0', 'tree1', 'tree4', 'tree0', 'tree0', 'tree1', 'tree4', 'tree3', 'tree1'];
 const TINT = [0xffffff, 0xf2ffe2, 0xfff6dc, 0xe8f6d6, 0xffffff, 0xf6ffd0];
-const BUSH = ['qbush0', 'shrub4', 'qbush1', 'shrub0', 'qbush0', 'shrub1', 'qbush1', 'shrub2', 'shrub5'];
+const BUSH = ['qbush1', 'shrub5', 'qbush1', 'shrub0', 'qbush1', 'shrub1', 'qbush1', 'shrub2', 'shrub5'];
 const POTS = ['pot0', 'pot1', 'pot2', 'pot4', 'pot5'];
 const SMALLG = ['flower0', 'flower1', 'grass2', 'flower0', 'grass1', 'flower1', 'clover'];
 
@@ -24,18 +25,19 @@ function patch(kb: KitBatch, x: number, y: number, z: number, r: R, n: number, s
 
 /** Уличная мелочь, машины, зелень. Возвращает true, если предмет поставлен готовой моделью. */
 export function kitDecor(K: KitSet, e: Decor, r: R): boolean {
+  if(hasGarden() && e.y<=.06 && (e.k==='grass'||e.k==='fern'||e.k==='flowers'))return true;
   const v = e.v, s = e.s ?? 1, { x, y, z, yaw } = e; const F = K.far, Nr = K.near;
   switch (e.k) {
     case 'car': { const c = CARS[v % CARS.length]; const ns = CARK[c[0]]; return fit(F, ns[(v >> 3) % ns.length], x, y, z, yaw, c[1], c[2], c[3], mix(e.col ?? 0xffffff, 0xffffff, 0.78)); }
-    case 'tree': { const n = TREES[v % TREES.length]; const k = (6.4 * s * (0.92 + (v % 5) * 0.04)) / 7; return F.add(n, x, y, z, yaw, k * (0.95 + (v % 3) * 0.06), k, k * (0.95 + (v % 4) * 0.04), TINT[v % TINT.length]); }
+    case 'tree': { const n = TREES[v % TREES.length]; const k = (6.4 * s * (0.92 + (v % 5) * 0.04)) / 7; return F.add(n, x, y, z, yaw, k * (1.18 + (v % 3) * 0.06), k, k * (1.18 + (v % 4) * 0.04), TINT[v % TINT.length]); }
     case 'bush': { const n = BUSH[v % BUSH.length]; const k = s * (n[0] === 'q' ? 1.15 : 0.85); return Nr.add(n, x, y, z, yaw, k, k * (0.9 + (v % 4) * 0.06), k, TINT[v % TINT.length]); }
     case 'hedge': return fit(F, 'hedge', x, y, z, yaw + (v === 1 ? Math.PI / 2 : 0), 2.95, 1.0, 0.8);
     case 'flowers': return patch(Nr, x, y, z, r, 4 + (v % 4), 0.6);
     case 'grass': return patch(Nr, x, y, z, r, 3 + (v % 4), 0.9 * s, ['grass2', 'grass1', 'grass2', 'grass2', 'clover', 'grass1', 'flower0', 'grass2', 'flower1']);
     case 'fern': return Nr.add(v % 3 ? 'fern' : 'plant1', x, y, z, yaw, 0.45 * s, 0.9 * s, 0.45 * s);
     case 'cone': return Nr.add('cone', x, y, z, yaw);
-    case 'scooter': return Nr.add('moped', x, y, z, yaw, 0.86);
-    case 'bike': return Nr.add('bike', x, y, z, yaw, 0.9);
+    case 'scooter': return fit(Nr, 'moped', x, y, z, yaw, .60, 1.05, 1.6);
+    case 'bike': return fit(Nr, 'bike', x, y, z, yaw, 0.48, 0.97, 1.64);
     case 'hydrant': return Nr.add('hydrant', x, y, z, yaw);
     case 'bollard': return Nr.add('bollard', x, y, z, yaw);
     case 'bin': return v % 2 ? fit(Nr, 'bin', x, y, z, yaw, 0.56, 0.95, 0.56) : fit(Nr, 'bin2', x, y, z, yaw, 0.56, 0.98, 0.62);
@@ -68,7 +70,7 @@ export function kitProp(K: KitSet, k: string, x: number, y: number, z: number, y
     case 'lamp': return F.add('lamp', x, y, z, yaw, 1, 0.94, 1);
     case 'bench': return fit(Nr, 'bench', x, y, z, yaw, 1.8, 0.95, 0.78);
     case 'dumpster': return fit(F, 'dumpster', x, y, z, yaw, 2.0, 1.45, 1.2);
-    case 'car': return fit(F, ['car_sedan0', 'car_sedan1', 'car_hatch0', 'car_wagon0'][(r() * 4) | 0], x, y, z, yaw, 1.9, 1.42, 4.2);
+    case 'car': return fit(F, ['car_sedan0', 'car_sedan1', 'car_hatch0', 'car_wagon0'][(r() * 4) | 0], x, y, z, yaw, 1.9, 1.4, 4.2);
     case 'stall': return fit(F, 'stall', x, y, z, yaw, 3.2, 2.8, 2.4);
     case 'bin': return fit(Nr, 'bin', x, y, z, yaw, 0.56, 0.95, 0.56);
     case 'hydrant': return Nr.add('hydrant', x, y, z, yaw, 1.05);

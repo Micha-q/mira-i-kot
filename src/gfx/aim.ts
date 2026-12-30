@@ -14,6 +14,7 @@ export class AimArc {
     const flat = (g: THREE.BufferGeometry) => { g.rotateX(-Math.PI / 2); return g; };
     this.ring = new THREE.Mesh(flat(new THREE.RingGeometry(0.2, 0.27, 40)), new THREE.MeshBasicMaterial({ color: 0xffc83d, transparent: true, opacity: 0.95, depthWrite: false, fog: false, side: THREE.DoubleSide }));
     this.disc = new THREE.Mesh(flat(new THREE.CircleGeometry(0.2, 32)), new THREE.MeshBasicMaterial({ color: 0xfff0b0, transparent: true, opacity: 0.38, depthWrite: false, fog: false, side: THREE.DoubleSide }));
+    for (const o of [this.dots, this.ring, this.disc]) (o.material as THREE.Material).onBeforeCompile = () => {}; // дуга не растворяется в «окне» к герою
     this.ring.renderOrder = this.disc.renderOrder = 6; this.group.add(this.dots, this.ring, this.disc); this.group.visible = false;
   }
   update(sim: Sim, dt: number, time: number, less: boolean) {

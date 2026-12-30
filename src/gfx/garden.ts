@@ -1,3 +1,4 @@
+import { see } from './see';
 import * as T from 'three';
 import type {District} from '../world/defs';
 import {rng} from '../world/layout';
@@ -15,7 +16,7 @@ export function hasGarden(){return !!sheet;}
 function foliageMaterial(){
   const m=new T.MeshLambertMaterial({map:sheet,side:T.DoubleSide,alphaTest:.48,vertexColors:true});
   m.alphaToCoverage=true;
-  m.onBeforeCompile=s=>{
+  m.onBeforeCompile=s=>{ see(s);
     s.uniforms.breeze=wind;
     s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nuniform float breeze;')
       .replace('#include <begin_vertex>',`#include <begin_vertex>
@@ -44,7 +45,7 @@ export function distantTree(index:number,w:number,h:number){
   const g=new T.BufferGeometry();g.setIndex(ix);
   g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setAttribute('normal',new T.Float32BufferAttribute(norm,3));
   const mat=new T.MeshLambertMaterial({map:sheet,side:T.DoubleSide,alphaTest:.33,color:0xddebc9});
-  mat.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\n normal=normalize(mat3(viewMatrix)*vec3(0.,1.,0.));');};
+  mat.onBeforeCompile=s=>{ see(s);s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\n normal=normalize(mat3(viewMatrix)*vec3(0.,1.,0.));');};
   return {geo:g,mat};
 }
 
@@ -139,7 +140,7 @@ export function streetSurface(d:District,base:T.MeshLambertMaterial){
   }
   const ao=new T.CanvasTexture(c);ao.flipY=false;
   const mat=base.clone();
-  mat.onBeforeCompile=shader=>{
+  mat.onBeforeCompile=shader=>{ see(shader);
     shader.uniforms.shadowInk={value:ao};shader.uniforms.origin={value:new T.Vector2(d.def.ox,d.def.oz)};
     shader.uniforms.paper={value:paper()};
     shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 street;')

@@ -1,3 +1,4 @@
+import { see } from './see';
 import * as T from 'three';
 import { choice, swatches } from '../core/look';
 
@@ -17,7 +18,7 @@ export class MiraLook {
     geo.setAttribute('rest',this.source);
     const mat=mesh.material=(mesh.material as T.MeshStandardMaterial).clone();
     mat.roughness=.9;mat.metalness=0;
-    mat.onBeforeCompile=s=>{
+    mat.onBeforeCompile=s=>{ see(s);
       Object.assign(s.uniforms,{hairInk:this.colour,clothInk:this.top,shoeInk:this.shoe,cut:this.cut,denim:this.jeans});
       s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute vec3 rest; varying vec3 coord;')
         .replace('#include <begin_vertex>','#include <begin_vertex>\ncoord=rest;');

@@ -1,6 +1,7 @@
 // Готовые модели героев и жителей со скелетом: Мира, Мрак, люди и коты.
 // Движения ходьбы, бега и покоя взяты из готовых наборов; лазание, прыжок, сидение и ношение
 // задаются позами костей поверх них, чтобы совпадать с игровой физикой.
+import { see } from './see';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
@@ -141,7 +142,7 @@ export class SkinCat implements Rig {
       if (!o.coat) { // чёрная шерсть Мрака: мягкий отлив по краю и блики от солнца
         if (!furMat) {
           furMat = new THREE.MeshStandardMaterial({ map:src.map, normalMap:src.normalMap, normalScale:new THREE.Vector2(.78,.78), roughness:.83, metalness:0, emissiveMap:src.emissiveMap, emissive:0xffffff, emissiveIntensity:.23 });
-          furMat.onBeforeCompile = sh => {
+          furMat.onBeforeCompile = sh => { see(sh);
             sh.fragmentShader=sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
               float edge = pow(max(0.,1.0-abs(dot(normalize(normal),normalize(vViewPosition)))),2.7);
               totalEmissiveRadiance += vec3(.0016,.0014,.002)+vec3(.030,.033,.046)*edge;

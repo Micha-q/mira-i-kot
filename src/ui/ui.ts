@@ -30,7 +30,7 @@ const fmtTime = (s: number) => { const m = Math.floor(s / 60); return m < 60 ? `
 
 export interface Actions {
   play(slot: number, fresh: boolean): void; resume(): void; quit(): void; slots(): Promise<SlotInfo[]>; remove(slot: number): Promise<void>;
-  exportSave(): void; importSave(file: File): Promise<string>; clearCache(): void; settingsChanged(): void; travel(d: number): void; skip(): void; pause(): void; storageInfo(): string; saveLook():void; view(who: 'mira' | 'cat' | null): void; version: string;
+  exportSave(): void; importSave(file: File): Promise<string>; clearCache(): void; settingsChanged(): void; travel(d: number): void; skip(): void; pause(): void; storageInfo(): string; perfBrief(): string; perfText(): string; saveLook():void; view(who: 'mira' | 'cat' | null): void; version: string;
 }
 interface Bub { el: HTMLDivElement; at: string; until: number; p: V3 | null }
 
@@ -295,6 +295,13 @@ export class UI {
     rows.push(el('div', 'set', el('label', '', 'Напомнить о перерыве'), s));
     const file = el('input'); file.type = 'file'; file.accept = '.json,application/json'; file.style.display = 'none'; file.onchange = async () => { const f = file.files?.[0]; if (!f) return; this.ask(`Заменить ячейку ${this.slot} сохранением из файла?`, 'Заменить', async () => again(await this.act.importSave(f)), () => again()); };
     const g = el('div', 'grid2'); if (this.inGame) g.append(this.btn('Сохранить в файл', () => { this.act.exportSave(); again('Файл сохранения готов. Перенесите его на другое устройство.'); }, 'alt wide'), this.btn('Загрузить из файла', () => file.click(), 'alt wide'));
+    const ps = el('div', 'seg'); for (const [v, n] of [[false, 'Выкл'], [true, 'Вкл']] as const) { const b = el('button', st.perf === v ? 'on' : '', n); b.onclick = () => { this.click(); st.perf = v; saveSettings(st); this.act.settingsChanged(); again(); }; ps.append(b); }
+    rows.push(el('div', 'set', el('label', '', 'Замер плавности'), ps));
+    if (st.perf) { const out = el('textarea', 'perfout') as HTMLTextAreaElement; out.readOnly = true; out.value = this.act.perfText(); out.style.display = 'none';
+      const copy = async () => { const t = this.act.perfText(); out.value = t; let ok = false; try { await navigator.clipboard.writeText(t); ok = true; } catch { /* старый Safari: копируем через выделение */ }
+        if (!ok) { out.style.display = 'block'; out.focus(); out.select(); out.setSelectionRange(0, t.length); try { ok = document.execCommand('copy'); } catch { ok = false; } }
+        note.textContent = ok ? 'Замер скопирован. Вставьте его в чат.' : 'Выделите текст ниже и скопируйте его.'; if (ok) out.style.display = 'none'; };
+      const note = el('div', 'note', this.act.perfBrief()); rows.push(el('div', 'grid2', this.btn('Скопировать замер', () => void copy(), 'alt wide')), note, out); }
     g.append(this.btn('Обновить игру', () => this.ask('Скачать игру заново? Сохранения останутся.', 'Обновить', () => this.act.clearCache(), () => again(), false), 'alt wide'));
     rows.push(g, file, el('div', 'note', this.inGame ? '' : 'Перенос сохранений доступен из паузы внутри игры. '), el('div', 'note', this.act.storageInfo()), el('div', 'note', `Версия ${this.act.version}. Игра работает без интернета, ничего не отправляет и не собирает.`));
     this.mount('parents', this.frame('Родителям', [el('div', 'col', ...rows)], 'mid', back));

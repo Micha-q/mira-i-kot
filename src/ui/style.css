@@ -198,3 +198,7 @@ input[type=range]::-moz-range-thumb { width: 28px; height: 28px; border-radius: 
 .loading.out { opacity: 0; pointer-events: none; }
 .less * { animation-duration: .01s !important; transition-duration: .01s !important; }
 @media (max-height: 400px) { .grid2 { gap: 8px; } .pb { padding-bottom: 10px; } .veil { padding-top: calc(5px + var(--st)); padding-bottom: calc(5px + var(--sb)); } .ph h2 { font-size: 1.2rem; } .ph { padding-top: 8px; } .slot .pct { font-size: 1.5rem; } .slot { padding: 10px 10px; gap: 5px; } .logo { top: calc(5vh + var(--st)); } .x { width: 56px; height: 56px; } }
+
+/* Замер плавности: включается в «Родителям» */
+.perf { position: fixed; left: 50%; top: calc(4px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); z-index: 40; pointer-events: none; padding: 3px 10px; border-radius: 999px; background: rgba(20, 24, 40, .62); color: #fff; font: 700 11px/1.3 ui-monospace, Menlo, monospace; white-space: nowrap; }
+.perfout { width: 100%; height: 120px; border-radius: 12px; border: 2px solid #eadfc8; padding: 8px; font: 11px/1.3 ui-monospace, Menlo, monospace; user-select: text; -webkit-user-select: text; }

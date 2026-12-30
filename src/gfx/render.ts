@@ -1,4 +1,5 @@
 // Картинка игры: свет, небо, вода, время суток, камера, качество.
+import { see, installSee, aimSee } from './see';
 import * as THREE from 'three';
 import type { V3 } from '../world/defs';
 import { evalExpr } from '../world/layout';
@@ -34,7 +35,7 @@ const NEAR = 0.36;
 export type Quality = 'auto' | 'high' | 'low';
 export interface Cine { at: V3; yaw: number; dist: number; pitch: number }
 
-const fogToBlack = <T extends THREE.Material>(m: T): T => { m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <fog_fragment>', '#ifdef USE_FOG\n gl_FragColor.rgb *= 1.0 - smoothstep(fogNear, fogFar, vFogDepth);\n#endif'); }; return m; };
+const fogToBlack = <T extends THREE.Material>(m: T): T => { m.onBeforeCompile = (s) => { see(s); s.fragmentShader = s.fragmentShader.replace('#include <fog_fragment>', '#ifdef USE_FOG\n gl_FragColor.rgb *= 1.0 - smoothstep(fogNear, fogFar, vFogDepth);\n#endif'); }; return m; };
 
 /** Вывески: одна картинка со всеми названиями и одна сетка на весь город. */
 function signMesh(signs: SignQ[], aniso: number): THREE.Mesh {
@@ -62,16 +63,17 @@ export class Gfx {
   private roomB: { x0: number; z0: number; x1: number; z1: number } | null = null; private cond: CondMesh[] = []; private hollow: HollowView[] = []; private lampPts: THREE.Points[] = []; private pools: THREE.Mesh[] = []; private garland: THREE.Points[] = []; private clouds: THREE.Group;
   private cur: Record<string, any> = {}; private tgt: TodDef = TOD.morning; private todName = 'morning'; private condT = 0; private fwT = 0;
   private ct = new THREE.Vector3(); private dist = 6; private swapT = 0; private level = 0; private mode: Quality = 'auto'; private ft = 16; private slowT = 0; private fastT = 0; private lastChange = 0; private w = 1; private h = 1; private rimU = { value: new THREE.Color(0x6a78c8) };
-  private v = new THREE.Vector3(); private cp = new THREE.Vector3(); private wasIn = false; time = 0; lessMotion = false; drawCalls = 0;
+  private v = new THREE.Vector3(); private cp = new THREE.Vector3(); private wasIn = false; time = 0; lessMotion = false; drawCalls = 0; tris = 0;
 
   constructor(public canvas: HTMLCanvasElement, private sim: Sim) {
+    installSee();
     const r = (this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', alpha: false, stencil: false }));
     r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.localClippingEnabled = true; r.outputColorSpace = THREE.SRGBColorSpace; r.info.autoReset = true;
     const glowTex = glowTexture();
     const opaque = new THREE.MeshLambertMaterial({ vertexColors: true }); const lit = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0xffc468, emissiveIntensity: 0 });
     // Штукатурка: мелкое зерно, неоднородность краски, отражение тротуара у основания.
     // Используем существующую карту фактуры с mip-уровнями, без новых вызовов отрисовки.
-    opaque.onBeforeCompile=sh=>{
+    opaque.onBeforeCompile=sh=>{ see(sh);
       sh.uniforms.grain={value:paper()};
       sh.vertexShader='varying vec3 vStreetPos;\n'+sh.vertexShader.replace('#include <begin_vertex>',
         '#include <begin_vertex>\nvStreetPos=(modelMatrix*vec4(transformed,1.)).xyz;');
@@ -88,7 +90,7 @@ export class Gfx {
     };
     const glass = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.32, depthWrite: false });
     const cat = new THREE.MeshLambertMaterial({ vertexColors: true }); const ru = this.rimU;
-    cat.onBeforeCompile = (s) => { s.uniforms.rimCol = ru; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 rimCol;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n float rimK = pow(1.0 - abs(dot(normalize(normal), normalize(vViewPosition))), 2.2);\n totalEmissiveRadiance += rimCol * rimK * 0.3;'); };
+    cat.onBeforeCompile = (s) => { see(s); s.uniforms.rimCol = ru; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 rimCol;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n float rimK = pow(1.0 - abs(dot(normalize(normal), normalize(vViewPosition))), 2.2);\n totalEmissiveRadiance += rimCol * rimK * 0.3;'); };
     const glow = new THREE.MeshBasicMaterial({ vertexColors: true }); const ghost = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.82, depthWrite: false });
     this.M = { opaque, lit, glass, body: opaque, cat, glow, glowTex, ghost };
     const sc = this.scene; sc.fog = new THREE.Fog(0xffffff, 60, 300); sc.add(this.hemi, this.sun, this.sun.target);
@@ -101,7 +103,7 @@ export class Gfx {
     this.sky.frustumCulled = false; this.sky.renderOrder = -10; sc.add(this.sky);
     // море вокруг города и вода каналов
     const wm = new THREE.MeshLambertMaterial({ color: 0x4aa8d4, transparent: true, opacity: 0.86 }); const wu = this.waterU;
-    wm.onBeforeCompile = (s) => { s.uniforms.uT = wu.uT; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    wm.onBeforeCompile = (s) => { see(s); s.uniforms.uT = wu.uT; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW; uniform float uT;').replace('#include <color_fragment>', '#include <color_fragment>\n float w1 = sin(vW.x * 0.9 + uT * 1.3) * sin(vW.z * 1.1 - uT * 1.1); float w2 = sin(vW.x * 2.3 - uT * 0.7 + vW.z * 1.7); float gl = smoothstep(0.72, 1.0, w1 * 0.6 + w2 * 0.4);\n diffuseColor.rgb = diffuseColor.rgb * (0.92 + 0.1 * sin(vW.x * 0.33 + uT * 0.6) * sin(vW.z * 0.29 + uT * 0.5)) + vec3(gl * 0.3);'); };
     const wg = new THREE.PlaneGeometry(2600, 2600, 1, 1); wg.rotateX(-Math.PI / 2); this.water = new THREE.Mesh(wg, wm); this.water.position.set(300, -0.45, 200); this.water.receiveShadow = true; sc.add(this.water);
     this.jobs=sim.ds.map(d=>this.district(d));
@@ -186,6 +188,9 @@ export class Gfx {
     else if (this.fastT > 12 && this.level > 0 && this.lastChange > 30) { this.level--; this.applyLevel(); this.fastT = 0; this.lastChange = 0; }
   }
   get qualityLevel() { return this.level; }
+  get qualityMode() { return this.mode; }
+  /** Название графического чипа для замера плавности. */
+  gpuName(): string { try { const gl = this.renderer.getContext(), e = gl.getExtension('WEBGL_debug_renderer_info'); return String(gl.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : gl.RENDERER)); } catch { return 'неизвестно'; } }
   posOf(id: string): V3 | null { const s = this.sim; if (id === 'mira') return [s.mira.x, s.mira.y + 1.5, s.mira.z]; if (id === 'cat') return [s.cat.x, s.cat.y + 0.65, s.cat.z]; const e = s.ents.get(id); if (!e) return null; if (s.items[id] && s.items[id].s) { const p = s.itemPos(id); return [p[0], p[1] + 0.5, p[2]]; } const up = e.t === 'npc' ? (e.o.sit ? 1.25 : e.o.k === 'kid' ? 1.45 : e.o.k === 'whitecat' || e.o.k === 'duck' ? 0.75 : 2.05) : e.t === 'biglight' ? 4.6 : 0.55; return [e.p[0], e.p[1] + up, e.p[2]]; }
   /** Мировая точка → координаты на экране в пикселях CSS. */
   project(p: V3, out: { x: number; y: number; on: boolean; behind: boolean }) { const v = this.v.set(p[0], p[1], p[2]).project(this.camera); out.behind = v.z > 1; out.x = (v.x * 0.5 + 0.5) * this.w; out.y = (-v.y * 0.5 + 0.5) * this.h; out.on = !out.behind && v.x > -1 && v.x < 1 && v.y > -1 && v.y < 1; return out; }
@@ -221,7 +226,7 @@ export class Gfx {
     return best;
   }
   frame(dt: number, dtReal: number, look: { dx: number; dy: number }) {
-    if(this.studio.subject){this.studio.draw(this.renderer,this.ents[this.studio.subject],this.w,this.h,dt);return;}
+    if(this.studio.subject){aimSee(this.camera,0,0,0,0,0);this.studio.draw(this.renderer,this.ents[this.studio.subject],this.w,this.h,dt);return;}
     const sim = this.sim, h = sim.cur, cam = this.camera; this.time += dt; this.autoQuality(dtReal);
     // внутри ли герой пустотелого дома
     let room: { x0: number; z0: number; x1: number; z1: number; top: number } | null = null; this.inside = false;
@@ -239,7 +244,7 @@ export class Gfx {
       const lag=cat?.14:.19;
       this.ct.y=Math.min(this.ct.y,want.y+lag);
       if(!room&&!h.ground)td+=Math.min(.42,h.air*2);
-      if(cat&&h.aim>0){const u=Math.min(1,h.aim*3);td+=(room?.25:.95)*u;tp+=.16*u*Math.max(0,1-tp0/.6);}
+      if(cat&&h.aim>0){const u=Math.min(1,h.aim*3);td+=(room?.2:.6)*u;tp+=.16*u*Math.max(0,1-tp0/.6);}
     }
     const cp = Math.cos(tp), dx = Math.sin(ty) * cp, dy = Math.sin(tp), dz = Math.cos(ty) * cp;
     let d = td; if (!this.cine || room) d = Math.max(room ? 0.7 : 1.3, this.camRay(this.ct.x, this.ct.y, this.ct.z, dx, dy, dz, td) - 0.35);
@@ -253,6 +258,8 @@ export class Gfx {
     const lift = this.cine ? 0 : (cat ? 0.24 : 0.38) * Math.max(0, Math.min(1, (this.dist - 1) / 1.4)) * (room ? 0.5 : 1);
     this.cp.x += (cx - this.cp.x) * (room && this.wasIn ? Math.min(1, dt * 14) : 1); this.cp.y += (cy - this.cp.y) * (room && this.wasIn ? Math.min(1, dt * 14) : 1); this.cp.z += (cz - this.cp.z) * (room && this.wasIn ? Math.min(1, dt * 14) : 1); this.wasIn = !!room;
     cam.position.copy(this.cp); cam.lookAt(this.ct.x, this.ct.y + lift, this.ct.z);
+    // Окно к герою: между камерой и героем листва, прохожие и мелочи растворяются.
+    aimSee(cam, h.x, h.y + (cat ? 0.2 : 0.85), h.z, h.y + 0.06, this.cine ? 0 : cat ? 0.5 : 0.72);
     if(!this.lessMotion)wind.value=this.time;
     cam.updateMatrixWorld();
     this.viewFrustum.setFromProjectionMatrix(this.viewProjection.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));
@@ -279,7 +286,7 @@ export class Gfx {
     if (!this.cine) { const sp = this.ents.spirit; if (sim.flags['epi.done']) { const e = sim.spirits[sim.spiritIdx]; sp.visible = true; sp.position.set(e.p[0], e.p[1] + Math.sin(this.time * 2) * 0.1, e.p[2]); sp.rotation.y = Math.atan2(h.x - e.p[0], h.z - e.p[2]); } else sp.visible = false; }
     if ((this.todName === 'festival' || this.lightsOn) && (this.fwT -= dt) < 0 && !this.lessMotion) { this.fwT = 0.5 + Math.random() * 0.9; const a = Math.random() * Math.PI * 2, R = 30 + Math.random() * 40; this.fx.burst('fire', this.ct.x + Math.cos(a) * R, 26 + Math.random() * 18, this.ct.z + Math.sin(a) * R, [0xff6a5a, 0xffd060, 0x6ab8ff, 0x8aff9a, 0xff9ad0][(Math.random() * 5) | 0], 46); }
     this.fx.update(dt);
-    this.renderer.render(this.scene, cam); this.drawCalls = this.renderer.info.render.calls;
+    this.renderer.render(this.scene, cam); this.drawCalls = this.renderer.info.render.calls; this.tris = this.renderer.info.render.triangles;
   }
   /** Снимок экрана для альбома. */
   snapshot(w = 240, h = 135): string { try { this.renderer.render(this.scene, this.camera); const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d')!; const cw = this.canvas.width, ch = this.canvas.height, s = Math.min(cw / w, ch / h); x.drawImage(this.canvas, (cw - w * s) / 2, (ch - h * s) / 2, w * s, h * s, 0, 0, w, h); return c.toDataURL('image/jpeg', 0.7); } catch { return ''; } }

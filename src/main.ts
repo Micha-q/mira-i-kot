@@ -1,4 +1,5 @@
 // Запуск игры: цикл, события, сценки, сохранение, музыка.
+import { PerfMeter } from './core/perf';
 import '@fontsource/nunito/cyrillic-700.css';
 import '@fontsource/nunito/cyrillic-800.css';
 import '@fontsource/nunito/cyrillic-900.css';
@@ -46,11 +47,12 @@ const gfx = new Gfx(canvas, sim);
 progress(82,'Готовим первый квартал…');
 await gfx.prepare(1);
 const touch = el('div', 'touch'), ctl = new Controls(touch, st);
+const perf = new PerfMeter(__APP_VERSION__, document.body, () => gfx.gpuName());
 let mode: 'title' | 'play' = 'title', slot = 0, held = false, persisted = false, acc = 0, last = 0, raf = 0, frameNo = 0, saveT = 0, wantSave = false, saving = false, stepT = 0, breakT = 0, titleA = 0.9;
 let cs: { beats: Beat[]; i: number; t: number; id: string } | null = null; const csQueue: string[] = [];
 
 const save = async () => { if (mode !== 'play' || saving) return; saving = true; wantSave = false; saveT = 0; sim.dirty = false; try { await store.write(slot, sim.serialize()); } catch { /* повторим при следующем сохранении */ sim.dirty = true; } saving = false; };
-const applySettings = () => { snd.setVolumes(st.music, st.sfx); gfx.setQuality(st.quality); gfx.lessMotion = st.lessMotion; };
+const applySettings = () => { snd.setVolumes(st.music, st.sfx); gfx.setQuality(st.quality); gfx.lessMotion = st.lessMotion; perf.set(st.perf); };
 const music = () => { snd.setMusic(mode === 'title' ? 'title' : sim.tod === 'festival' ? 'festival' : 'd' + sim.district); snd.setMood(sim.tod === 'fog' ? 0.75 : sim.tod === 'evening' ? 0.3 : 0); };
 const enter = () => { ui.inGame = true; ui.slot = slot; ui.hideTitle(); ui.close(); ui.showHud(true); ctl.enabled = true; gfx.cine = null; gfx.setTod(sim.tod, true); gfx.ents.applyWear(); gfx.yaw = sim.cur.yaw + Math.PI; gfx.pitch = 0.26; gfx.snapCamera(); mode = 'play'; held = false; acc = 0; breakT = 0; music(); store.persist().then((ok) => (persisted = ok)).catch(() => {}); };
 const toTitle = () => { mode = 'title'; ctl.enabled = false; ctl.release(); cs = null; csQueue.length = 0; banners.length = 0; ui.cine(false); snd.duck(1); sim.load(blank); gfx.lightsOn = false; gfx.setTod('morning', true); ui.showTitle(); music(); };
@@ -78,7 +80,7 @@ const ui = new UI(root, sim, gfx, snd, ctl, st, {
     catch (e) { return 'Не получилось: ' + ((e as Error).message || 'файл не подходит') + '.'; }
   },
   async clearCache() { try { const rs = await navigator.serviceWorker?.getRegistrations(); for (const r of rs ?? []) await r.unregister(); for (const k of await caches.keys()) await caches.delete(k); } catch { /* нет кэша */ } location.reload(); },
-  settingsChanged: applySettings,
+  settingsChanged: applySettings, perfBrief: () => perf.brief(), perfText: () => perf.text(),
   travel(d) { ui.close(); ui.fade(true); held = true; setTimeout(() => { sim.travel(d); gfx.yaw = Math.PI; gfx.snapCamera(); held = false; ui.fade(false); snd.play('tram'); }, 320); },
   skip() { if (cs && cs.t > 0.35) cs.t = 1e9; },
   storageInfo: () => (persisted ? 'Сохранения закреплены за игрой на этом устройстве.' : 'Safari может стереть сохранения, если в игру долго не заходить. Добавьте игру на экран «Домой» и время от времени сохраняйте в файл.'),
@@ -148,6 +150,7 @@ const noLook = { dx: 0, dy: 0 }, look = { dx: 0, dy: 0 }, inp: Input = { ...NOIN
 const angDiff = (a: number, b: number) => { let d = (a - b) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
 function frame(now: number) {
   raf = requestAnimationFrame(frame); frameNo++;
+  if (perf.on) perf.tick(now, mode === 'play' && !held && !ui.panel && !cs, { level: gfx.qualityLevel, calls: gfx.drawCalls, tris: gfx.tris, mode: gfx.qualityMode });
   const portrait = window.innerHeight > window.innerWidth * 1.05, quiet = mode === 'title' || held || !!ui.panel || portrait;
   if (quiet && frameNo % 2) return; // меню и пауза идут на 30 кадрах: меньше греется
   const dtReal = Math.min(0.1, (now - last) / 1000 || STEP); last = now; snd.update();

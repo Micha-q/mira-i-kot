@@ -1,6 +1,7 @@
 // Готовые модели с текстурами (свободные, CC0): машины, уличная мебель, дома-вставки, деревья, кусты, цветы.
 // Все лежат в одном файле public/kit.glb (его собирают tools/assets/kit_build.py и kit_pack.py по списку assets/kit.json).
 // Видимые копии одной детали собираются в один буфер на район.
+import { see } from './see';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { distantTree, hasGarden, loadGarden } from './garden';
@@ -26,7 +27,7 @@ function grain(mat: THREE.MeshLambertMaterial) {
   for (let i = 0; i < 128 * 128; i++) { sd = (sd * 1103515245 + 12345) & 0x7fffffff; const row = Math.floor(i / 128), colm = i % 128; const v = 128 + ((sd >> 8) % 72) - 36 + (row % 3 === 0 ? -8 : 0) + (colm % 5 === 0 ? -6 : 0); im.data[i * 4] = im.data[i * 4 + 1] = im.data[i * 4 + 2] = v; im.data[i * 4 + 3] = 255; }
   x.putImageData(im, 0, 0); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; t.generateMipmaps = true; GRAIN ??= t;
   }
-  mat.onBeforeCompile = (sh) => {
+  mat.onBeforeCompile = (sh) => { see(sh);
     sh.uniforms.uGrain = { value: GRAIN };
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vKW; varying vec3 vKN;').replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_INSTANCING\n vKW = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz; vKN = mat3(modelMatrix) * mat3(instanceMatrix) * objectNormal;\n#else\n vKW = (modelMatrix * vec4(transformed, 1.0)).xyz; vKN = mat3(modelMatrix) * objectNormal;\n#endif');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uGrain; varying vec3 vKW; varying vec3 vKN;').replace('#include <map_fragment>', '#include <map_fragment>\n{ vec3 an = abs(normalize(vKN)); vec2 guv = an.y > 0.7 ? vKW.xz : (an.x > an.z ? vKW.zy : vKW.xy); float gk = texture2D(uGrain, guv * 0.42).r; float gf = texture2D(uGrain, guv * 2.3).r; diffuseColor.rgb *= 0.86 + 0.2 * gk + 0.1 * gf; }');
@@ -65,7 +66,7 @@ export async function loadKit(base: string): Promise<void> {
         if (o.name.startsWith('house')) grain(mat);
         if(o.name.startsWith('car_')){
           // Небесный рефлекс на эмали и остеклении без второго рендера.
-          mat.onBeforeCompile=sh=>{
+          mat.onBeforeCompile=sh=>{ see(sh);
             sh.vertexShader=sh.vertexShader.replace('#include <common>',`#include <common>
               varying float localHeight;`).replace('#include <begin_vertex>',`#include <begin_vertex>
               localHeight=position.y;`);
@@ -84,7 +85,7 @@ export async function loadKit(base: string): Promise<void> {
           };
         }
 
-        if (leaf && LEAFY.test(o.name)) mat.onBeforeCompile=sh=>{
+        if (leaf && LEAFY.test(o.name)) mat.onBeforeCompile=sh=>{ see(sh);
           sh.fragmentShader=sh.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
             vec3 leaf=diffuseColor.rgb;
             diffuseColor.rgb=mix(leaf,vec3(.16,.36,.09)*(.64+leaf.g),.55);

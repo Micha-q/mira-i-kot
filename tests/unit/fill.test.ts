@@ -28,21 +28,37 @@ describe('наполнение квартала у дома Миры', () => {
     expect(f.groups).toBeGreaterThan(50); expect(f.in3, 'доля мест, где предмет не дальше 3 м').toBeGreaterThan(0.9); expect(f.in2).toBeGreaterThan(0.7); expect(f.far, 'пустые места дальше 5 м от всего').toBeLessThan(0.02);
   });
   test('плоские мелочи лежат на ровной земле, а твёрдые группы не перекрывают друг друга и остаются твёрдыми', () => {
-    const sim = new Sim(world()); sim.newGame(); const d = sim.ds[0], grp = d.decor.filter((e) => e.k === 'grp');
+    const sim = new Sim(world()); sim.newGame(); let solid = 0; for (const d of sim.ds) { const grp = d.decor.filter((e) => e.k === 'grp');
     for (const e of d.decor) if (e.k === 'mark') expect(sim.w.groundY(e.x, e.z), `плоская мелочь на ${e.x.toFixed(1)}, ${e.z.toFixed(1)}`).toBeLessThan(0.03);
     for (let i = 0; i < grp.length; i++) for (let j = i + 1; j < grp.length; j++) expect(Math.hypot(grp[i].x - grp[j].x, grp[i].z - grp[j].z), 'две группы слиплись').toBeGreaterThan(1.2);
     // в середине самого крупного предмета каждой группы кот стоять не может
-    let solid = 0; for (const e of grp) { const it = groupItems(e.v!).filter((t) => t.sy >= 0.2).sort((a, b) => b.sx * b.sz - a.sx * a.sz)[0]; if (!it) continue; const c = Math.cos(e.yaw ?? 0), q = Math.sin(e.yaw ?? 0), x = e.x + it.x * c + it.z * q, z = e.z - it.x * q + it.z * c; if (!sim.w.free('cat', x, 0.03, z, 0.05, 0.1)) solid++; else throw new Error(`сквозь предмет ${it.m} можно пройти: ${x.toFixed(2)}, ${z.toFixed(2)}`); }
-    expect(solid).toBeGreaterThan(35);
+    for (const e of grp) { const it = groupItems(e.v!).filter((t) => t.sy >= 0.2).sort((a, b) => b.sx * b.sz - a.sx * a.sz)[0]; if (!it) continue; const c = Math.cos(e.yaw ?? 0), q = Math.sin(e.yaw ?? 0), x = e.x + it.x * c + it.z * q, z = e.z - it.x * q + it.z * c; if (!sim.w.free('cat', x, 0.03, z, 0.05, 0.1)) solid++; else throw new Error(`сквозь предмет ${it.m} можно пройти: ${x.toFixed(2)}, ${z.toFixed(2)}`); }
+    }
+    expect(solid).toBeGreaterThan(900);
   });
   test('новые предметы не становятся ступенькой на гаражи: туда по-прежнему ведёт только задуманный путь', () => {
-    const sim = new Sim(world()); const d = sim.ds[0], roofs = d.solids.filter((s) => { const T = s.y + s.sy / 2; return !s.when && s.y - s.sy / 2 < 1.2 && T > 1.72 && T < 2.9 && Math.max(s.sx, s.sz) > 0.9; });
-    expect(roofs.length).toBeGreaterThan(3);
-    for (const e of d.decor) { if (e.k !== 'grp') continue; const top = GROUPS[e.v! >> 1].top; if (top <= 0.12) continue; for (const s of roofs) { const c = Math.cos(s.angle ?? 0), q = Math.sin(s.angle ?? 0), dx = e.x - s.x, dz = e.z - s.z, far = Math.max(Math.abs(dx * c - dz * q) - s.sx / 2, Math.abs(dx * q + dz * c) - s.sz / 2); if (s.y + s.sy / 2 < top + 2.1) expect(far, `${GROUPS[e.v! >> 1].name} у низкой крыши ${e.x.toFixed(1)}, ${e.z.toFixed(1)}`).toBeGreaterThan(2.9); } }
+    const sim = new Sim(world()); for (const d of sim.ds) { const roofs = d.solids.filter((s) => { const T = s.y + s.sy / 2; return !s.when && s.y - s.sy / 2 < 1.2 && T > 1.72 && T < 2.9 && Math.max(s.sx, s.sz) > 0.9; });
+    if (d.def.id === 1) expect(roofs.length).toBeGreaterThan(3);
+    for (const e of d.decor) { if (e.k !== 'grp') continue; const top = GROUPS[e.v! >> 1].top; if (top <= 0.12) continue; for (const s of roofs) { const c = Math.cos(s.angle ?? 0), q = Math.sin(s.angle ?? 0), dx = e.x - s.x, dz = e.z - s.z, far = Math.max(Math.abs(dx * c - dz * q) - s.sx / 2, Math.abs(dx * q + dz * c) - s.sz / 2); if (s.y + s.sy / 2 < top + 2.1) expect(far, `${GROUPS[e.v! >> 1].name} у низкой крыши ${e.x.toFixed(1)}, ${e.z.toFixed(1)}`).toBeGreaterThan(2.9); } } }
   });
-  test('группы стоят только в образцовом квартале и не висят внутри стен', () => {
-    const sim = new Sim(world()); sim.newGame(); const [X0, Z0, X1, Z1] = BLOCK;
-    for (const d of sim.ds) for (const e of d.decor) { if (e.k !== 'grp') continue; expect(d.def.id).toBe(1); expect(e.x, 'за пограничными домами предметов нет').toBeGreaterThan(Math.max(X0, 3)); expect(e.x).toBeLessThan(X1 + 2); expect(e.z).toBeGreaterThan(Z0 - 2); expect(e.z).toBeLessThan(Z1 + 2); }
+  test('группы стоят во всех районах, а за пограничными домами предметов нет', () => {
+    const sim = new Sim(world()); sim.newGame();
+    for (const d of sim.ds) { const { ox, oz } = d.def, grp = d.decor.filter((e) => e.k === 'grp'); expect(grp.length, 'район ' + d.def.id).toBeGreaterThan(150);
+      for (const e of grp) { expect(e.x - ox, 'за пограничными домами предметов нет').toBeGreaterThan(3); expect(e.x - ox).toBeLessThan(197); expect(e.z - oz).toBeGreaterThan(3); expect(e.z - oz).toBeLessThan(197); } }
+  });
+  test('в каждом районе у земли есть на что посмотреть: предмет не дальше 3 м почти везде, где можно ходить', () => {
+    const sim = new Sim(world()); sim.newGame();
+    for (const d of sim.ds) { const { ox, oz } = d.def, items = lowThings(d), G = 3, W = Math.ceil(200 / G), grid: number[][] = Array.from({ length: W * W }, () => []);
+      for (const [x, z] of items) { const i = Math.floor((x - ox) / G), j = Math.floor((z - oz) / G); if (i >= 0 && j >= 0 && i < W && j < W) grid[j * W + i].push(x, z); }
+      let n = 0, in3 = 0, far = 0;
+      for (let z = oz + 4.5; z < oz + 196; z += 2) for (let x = ox + 4.5; x < ox + 196; x += 2) {
+        const ch = d.cells[Math.floor((z - oz) / 10)][Math.floor((x - ox) / 10)]; if (ch !== '.' && ch !== ',' && ch !== ':') continue; const gy = sim.w.groundY(x, z); if (gy > 0.35 || gy < -0.05 || !sim.w.free('cat', x, gy + 0.02, z, 0.2, 0.3)) continue;
+        let m = 99; const ci = Math.floor((x - ox) / G), cj = Math.floor((z - oz) / G); for (let j = Math.max(0, cj - 2); j <= Math.min(W - 1, cj + 2); j++) for (let i = Math.max(0, ci - 2); i <= Math.min(W - 1, ci + 2); i++) { const a = grid[j * W + i]; for (let k = 0; k < a.length; k += 2) m = Math.min(m, Math.hypot(a[k] - x, a[k + 1] - z)); }
+        n++; if (m <= 3) in3++; if (m > 5) far++;
+      }
+      if (process.env.FILL) console.log(`район ${d.def.id}: точек ${n}, ≤3 м ${(in3 / n * 100).toFixed(1)} %, дальше 5 м ${(far / n * 100).toFixed(1)} %`);
+      expect(n).toBeGreaterThan(1500); expect(in3 / n, 'район ' + d.def.id + ': доля мест, где предмет не дальше 3 м').toBeGreaterThan(0.85); expect(far / n, 'район ' + d.def.id + ': пустые места дальше 5 м от всего').toBeLessThan(0.04);
+    }
   });
   test('размеры в таблице групп совпадают с моделями набора', () => {
     const b = readFileSync(new URL('../../public/models.bin', import.meta.url)); const head = JSON.parse(b.subarray(4, 4 + b.readUInt32LE(0)).toString('utf8'));

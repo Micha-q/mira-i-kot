@@ -62,7 +62,7 @@ export class Gfx {
   M: EMats & { glass: THREE.MeshLambertMaterial; opaque: THREE.MeshLambertMaterial; lit: THREE.MeshLambertMaterial };
   ents: EntViews; aim = new AimArc(); fx: Particles; yaw = 0.6; pitch = 0.16; cine: Cine | null = null; lightsOn = false; inside = false;
   private sun = new THREE.DirectionalLight(0xffffff, 2.5); private hemi = new THREE.HemisphereLight(0xffffff, 0x888888, 1.2); private sky: THREE.Mesh; private skyU: any; private water: THREE.Mesh; private waterU = { uT: { value: 0 } };
-  private tiles: THREE.Mesh[] = []; private cullT = 0;
+  private tiles: THREE.Mesh[] = []; private cullT = 0; private nearK = NEAR;
   private roomB: { x0: number; z0: number; x1: number; z1: number } | null = null; private cond: CondMesh[] = []; private hollow: HollowView[] = []; private lids: LidView[] = []; private lidHero: [number, number, number] = [0, -9, 0]; private lampPts: THREE.Points[] = []; private pools: THREE.Mesh[] = []; private garland: THREE.Points[] = []; private clouds: THREE.Group;
   private cur: Record<string, any> = {}; private tgt: TodDef = TOD.morning; private todName = 'morning'; private condT = 0; private fwT = 0;
   private ct = new THREE.Vector3(); private dist = 6; private swapT = 0; private level = 0; private mode: Quality = 'auto'; private ft = 16; private slowT = 0; private fastT = 0; private lastChange = 0; private w = 1; private h = 1; private rimU = { value: new THREE.Color(0x6a78c8) };
@@ -147,11 +147,15 @@ export class Gfx {
     const deadline=performance.now()+ms;
     do { if(job.next().done){this.jobs[i]=null;return;} } while(performance.now()<deadline);
   }
+  // Экран загрузки: работаем кусками по 40 мс и отдаём управление через канал сообщений.
+  // setTimeout после пяти вызовов подряд ждёт не меньше 4 мс, и на сотне кусков это четверть времени впустую.
   async prepare(id:number){
+    const ch=new MessageChannel();let wake:(()=>void)|null=null;ch.port1.onmessage=()=>wake?.();
     while(this.jobs[id-1]){
-      this.advance(id-1,12);
-      await new Promise(resolve=>setTimeout(resolve,0));
+      this.advance(id-1,40);
+      await new Promise<void>(resolve=>{wake=resolve;ch.port2.postMessage(0);});
     }
+    ch.port1.close();
   }
   async stream(){
     while(this.jobs.some(Boolean)){
@@ -276,12 +280,14 @@ export class Gfx {
     const turned=1-Math.abs(this.lastQ.dot(cam.quaternion))>.0015;
     if((this.cullT-=dtReal)<=0||turned||this.lastRoom!==rb||this.lastEye.distanceToSquared(cam.position)>1){
       this.cullT=.17;this.lastQ.copy(cam.quaternion);this.lastRoom=rb;this.lastEye.copy(cam.position);
+      // Страж бюджета 4.2: если прошлый кадр тяжелее 670 тыс. треугольников, мелочь фасадов показывается чуть ближе; на лёгком кадре дальность возвращается.
+      const tri=this.renderer.info.render.triangles;if(tri>670e3)this.nearK=Math.max(NEAR*.62,this.nearK-.02);else if(tri<590e3&&this.nearK<NEAR)this.nearK=Math.min(NEAR,this.nearK+.01);
       for(const m of this.tiles){
         if(m.userData.pack){packVisible(m as THREE.InstancedMesh,cam,this.viewFrustum,R,Math.min(25,R*.24),!!rb);continue;}
         const bs=m.geometry.boundingSphere!,k=m.userData.tile,dx=bs.center.x-cam.position.x,dz=bs.center.z-cam.position.z;
-        const radius=(k===2?R*NEAR:k===4?Math.min(R*.32,33):R)+bs.radius;
+        const radius=(k===2?R*this.nearK:k===4?Math.min(R*.32,33):R)+bs.radius;
         // Дальняя граница считается по ближнему краю плитки, а не по её центру: за туманом лишнего не рисуем.
-        const ge=m.geometry;if(!ge.boundingBox)ge.computeBoundingBox();const bb=ge.boundingBox!,ex=Math.max(bb.min.x-cam.position.x,0,cam.position.x-bb.max.x),ez=Math.max(bb.min.z-cam.position.z,0,cam.position.z-bb.max.z),lim=k===2?R*NEAR:k===4?Math.min(R*.32,33):R-3;
+        const ge=m.geometry;if(!ge.boundingBox)ge.computeBoundingBox();const bb=ge.boundingBox!,ex=Math.max(bb.min.x-cam.position.x,0,cam.position.x-bb.max.x),ez=Math.max(bb.min.z-cam.position.z,0,cam.position.z-bb.max.z),lim=k===2?R*this.nearK:k===4?Math.min(R*.32,33):R-3;
         m.visible=rb?Math.max(rb.x0-bs.center.x,0,bs.center.x-rb.x1)**2+Math.max(rb.z0-bs.center.z,0,bs.center.z-rb.z1)**2<(bs.radius+1)**2:dx*dx+dz*dz<radius*radius&&ex*ex+ez*ez<lim*lim;
         if(m.userData.caster)m.castShadow=m.visible&&dx*dx+dz*dz<((k===2?13:19)+bs.radius)**2;
       }

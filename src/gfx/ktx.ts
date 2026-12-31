@@ -27,10 +27,34 @@ export function parseAtx(raw: ArrayBuffer): THREE.CompressedTexture {
   const t = new THREE.CompressedTexture(mips as any, w, h, block === 4 ? THREE.RGBA_ASTC_4x4_Format : THREE.RGBA_ASTC_6x6_Format, THREE.UnsignedByteType);
   t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.minFilter = n > 1 ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true; return t;
 }
-async function fetchAtx(url: string): Promise<THREE.CompressedTexture> {
+async function getAtx(url: string): Promise<THREE.CompressedTexture> {
   const r = await fetch(url); if (!r.ok || !r.body) throw new Error('atx: ' + r.status);
   return parseAtx(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
 }
+// Быстрый запуск: у каждой отдельной текстуры есть облегчённая копия .lo.atx (сторона до 256, готовит tools/assets/atx_lo.py).
+// До меню качаем только её, а полную подменяем позже в sharpen(). Картинки внутри моделей (адрес blob:) мелкие и идут как есть.
+const blurry: { t: THREE.CompressedTexture; url: string }[] = [];
+async function fetchAtx(url: string): Promise<THREE.CompressedTexture> {
+  if (!url.endsWith('.atx') || url.endsWith('.lo.atx') || url.startsWith('blob:') || url.startsWith('data:')) return getAtx(url);
+  const t = await getAtx(url.slice(0, -4) + '.lo.atx'); blurry.push({ t, url }); return t;
+}
+let sharp: Promise<number> | null = null;
+/** Подменяет облегчённые текстуры полными, по одной, не мешая игре. Сначала герои, потом город. Возвращает число подменённых. */
+export function sharpen(): Promise<number> {
+  return sharp ??= (async () => {
+    let n = 0; const first = (u: string) => (/chars\/tex\/(mira|cat)/.test(u) ? 0 : /chars\//.test(u) ? 1 : 2);
+    for (;;) {
+      blurry.sort((a, b) => first(a.url) - first(b.url)); const q = blurry.shift(); if (!q) break;
+      try {
+        const full = await getAtx(q.url); await new Promise((r) => setTimeout(r, 0));
+        // сначала освобождаем память видеокарты, потом меняем уровни: так three.js заново создаёт текстуру нужного размера
+        q.t.dispose(); q.t.mipmaps = full.mipmaps; (q.t as any).image = { width: full.image.width, height: full.image.height }; q.t.minFilter = full.minFilter; q.t.needsUpdate = true; n++;
+      } catch { /* нет сети: остаётся облегчённая, игра идёт дальше */ }
+    }
+    sharp = null; return n;
+  })();
+}
+export const blurryLeft = () => blurry.length;
 // GLTFLoader отдаёт сюда картинки моделей; ему нужен только метод load.
 const atxLoader = { load(url: string, onLoad: (t: THREE.Texture) => void, _p?: unknown, onError?: (e: unknown) => void) { fetchAtx(url).then(onLoad, (e) => onError?.(e)); } };
 

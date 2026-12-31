@@ -1,0 +1,107 @@
+{
+ "label": "v2110",
+ "ver": "",
+ "bootMs": 3089,
+ "renderer": "Chromium, программная отрисовка (SwiftShader), 1180×550",
+ "errors": [],
+ "rows": [
+  {
+   "cam": "street",
+   "calls": 211,
+   "tris": 669572,
+   "y": 0,
+   "near": 0.72
+  },
+  {
+   "cam": "cross",
+   "calls": 166,
+   "tris": 517827,
+   "y": 0,
+   "near": 1
+  },
+  {
+   "cam": "market",
+   "calls": 231,
+   "tris": 648728,
+   "y": 0,
+   "near": 0.83
+  },
+  {
+   "cam": "yard",
+   "calls": 204,
+   "tris": 518781,
+   "y": 0,
+   "near": 1
+  },
+  {
+   "cam": "alley",
+   "calls": 211,
+   "tris": 641573,
+   "y": 0,
+   "near": 0.72
+  },
+  {
+   "cam": "roof",
+   "calls": 193,
+   "tris": 647241,
+   "y": 15.76,
+   "near": 1
+  },
+  {
+   "cam": "home",
+   "calls": 78,
+   "tris": 274549,
+   "y": 0,
+   "near": 1
+  },
+  {
+   "cam": "cat",
+   "calls": 216,
+   "tris": 655659,
+   "y": 0,
+   "near": 1
+  },
+  {
+   "cam": "tower",
+   "calls": 140,
+   "tris": 355243,
+   "y": 18.7,
+   "near": 1
+  },
+  {
+   "cam": "ryad",
+   "calls": 173,
+   "tris": 539204,
+   "y": 0,
+   "near": 1
+  },
+  {
+   "cam": "bridge",
+   "calls": 205,
+   "tris": 454246,
+   "y": 0,
+   "near": 1
+  },
+  {
+   "cam": "anchor",
+   "calls": 243,
+   "tris": 643108,
+   "y": 0,
+   "near": 1
+  },
+  {
+   "cam": "krivo",
+   "calls": 235,
+   "tris": 580804,
+   "y": 0,
+   "near": 1
+  },
+  {
+   "cam": "clock",
+   "calls": 234,
+   "tris": 591060,
+   "y": 0,
+   "near": 1
+  }
+ ]
+}

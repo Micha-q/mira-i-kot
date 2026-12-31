@@ -21,7 +21,7 @@ import { DICON, UI, el } from './ui/ui';
 import type { V3 } from './world/defs';
 
 import { startGuard } from './guard';
-import { createRenderer, initKtx, usingPlain } from './gfx/ktx';
+import { blurryLeft, createRenderer, initKtx, sharpen, usingPlain } from './gfx/ktx';
 declare const __APP_VERSION__: string;
 const STEP = 1 / 60;
 const canvas = document.getElementById('scene') as HTMLCanvasElement, root = document.getElementById('ui') as HTMLElement;
@@ -29,6 +29,7 @@ const boot=document.getElementById('boot')!;
 const progress=(value:number,label:string)=>{
   boot.querySelector('progress')!.value=value;
   boot.querySelector('span')!.textContent=label;
+  performance.mark('boot'+value);
 };
 const st = loadSettings(), snd = new Sound(), store = new SaveStore();
 const initStore=store.init().catch(()=>{});
@@ -44,7 +45,10 @@ progress(18,'Знакомимся с жителями…');
 await new Promise(resolve=>setTimeout(resolve,0));
 const sim = new Sim(world()), blank = sim.serialize();
 progress(42,'Расставляем дома…');
-await loaded;
+// Пока качаются модели, полоска идёт по числу уже полученных файлов, а не стоит на месте (до меню их около 90).
+let got=0; const seen=typeof PerformanceObserver==='function'?new PerformanceObserver(l=>{got+=l.getEntries().length;boot.querySelector('progress')!.value=42+22*Math.min(1,got/90);}):null;
+try{seen?.observe({type:'resource',buffered:true});}catch{/* полоска просто постоит */}
+await loaded; seen?.disconnect(); const sharpDone = sharpen();
 progress(65,'Зажигаем фонари…');
 await new Promise(resolve=>setTimeout(resolve,0));
 const gfx = new Gfx(canvas, sim, guard.lite, renderer);
@@ -204,5 +208,5 @@ window.setTimeout(() => guard.steady(), 60000);
   toTitle(); start(); ui.ready(); boot.remove(); if (!document.hidden) guard.awake();
   requestAnimationFrame(()=>void gfx.stream());
   if (import.meta.env.PROD && 'serviceWorker' in navigator) navigator.serviceWorker.register(import.meta.env.BASE_URL + 'sw.js').catch(() => {});
-  (window as any).__mira = { sim, gfx, ui, store, snd, get plainTex() { return usingPlain(); }, get lite() { return guard.lite; }, get mode() { return mode; }, get cs() { return cs?.id ?? ''; }, get held() { return held; }, get frame() { return frameNo; }, skipCs() { while (cs || csQueue.length) { if (cs) { cs.i = cs.beats.length - 1; cs.t = 1e9; tickCs(0); } else startCs(csQueue.shift()!); } }, run(n: number, i: Partial<Input> = {}) { for (let k = 0; k < n; k++) { sim.tick(STEP, { ...NOINPUT, jumpHeld: true, ...(k ? { mx: i.mx ?? 0, mz: i.mz ?? 0 } : i) }); for (const e of sim.events) handle(e); sim.events.length = 0; } }, save };
+  (window as any).__mira = { sim, gfx, ui, store, snd, get plainTex() { return usingPlain(); }, get blurry() { return blurryLeft(); }, sharpDone, get lite() { return guard.lite; }, get mode() { return mode; }, get cs() { return cs?.id ?? ''; }, get held() { return held; }, get frame() { return frameNo; }, skipCs() { while (cs || csQueue.length) { if (cs) { cs.i = cs.beats.length - 1; cs.t = 1e9; tickCs(0); } else startCs(csQueue.shift()!); } }, run(n: number, i: Partial<Input> = {}) { for (let k = 0; k < n; k++) { sim.tick(STEP, { ...NOINPUT, jumpHeld: true, ...(k ? { mx: i.mx ?? 0, mz: i.mz ?? 0 } : i) }); for (const e of sim.events) handle(e); sim.events.length = 0; } }, save };
 })();

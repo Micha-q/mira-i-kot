@@ -6,7 +6,7 @@ import { CARS } from '../world/dress';
 import { GB, mix, shade } from './gb';
 import { kitDecor, type KitSet } from './kitmap';
 
-export interface DSet { g: GB; lit: GB; gl: GB; kit?: KitSet }
+export interface DSet { g: GB; lit: GB; gl: GB; kit?: KitSet; fine?: GB } // fine — набор «вблизи» для мелочи далёких предметов
 type R = () => number;
 const TAU = Math.PI * 2;
 /** Нарисовать что-то в местной системе координат внутри текущей. */
@@ -77,18 +77,20 @@ function vend(S: DSet, r: R, col: number, v: number) {
 }
 export function acunit(g: GB, roof = false) {
   const w = roof ? 0.6 : 0.46, h = roof ? 0.8 : 0.66, d = roof ? 0.4 : 0.2; g.rbox(-w, 0.08, -d, w, 0.08 + h, d, 0.04, 0xe9e8e2, { ao: 0.1 }); for (const s of [-1, 1]) g.box(s * w * 0.75 - 0.05, 0, -d * 0.8, s * w * 0.75 + 0.05, 0.08, d * 0.8, 0x6a7078, { ao: 0 });
-  const cx = -w * 0.3, cy = 0.08 + h / 2, R0 = Math.min(h * 0.4, w * 0.55); g.torus(cx, cy, d + 0.01, R0, 0.02, 0x9aa0a8, 'z', 14, 4); g.torus(cx, cy, d + 0.01, R0 * 0.55, 0.012, 0x9aa0a8, 'z', 12, 4); for (let i = 0; i < 4; i++) { const a = (i / 4) * Math.PI; g.beam([cx - Math.cos(a) * R0, cy - Math.sin(a) * R0, d + 0.012], [cx + Math.cos(a) * R0, cy + Math.sin(a) * R0, d + 0.012], 0.008, 0x9aa0a8); }
+  const cx = -w * 0.3, cy = 0.08 + h / 2, R0 = Math.min(h * 0.4, w * 0.55); g.torus(cx, cy, d + 0.01, R0, 0.02, 0x9aa0a8, 'z', 10, 3); g.torus(cx, cy, d + 0.01, R0 * 0.55, 0.012, 0x9aa0a8, 'z', 8, 3); for (let i = 0; i < 4; i++) { const a = (i / 4) * Math.PI; g.beam([cx - Math.cos(a) * R0, cy - Math.sin(a) * R0, d + 0.012], [cx + Math.cos(a) * R0, cy + Math.sin(a) * R0, d + 0.012], 0.008, 0x9aa0a8); }
   g.quad([cx - R0, cy - R0, d + 0.004], [cx + R0, cy - R0, d + 0.004], [cx + R0, cy + R0, d + 0.004], [cx - R0, cy + R0, d + 0.004], 0x5a626c);
   for (let i = 0; i < 5; i++) g.box(w * 0.42, 0.2 + i * (h - 0.25) / 5, d, w * 0.9, 0.22 + i * (h - 0.25) / 5, d + 0.012, 0xb8bcc2, { ao: 0 });
 }
 function crates(g: GB, r: R, v: number) {
   const n = 1 + (v % 3); let y = 0; for (let i = 0; i < n; i++) { const s = i ? 0.82 : 1; const yy = y; sub(g, (r() - 0.5) * 0.08, yy, (r() - 0.5) * 0.08, (r() - 0.5) * 0.5, s, () => (v % 2 ? g.model('crate') : g.model('k_box_a', { sy: 1.4 }).at(g.ox, g.oy, g.oz, Math.atan2(g.sn, g.cs), g.sc))); y += (v % 2 ? 0.8 : 0.7) * s; if (y > 1.5) break; }
 }
-function stand(g: GB, r: R, v: number) {
+// gf — набор «вблизи»: плоды видны только рядом, издалека ящик закрыт цветной плоскостью.
+function stand(g: GB, r: R, v: number, gf: GB = g) {
   const wood = 0xc79a5b; g.box(-0.82, 0, -0.36, 0.82, 0.5, 0.36, shade(wood, 0.85), { ao: 0.2 });
   const fr = [[0xff7a4a, 0xf2a03c], [0xe8584a, 0xc23a3a], [0x8fcf5f, 0x6aa84a], [0xf7c948, 0xf2e07a], [0xa98be0, 0x7a5ab8], [0xf28ab2, 0xff9a8a]];
   for (let i = 0; i < 3; i++) { const x0 = -0.8 + i * 0.54; const yb = 0.5; g.quad([x0, yb + 0.02, 0.38], [x0 + 0.52, yb + 0.02, 0.38], [x0 + 0.52, yb + 0.34, -0.36], [x0, yb + 0.34, -0.36], shade(wood, 1.05)); g.box(x0, yb, 0.34, x0 + 0.52, yb + 0.1, 0.38, wood, { ao: 0 });
-    const f = fr[(v + i * 3) % fr.length]; for (let a = 0; a < 3; a++) for (let b = 0; b < 4; b++) { const fx = x0 + 0.1 + a * 0.16 + (r() - 0.5) * 0.03, fz = 0.26 - b * 0.17, fy = yb + 0.09 + (0.36 - fz - 0.1) * 0.43; g.ball(fx, fy, fz, 0.075, 0.07, 0.075, f[(a + b) % 2], 6, 4, 0.1); } }
+    const f = fr[(v + i * 3) % fr.length]; if (gf !== g) g.quad([x0 + 0.03, yb + 0.09, 0.33], [x0 + 0.49, yb + 0.09, 0.33], [x0 + 0.49, yb + 0.37, -0.31], [x0 + 0.03, yb + 0.37, -0.31], mix(f[0], f[1], 0.5));
+    for (let a = 0; a < 3; a++) for (let b = 0; b < 4; b++) { const fx = x0 + 0.1 + a * 0.16 + (r() - 0.5) * 0.03, fz = 0.26 - b * 0.17, fy = yb + 0.09 + (0.36 - fz - 0.1) * 0.43; gf.ball(fx, fy, fz, 0.075, 0.07, 0.075, f[(a + b) % 2], 6, 4, 0.1); } }
   g.box(-0.84, 0.5, -0.4, 0.84, 0.9, -0.36, wood, { ao: 0.05 });
 }
 function cone(g: GB) { g.box(-0.17, 0, -0.17, 0.17, 0.035, 0.17, 0xf2772f, { ao: 0 }); g.lathe(0, 0.035, 0, [[0.13, 0], [0.095, 0.2], [0.07, 0.34], [0.03, 0.55], [0.0, 0.56]], [0xf2772f, 0xf2772f, 0xf4f1e8, 0xf2772f, 0xf2772f], 9, 0.05); g.lathe(0, 0.035, 0, [[0.098, 0.19], [0.071, 0.34]], 0xf4f1e8, 9, 0); }
@@ -119,7 +121,7 @@ export function drawDecor(S: DSet, e: Decor, leaf: number[], r: R) {
   const g = S.g; const v = e.v; const col = e.col ?? 0xe8584a; const s = e.s ?? 1;
   if (e.k === 'wire') { const to = e.to!; const dx = to[0] - e.x, dz = to[2] - e.z, L = Math.hypot(dx, dz) || 1, px = (-dz / L), pz = dx / L; for (const o of [-0.9, 0, 0.9]) sagWire(g, [e.x + px * o, e.y, e.z + pz * o], [to[0] + px * o, to[1], to[2] + pz * o], 0.5 + L * 0.02); for (const o of [-0.7, 0.7]) sagWire(g, [e.x + px * o, e.y - 0.6, e.z + pz * o], [to[0] + px * o, to[1] - 0.6, to[2] + pz * o], 0.6 + L * 0.02); return; }
   if (S.kit && kitDecor(S.kit, e, r)) return;
-  g.at(e.x, e.y, e.z, e.yaw, 1);
+  g.at(e.x, e.y, e.z, e.yaw, 1); S.fine?.like(g);
   switch (e.k) {
     case 'car': { const c = CARS[v % CARS.length]; S.lit.like(g); drawCar(g, S.lit, c[0], col); break; }
     case 'tree': tree(g, r, s, leaf, v % 5 === 0 ? 1 : v % 7 === 0 ? 2 : 0); break;
@@ -164,7 +166,7 @@ export function drawDecor(S: DSet, e: Decor, leaf: number[], r: R) {
     case 'tires': for (let i = 0; i < 2 + (v % 2); i++) g.torus((r() - 0.5) * 0.06, 0.1 + i * 0.2, (r() - 0.5) * 0.06, 0.25, 0.1, 0x2b2f36, 'y', 12, 6); break;
     case 'barrel': { const c = [0x4f9fe0, 0xe8584a, 0x6cc48a, 0xf2c14a, 0x8a9098][v % 5]; g.lathe(0, 0, 0, [[0.3, 0], [0.34, 0.04], [0.34, 0.3], [0.355, 0.32], [0.34, 0.34], [0.34, 0.6], [0.355, 0.62], [0.34, 0.64], [0.34, 0.9], [0.3, 0.95], [0, 0.93]], c, 12, 0.15); break; }
     case 'stall': {
-      stand(g,r,v);
+      stand(g,r,v,S.fine??g);
       const stripe=[0xdb5440,0x277f76,0x487cb5,0xdb8833][v%4];
       for(const u of [-.77,.77])g.cube(u,.8,-.32,.065,1.46,.065,0x6e4c38);
       g.cube(0,2.16,-.32,1.74,.08,.1,0x82573c);
@@ -181,7 +183,7 @@ export function drawDecor(S: DSet, e: Decor, leaf: number[], r: R) {
       }
       break;
     }
-    case 'stand': stand(g, r, v); break;
+    case 'stand': stand(g, r, v, S.fine ?? g); break;
     case 'capsule': g.model('capsule', { gl: S.gl }); if (v % 2) sub(g, 0.62, 0, 0, 0, 1, () => g.model('capsule', { gl: S.gl })); break;
     case 'dumpster': g.model('k_dumpster', { k: 1.1 }); break;
     case 'pump': g.cyl(0, 0, 0, 0.22, 0.2, 1.0, 0x8a9098, 9); g.torus(0, 1.08, 0, 0.16, 0.025, 0xd8493c, 'y', 12, 5); g.cyl(0, 1.0, 0, 0.03, 0.03, 0.1, 0x555b63, 5); g.cap([0.2, 0.5, 0], [0.42, 0.5, 0], 0.06, 0.06, 0x8a9098, 6); break;

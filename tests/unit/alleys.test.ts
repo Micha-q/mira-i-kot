@@ -51,9 +51,14 @@ it('наклонные стены: внутри крыша, пустой уго�
       expect(w.free('cat',x,.1,z,.18,.38)).toBe(false);
       const box=w.near(x,z,.1).find(q=>q.frame && Math.hypot(q.frame.x-x,q.frame.z-z)<.001 && !q.gable);
       expect(box).toBeDefined();
-      const c=Math.cos(b.angle!),s=Math.sin(b.angle!),u=b.x1-x+.32,v=b.z1-z;
+      // точка чуть за углом по диагонали: у самого угла теперь может стоять твёрдая рама витрины
+      const c=Math.cos(b.angle!),s=Math.sin(b.angle!),u=b.x1-x+.32,v=b.z1-z+.2;
       const ax=x+u*c+v*s,az=z+v*c-u*s;
       expect(World.localX(box!,ax,az)).toBeCloseTo(b.x1+.32);
+      // у угла может стоять обычный предмет (ящики, мешки): такой угол не пустой, его пропускаем
+      if(d.decor.some(e=>e.y<1 && Math.hypot(e.x-ax,e.z-az)<1.6))continue;
+      // на внутренней стороне дуги угол упирается в соседний дом: это тоже не пустой угол
+      if(d.blds.some(o=>{if(o===b)return false;const ox=(o.x0+o.x1)/2,oz=(o.z0+o.z1)/2,oc=Math.cos(o.angle??0),os=Math.sin(o.angle??0),dx=ax-ox,dz=az-oz;return Math.abs(dx*oc-dz*os)<(o.x1-o.x0)/2+.5 && Math.abs(dx*os+dz*oc)<(o.z1-o.z0)/2+.5;}))continue;
       expect(w.free('cat',ax,.15,az,.14,.36)).toBe(true);
     }
   }

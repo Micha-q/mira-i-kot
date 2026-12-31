@@ -1,6 +1,6 @@
 // «Одевает» районы: расставляет уличные мелочи, деревья, припаркованные машины, вещи у стен и на крышах.
 // Всё, с чем можно столкнуться, попадает в solids. Места, где проходит сюжет, остаются свободными.
-import { CELL, N, type Bay, type Bld, type District, type FacadeSide, type Plan, type Side, type Solid, type V3 } from './defs';
+import { CELL, N, type Bay, type Bld, type District, type FacadeSide, type GDet, type Plan, type Side, type Solid, type V3 } from './defs';
 import {addShape} from './shapes';
 import { GROUPS } from './groups';
 import { rng, sideInfo } from './layout';
@@ -77,6 +77,17 @@ class Occ {
   line(ax: number, az: number, bx: number, bz: number, w: number, bit: number) { const L = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.ceil(L / 0.4)); for (let i = 0; i <= n; i++) { const x = ax + ((bx - ax) * i) / n, z = az + ((bz - az) * i) / n; this.mark(x - w, z - w, x + w, z + w, bit); } }
 }
 
+/** Новые детали первого этажа обычных домов (рисует src/gfx/facade.ts, ставит groundSet ниже). */
+export const GD_KINDS = ['grille', 'well', 'board', 'tap', 'feeder', 'cellar', 'rail', 'milk', 'saucer'] as const;
+/** Что видно на первом этаже дома: виды деталей без повторов. По этому списку проверяется «у первого этажа 5+ деталей». */
+export function groundKinds(b: Bld): string[] {
+  const plan = b.plan, out = new Set<string>(); if (!plan || plan.y0 !== 0) return [];
+  const NAME: Record<number, string> = { 3: 'flowerbox', 4: 'awning', 5: 'shutters', 7: 'widewin' };
+  for (const fs of plan.sides) { if (!fs.open || !fs.bays.length) continue; if (fs.len > 3) out.add('plinth'); if (fs.side === plan.doorSide && fs.len > 4.2) out.add('plaque');
+    for (const bay of fs.bays) { if (bay.kind === 'door') { out.add('steps'); out.add('canopy'); if (plan.look) { out.add('mailbox'); out.add('bell'); } } else if (bay.kind === 'shop') out.add('showcase'); else if (bay.kind === 'win') { const c = bay.f[0] ?? 0; if (NAME[c]) out.add(NAME[c]); if (plan.look && !fs.gd?.some((e) => e.k === 'well' && e.t === bay.t)) out.add('vent'); } }
+    for (const e of fs.gd ?? []) out.add(e.k); }
+  return [...out];
+}
 /** clear — маска пройденных тестовым игроком клеток (1 м), по районам, в base64. */
 interface PSpec { k: 'lane' | 'square' | 'park'; pts: [number, number][]; w: number; r?: number; rz?: number; n?: number; ph?: number; sides?: number; from?: number; st?: string[]; name?: string }
 const arc = (cx: number, cz: number, r: number, a0: number, a1: number, n = 10): [number, number][] => Array.from({ length: n + 1 }, (_, i) => { const a = ((a0 + ((a1 - a0) * i) / n) * Math.PI) / 180; return [cx + r * Math.cos(a), cz + r * Math.sin(a)] as [number, number]; });
@@ -92,6 +103,41 @@ export const PLACES: Record<number, PSpec[]> = {
     { k: 'lane', name: 'Проезд к голубятне', pts: [[146, 86], [146, 57]], w: 4.4 },
     { k: 'square', name: 'Площадь у голубятни', pts: [[148.5, 43.5]], w: 0, r: 8, n: 8, ph: 0 },
     { k: 'lane', name: 'Кривой переулок', pts: [[136, 114], [140.5, 124], [139, 137], [143, 149], [141, 164]], w: 4.2 },
+  ],
+  // Рынок: мясной ряд вдоль главной улицы, дуга точильщиков, весовая площадь со спуском
+  2: [
+    { k: 'lane', name: 'Мясной ряд', pts: [[75.5, 14], [77.5, 36], [74.5, 60], [76.5, 86]], w: 4.4, st: ['shop', 'old', 'shop', 'house'] },
+    { k: 'lane', name: 'Дуга точильщиков', pts: arc(123, 150, 12.5, 20, 160, 10), w: 4.2 },
+    { k: 'square', name: 'Весовая площадь', pts: [[176, 173]], w: 0, r: 8, n: 8, ph: 0, st: ['shop', 'old', 'shop', 'house'] },
+    { k: 'lane', name: 'Весовой переулок', pts: [[166.5, 176], [150, 181], [134, 177]], w: 4.2 },
+    { k: 'park', name: 'Сквер у пекарни', pts: [[181, 27]], w: 0, r: 7.5, rz: 9.5 },
+  ],
+  // Парк и канал: домов мало, поэтому две рощи, площадь у моста и три тропы с домиками
+  3: [
+    { k: 'park', name: 'Липовая роща', pts: [[152, 32]], w: 0, r: 10, rz: 7 },
+    { k: 'park', name: 'Сквер у лодочной станции', pts: [[32, 138]], w: 0, r: 9, rz: 6.5 },
+    { k: 'square', name: 'Площадь у моста', pts: [[100, 101]], w: 0, r: 9.5, n: 8, ph: 0 },
+    { k: 'lane', name: 'Лодочный переулок', pts: [[24, 116], [44, 122], [62, 118], [84, 124]], w: 4.2 },
+    { k: 'lane', name: 'Тропа садовников', pts: [[102, 43], [116, 35.5], [136, 34]], w: 4.2 },
+    { k: 'lane', name: 'Набережный спуск', pts: [[118, 113], [127, 148], [121, 178]], w: 4.2 },
+  ],
+  // Порт: якорная площадь с двумя подходами, дуга сетей, проход такелажников и сквер
+  4: [
+    { k: 'square', name: 'Якорная площадь', pts: [[58, 58]], w: 0, r: 9, n: 8, ph: 0, st: ['shop', 'old', 'house', 'old'] },
+    { k: 'lane', name: 'Канатный переулок', pts: [[14, 50], [36, 47], [48.5, 54]], w: 4.4 },
+    { k: 'lane', name: 'Бочарный спуск', pts: [[64.5, 65], [74, 76], [86, 82]], w: 4.2 },
+    { k: 'lane', name: 'Дуга сетей', pts: arc(62, 34, 15, 195, 345, 10), w: 4.2 },
+    { k: 'lane', name: 'Проход такелажников', pts: [[176, 14], [181, 40], [176, 62], [183, 78]], w: 4.2 },
+    { k: 'park', name: 'Сквер моряков', pts: [[179, 122]], w: 0, r: 7.5, rz: 9 },
+  ],
+  // Старый город: кривые проходы между старыми домами, колодезная площадь, подкова у стены
+  5: [
+    { k: 'lane', name: 'Кривоколенный проход', pts: [[41, 98], [56, 88], [72, 92], [87, 80]], w: 4.2, st: ['old', 'old', 'house', 'shop'] },
+    { k: 'square', name: 'Колодезная площадь', pts: [[55, 49]], w: 0, r: 7, n: 8, ph: 0, st: ['old', 'shop', 'old', 'house'] },
+    { k: 'lane', name: 'Часовой переулок', pts: [[136, 114], [139, 134], [134, 152], [138, 168]], w: 4.2, st: ['old', 'old', 'house', 'shop'] },
+    { k: 'lane', name: 'Подкова у стены', pts: arc(183, 140, 12, 100, 260, 10), w: 4.2, st: ['old', 'house', 'old'] },
+    { k: 'lane', name: 'Стенной проход', pts: [[49, 112], [47, 134], [51, 150], [48, 166]], w: 4.2, st: ['old', 'old', 'house'] },
+    { k: 'park', name: 'Сквер звонаря', pts: [[104, 181]], w: 0, r: 10, rz: 6 },
   ],
 };
 export function dressWorld(ds: District[], clear: Record<number, string> = {}) {
@@ -185,11 +231,11 @@ function dress(d: District, cellAt: (x: number, z: number) => string, clear?: st
     const small=Math.min(w,l)<5,k=cr();
     // Направление меняется вдоль переулка, одна семья фасадов на изгиб.
     if(ex)angle=ex.angle;
-    else if(!front && style!=='garage' && (seed%3!==0 || d.def.id===1) && Math.max(w,l)<18){
+    else if(!front && style!=='garage' && Math.max(w,l)<18){
       angle=.34*Math.sin(cx*.084+cz*.07)+.148*Math.cos(cz*.21);
       if(Math.abs(angle)<.09)angle=0;
       const c=Math.cos(angle),s=Math.abs(Math.sin(angle));
-      const margin=d.def.id===1 && freeB(x0,z0,x1,z1,1.14)?1.82:.65;
+      const margin=freeB(x0,z0,x1,z1,1.14)?1.82:.65;
       const scale=Math.min(1,(w+margin)/(c*w+s*l),(l+margin)/(s*w+c*l));
       w*=scale;l*=scale;
     }
@@ -306,8 +352,8 @@ function dress(d: District, cellAt: (x: number, z: number) => string, clear?: st
   }
 
   // Небольшие участки у изгибов двора, вне маршрутов, газонов и берегов.
-  if(d.def.id===1){
-    const infill=rng(2611);
+  {
+    const infill=rng(d.def.id===1?2611:2611+d.def.id*131);
     for(let j=1;j<N-1;j++)for(let i=1;i<N-1;i++){
       if(cell(i,j)!=='.'||filled.has(j*N+i))continue;
       for(const [dx,dz] of [[0,0],[-2,-2],[2,2],[2,-2],[-2,2]]){
@@ -472,27 +518,59 @@ function dress(d: District, cellAt: (x: number, z: number) => string, clear?: st
       keep(x+u*c+v*s,z+v*c-u*s,.83);
   }
   // --- у стен домов ---
+  // --- детали первого этажа обычных домов: решётка на окне, приямок, доска объявлений, кран с ведром, кормушка, люк в подвал, перила, ящик с молоком, миски ---
+  // Ставятся после вещей у стен: выступающая деталь не встаёт туда, где уже что-то стоит или идёт сюжетная тропа. Редкий вид берётся первым, поэтому соседние дома получаются разными.
+  const gdUse: Record<string, number> = {};
+  const groundSet = (b: Bld, plan: Plan) => {
+    const gr = rng(b.seed * 131 + 7), cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2, ang = b.angle || 0, ca = Math.cos(ang), sa = Math.sin(ang); const had = new Set<string>(); let cellar = false;
+    const least = (ks: string[]) => { let m = 1e9, best: string[] = []; for (const k of ks) { const n = (gdUse[k] ?? 0) + (had.has(k) ? 1000 : 0); if (n < m) { m = n; best = [k]; } else if (n === m) best.push(k); } return best[(gr() * best.length) | 0]; };
+    const ext = (e: { k: string; v?: number }) => { const cs = e.k === 'car' ? CARS[(e.v ?? 0) % CARS.length].slice(1) as number[] : e.k === 'grp' ? [GROUPS[(e.v ?? 0) >> 1].w, 0, GROUPS[(e.v ?? 0) >> 1].l] : DCOL[e.k]; return cs ? Math.max(cs[0] as number, cs[2] as number) / 2 : 0.4; };
+    const todo: (() => boolean)[] = [];
+    for (const fs of plan.sides) {
+      if (!fs.open || !fs.bays.length) continue; const si = sideInfo(b, fs.side), gd: GDet[] = []; fs.gd = gd; const hl = fs.len / 2;
+      const W = (t: number, o: number): [number, number] => { const u = si.x + si.ax * t + si.nx * o - cx, v = si.z + si.az * t + si.nz * o - cz; return [cx + u * ca + v * sa, cz + v * ca - u * sa]; };
+      const clear = (t: number, w: number, dp: number) => { const [x, z] = W(t, dp / 2); if (occ.testR(x, z, si.ax ? w : dp, si.az ? w : dp, ang, 0.2, 2)) return false; const R = Math.hypot(w, dp) / 2 + 0.12; return !d.decor.some((e) => e.y < 1.2 && Math.abs(e.x - x) < R + 2.6 && Math.abs(e.z - z) < R + 2.6 && Math.hypot(e.x - x, e.z - z) < R + ext(e)); };
+      const hard = (t: number, w: number, dp: number, o: number, y0: number, y1: number, mat: string, g: 'w' | 'c' = 'w') => { const [x, z] = W(t, o + dp / 2); const q: Solid = { x, y: (y0 + y1) / 2, z, sx: si.ax ? w : dp, sy: y1 - y0, sz: si.az ? w : dp, g, vis: 'none', surf: mat }; if (ang) q.angle = ang; d.solids.push(q); };
+      const add = (k: GDet['k'], t: number, v?: number) => { gd.push(v === undefined ? { k, t } : { k, t, v }); had.add(k); gdUse[k] = (gdUse[k] ?? 0) + 1;
+        if (k === 'well') hard(t, 1.0, 0.5, 0, 0, 0.2, 'stone'); else if (k === 'tap') hard(t, 0.32, 0.32, 0.14, 0, 0.29, 'metal'); else if (k === 'feeder') hard(t, 0.34, 0.3, 0.13, 1.95, 1.99, 'wood', 'c');
+        else if (k === 'cellar') { hard(t, 1.24, 0.45, 0, 0, 0.46, 'wood'); hard(t, 1.24, 0.42, 0.45, 0, 0.27, 'wood'); } else if (k === 'rail') hard(t, 0.05, 0.72, 0, 0, 1.1, 'metal'); else if (k === 'milk') hard(t, 0.3, 0.22, 0.17, 0.26, 0.47, 'wood'); return true; };
+      const door = fs.bays.find((q) => q.kind === 'door');
+      if (door) { const sd = gr() < 0.5 ? -1 : 1, k = gr(), m = gr(), c = gr();
+        const rail = (two: boolean) => { if (had.has('rail')) return false; add('rail', door.t + sd * 0.8); if (two) add('rail', door.t - sd * 0.8); return true; }, milk = () => !had.has('milk') && add('milk', door.t - sd * 0.6), saucer = () => !had.has('saucer') && add('saucer', door.t + sd * 0.6);
+        if (k < 0.5) rail(k < 0.2); if (m < 0.36) milk(); if (c < 0.42) saucer(); todo.push(() => rail(false), gr() < 0.5 ? saucer : milk); }
+      const wins = fs.bays.filter((q) => q.kind === 'win' && (q.f[0] ?? 0) !== 6);
+      for (const bay of wins) { const c = bay.f[0] ?? 0, k = gr(), grille = () => !gd.some((e) => e.t === bay.t) && (c === 0 || c === 2 || c === 4) && add('grille', bay.t, Math.min(1.15, bay.w - 0.9)), well = () => !gd.some((e) => e.t === bay.t) && clear(bay.t, 1.0, 0.5) && add('well', bay.t);
+        if (k < 0.22) well(); else if (k < 0.46) grille(); todo.push(gr() < 0.5 ? grille : well); }
+      for (let i = 1; i < fs.bays.length; i++) { const a = fs.bays[i - 1], c = fs.bays[i]; if (a.kind !== 'win' || c.kind !== 'win' || [5, 7].includes(a.f[0] ?? 0) || [5, 7].includes(c.f[0] ?? 0)) continue; const t = (a.t + c.t) / 2; if (Math.abs(t) > hl - 1.3) continue;
+        const pier = () => { if (gd.some((e) => e.t === t)) return false; const opts: GDet['k'][] = ['board']; if (b.h > 3) opts.push('feeder'); if (clear(t, 0.5, 0.6)) opts.push('tap'); if (!cellar && clear(t, 1.3, 0.95)) opts.push('cellar'); const k = least(opts) as GDet['k']; if (k === 'cellar') cellar = true; return add(k, t); };
+        if (gr() < 0.72) pier(); else todo.push(pier); }
+    }
+    // у каждого обычного дома не меньше двух новых деталей, если на его стенах есть для них место
+    for (let i = 0; i < todo.length && had.size < 2; i++) todo[i]();
+  };
   const WALL_HOUSE = ['pot', 'pot', 'pot', 'planter', 'planter', 'acunit', 'bike', 'bike', 'bin', 'crates', 'bench', 'mailbox', 'scooter', 'pot', 'vend', 'barrel'];
   const WALL_SHOP = ['stall', 'stand', 'aframe', 'vend', 'vend', 'pot', 'planter', 'crates', 'capsule', 'bike', 'bench', 'bin'];
   const WALL_GAR = ['tires', 'barrel', 'crates', 'cone', 'bin', 'bike', 'tires'];
   const WALL_WARE = ['crates', 'barrel', 'crates', 'dumpster', 'cone', 'tires', 'pump', 'bin'];
   for (const b of d.blds) {
-    if (d.def.id === 1 && (b as any).fill && !b.name && inBlock(b) && b.h > 6 && ['house', 'old', 'panel'].includes(b.def.style ?? '') && rng(b.seed * 43 + 1)() < 0.5) b.def.shopG = true;
+    if ((b as any).fill && !b.name && b.h > 6 && ['house', 'old', 'panel'].includes(b.def.style ?? '') && rng(b.seed * 43 + 1)() < 0.5) b.def.shopG = true;
     const plan = facadePlan(b, d, bAt); b.plan = plan; if ((b as any).fill) plan.filler = true; const br = rng(b.seed * 53 + 3);
     // дом-вставка рисуется готовой моделью, если нашлась подходящая по пропорциям; балконов и вещей на крыше у такого дома нет
     if ((b as any).fill && (!(b as any).front || (b as any).row) && b.h>=6 && plan.roof==='flat' && b.seed%3===0 && plan.style !== 'garage' && plan.style !== 'ware' && plan.style !== 'container') {
       const hr = rng(b.seed * 97 + 11); const si = sideInfo(b, plan.doorSide); const W = si.len, D = si.ax ? b.z1 - b.z0 : b.x1 - b.x0; const H = b.h;
       const ok = HOUSES.filter(([, mw, mh, ml]) => { const sx = W / mw, sz = D / ml, sy = H / mh, k = Math.sqrt(sx * sz); return sx / sz > 0.62 && sx / sz < 1.6 && sy / k > 0.72 && sy / k < 1.38; });
-      // В образцовом квартале готовая модель не повторяет соседнюю.
-      const rich = d.def.id === 1 && inBlock(b); const taken = rich ? new Set(d.blds.filter((o) => o !== b && (o as any).kit && Math.hypot((o.x0 + o.x1 - b.x0 - b.x1) / 2, (o.z0 + o.z1 - b.z0 - b.z1) / 2) < 30).map((o) => (o as any).kit[0])) : null; const fresh = taken ? ok.filter((m) => !taken.has(m[0])) : ok; if (fresh.length) ok.splice(0, ok.length, ...fresh);
-      if (ok.length) { const m = ok[(hr() * ok.length) | 0]; (b as any).kit = [m[0], Math.atan2(si.nx, si.nz), W / m[1], H / m[2], D / m[3]]; for (const fs of plan.sides) for (const bay of fs.bays) for (let fl = 1; fl < bay.f.length; fl++) if (bay.f[fl] === 1) bay.f[fl] = 0; }
+      // Готовая модель не повторяет соседнюю. Образцовый квартал видит соседей так же, как в утверждённой версии (kit0 — прежний выбор дома вне квартала), поэтому сам не меняется.
+      const mine = d.def.id === 1 && inBlock(b); const taken = new Set(d.blds.filter((o) => o !== b && (o as any).kit && Math.hypot((o.x0 + o.x1 - b.x0 - b.x1) / 2, (o.z0 + o.z1 - b.z0 - b.z1) / 2) < 30).map((o) => (mine && (o as any).kit0 || (o as any).kit)[0])); const fresh = ok.filter((m) => !taken.has(m[0])), u = hr();
+      if (ok.length) { const m0 = ok[(u * ok.length) | 0], m = fresh.length ? fresh[(u * fresh.length) | 0] : m0; const kit = (q: typeof m) => [q[0], Math.atan2(si.nx, si.nz), W / q[1], H / q[2], D / q[3]]; (b as any).kit = kit(m); if (!mine && m0 !== m) (b as any).kit0 = kit(m0); for (const fs of plan.sides) for (const bay of fs.bays) for (let fl = 1; fl < bay.f.length; fl++) if (bay.f[fl] === 1) bay.f[fl] = 0; }
     }
-    // Образцовый квартал: у каждого дома свой характер, отличный от соседей — цвет стен, обрамление окон, углы.
-    if (d.def.id === 1 && !(b as any).kit && !b.name && !b.def.hollow && inBlock(b) && ['house', 'old', 'panel', 'shop'].includes(plan.style)) {
+    // У каждого дома свой характер, отличный от соседей — цвет стен, обрамление окон, углы.
+    if (!(b as any).kit && !b.name && !b.def.hollow && ['house', 'old', 'panel', 'shop'].includes(plan.style)) {
+      // дом образцового квартала сравнивает себя только с тем, что видел в утверждённой версии: с домами квартала и прежними цветами остальных
+      const mine = d.def.id === 1 && inBlock(b), seen = (o: Bld) => !mine || inBlock(o);
       const lr = rng(b.seed * 71 + 29); const near = d.blds.filter((o) => o !== b && Math.hypot((o.x0 + o.x1 - b.x0 - b.x1) / 2, (o.z0 + o.z1 - b.z0 - b.z1) / 2) < 22);
-      const cols = new Set(near.map((o) => o.def.col)); if (b.def.col === undefined || cols.has(b.def.col)) { const free = FCOL.filter((c) => !cols.has(c)); if (free.length) b.def.col = free[(lr() * free.length) | 0]; }
-      const heads = near.filter((o) => o.plan?.look).map((o) => o.plan!.look!.head); const hf = [1, 2, 3, 4, 0].filter((k) => !heads.includes(k)); const head = hf.length ? hf[(lr() * hf.length) | 0] : 1 + ((lr() * 4) | 0);
-      const qs = near.filter((o) => o.plan?.look).map((o) => o.plan!.look!.quoin); const qf = [0, 1, 2].filter((k) => !qs.slice(-2).includes(k)); plan.look = { head, quoin: qf.length ? qf[(lr() * qf.length) | 0] : (lr() * 3) | 0 };
+      const cols = new Set(near.map((o) => (mine && (o as any).col0 !== undefined ? (o as any).col0 : o.def.col))); if (b.def.col === undefined || cols.has(b.def.col)) { const free = FCOL.filter((c) => !cols.has(c)); if (free.length) { if (!mine) (b as any).col0 = b.def.col ?? 0; b.def.col = free[(lr() * free.length) | 0]; } }
+      const heads = near.filter((o) => o.plan?.look && seen(o)).map((o) => o.plan!.look!.head); const hf = [1, 2, 3, 4, 0].filter((k) => !heads.includes(k)); const head = hf.length ? hf[(lr() * hf.length) | 0] : 1 + ((lr() * 4) | 0);
+      const qs = near.filter((o) => o.plan?.look && seen(o)).map((o) => o.plan!.look!.quoin); const qf = [0, 1, 2].filter((k) => !qs.slice(-2).includes(k)); plan.look = { head, quoin: qf.length ? qf[(lr() * qf.length) | 0] : (lr() * 3) | 0 };
     }
     const begin=d.solids.length;
     if(!(b as any).kit && !b.def.hollow && plan.y0===0) for(const fs of plan.sides){
@@ -583,6 +661,7 @@ function dress(d: District, cellAt: (x: number, z: number) => string, clear?: st
       // подсобка у углов: мусорный бак, труба — только для красоты у глухих стен
       if (fs.bays.length === 0 && plan.style !== 'garage' && br() < 0.5) { const [x, z] = P((br() - 0.5) * (fs.len - 4), 0.95); put('dumpster', x, z, wyaw, { off: [si.nx * 0.8, si.nz * 0.8] }); }
     }
+    if (plan.look && plan.y0 === 0) groundSet(b, plan);
     // --- крыша ---
     if (b.angle || (b as any).kit || plan.roof !== 'flat' || b.h < 3.5 || b.x1 - b.x0 < 7 || b.z1 - b.z0 < 7) continue;
     const near = d.ents.filter((e) => Math.abs(e.p[1] - b.h) < 3 && e.p[0] > b.x0 - 3 && e.p[0] < b.x1 + 3 && e.p[2] > b.z0 - 3 && e.p[2] < b.z1 + 3);
@@ -706,7 +785,9 @@ function dress(d: District, cellAt: (x: number, z: number) => string, clear?: st
     }
     lanes.push([x,z]);
   }
-  if(d.def.id===1)fillBlock(d,occ,ox+BLOCK[0],oz+BLOCK[1],ox+BLOCK[2],oz+BLOCK[3]);
+  // Образцовый квартал заполняется первым и прежним счётчиком случайности, поэтому утверждённый вид не меняется; затем тем же приёмом — весь остальной район.
+  if(d.def.id===1)fillBlock(d,occ,ox+BLOCK[0],oz+BLOCK[1],ox+BLOCK[2],oz+BLOCK[3],d.def.seed*4099+17);
+  fillBlock(d,occ,ox,oz,ox+CELL*N,oz+CELL*N,d.def.seed*5881+23,true,d.def.id===1?[ox+BLOCK[0],oz+BLOCK[1],ox+BLOCK[2],oz+BLOCK[3]]:undefined);
 }
 /** Образцовый квартал у дома Миры (ТЗ 3.0, раздел 6): границы в метрах района. */
 export const BLOCK:[number,number,number,number]=[0,10,60,70];
@@ -720,8 +801,8 @@ export function lowThings(d:District):[number,number][]{
   return a;
 }
 /** Группы предметов у стен и во дворе: каждые 2–3 метра у земли есть что рассмотреть. Ставятся последними и своим счётчиком случайности, чтобы остальной район не сдвинулся. */
-function fillBlock(d:District,occ:Occ,X0:number,Z0:number,X1:number,Z1:number){
-  const r=rng(d.def.seed*4099+17),items=lowThings(d),{ox,oz}=d.def;
+function fillBlock(d:District,occ:Occ,X0:number,Z0:number,X1:number,Z1:number,seed:number,whole=false,skip?:number[]){
+  const r=rng(seed),out=(x:number,z:number)=>x<X0||x>X1||z<Z0||z>Z1||(!!skip && x>skip[0] && x<skip[2] && z>skip[1] && z<skip[3]),items=lowThings(d),{ox,oz}=d.def;
   // крайние три метра района — задворки за пограничными домами, туда не дойти
   X0=Math.max(X0,ox+3);Z0=Math.max(Z0,oz+3);X1=Math.min(X1,ox+CELL*N-3);Z1=Math.min(Z1,oz+CELL*N-3);
   // дорожки прохожих и зверей, добавленные выше, остаются свободными
@@ -732,41 +813,64 @@ function fillBlock(d:District,occ:Occ,X0:number,Z0:number,X1:number,Z1:number){
   const low=d.solids.filter(s=>!s.when && !s.mover && s.y-s.sy/2<1.2 && s.y+s.sy/2>.06 && s.x+s.sx/2>X0-9 && s.x-s.sx/2<X1+9 && s.z+s.sz/2>Z0-9 && s.z-s.sz/2<Z1+9),n0=low.length;
   const inside=(s:Solid,px:number,pz:number,m:number)=>{const c=Math.cos(s.angle??0),q=Math.sin(s.angle??0),dx=px-s.x,dz=pz-s.z;return Math.abs(dx*c-dz*q)<s.sx/2+m && Math.abs(dx*q+dz*c)<s.sz/2+m;};
   /** Занят ли прямоугольник: проверяем сетку точек в нём и центры мелких предметов. */
+  // Сетки поиска (без них расстановка на целый район шла бы секундами): твёрдые тела по клеткам 3 м, возможные «ступеньки» по клеткам 6 м с запасом, предметы по клеткам 3 м.
+  // Клетки лежат в плоских массивах; косинус и синус поворота считаются один раз на тело.
+  type Rec={s:Solid;c:number;q:number;R:number};
+  const gx=ox-24,gz=oz-24,SG=3,SW=Math.ceil((CELL*N+48)/SG),sg:(Rec[]|undefined)[]=new Array(SW*SW);
+  const PG=6,PW=Math.ceil((CELL*N+48)/PG),pg:(Rec[]|undefined)[]=new Array(PW*PW);
+  const put=(g:(Rec[]|undefined)[],W:number,C:number,e:Rec,R:number)=>{const i0=Math.max(0,Math.floor((e.s.x-R-gx)/C)),i1=Math.min(W-1,Math.floor((e.s.x+R-gx)/C)),j0=Math.max(0,Math.floor((e.s.z-R-gz)/C)),j1=Math.min(W-1,Math.floor((e.s.z+R-gz)/C));for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const a=g[j*W+i];if(a)a.push(e);else g[j*W+i]=[e];}};
+  const sput=(s:Solid)=>{const e:Rec={s,c:Math.cos(s.angle??0),q:Math.sin(s.angle??0),R:Math.hypot(s.sx,s.sz)/2};put(sg,SW,SG,e,e.R);if(s.y+s.sy/2>1.72 && Math.max(s.sx,s.sz)>.9)put(pg,PW,PG,e,e.R+4.3);};
+  for(const s of low)sput(s);
+  const IG=3,IW=Math.ceil((CELL*N+48)/IG),ig:(number[]|undefined)[]=new Array(IW*IW),iput=(x:number,z:number)=>{const i=Math.floor((x-gx)/IG),j=Math.floor((z-gz)/IG);if(i<0||j<0||i>=IW||j>=IW)return;const a=ig[j*IW+i];if(a)a.push(x,z);else ig[j*IW+i]=[x,z];};
+  for(const [x,z] of items)iput(x,z);
   const hit=(x0:number,z0:number,x1:number,z1:number)=>{
-    const nx=Math.max(2,Math.ceil((x1-x0)/.3)+1),nz=Math.max(2,Math.ceil((z1-z0)/.3)+1);
-    return low.some(s=>{
-      const R=Math.hypot(s.sx,s.sz)/2; if(s.x+R<x0||s.x-R>x1||s.z+R<z0||s.z-R>z1)return false;
-      if(s.x>x0 && s.x<x1 && s.z>z0 && s.z<z1)return true;
-      for(let i=0;i<nx;i++)for(let j=0;j<nz;j++)if(inside(s,x0+(x1-x0)*i/(nx-1),z0+(z1-z0)*j/(nz-1),0))return true;
-      return false;
-    });
+    const nx=Math.max(2,Math.ceil((x1-x0)/.3)+1),nz=Math.max(2,Math.ceil((z1-z0)/.3)+1),ux=(x1-x0)/(nx-1),uz=(z1-z0)/(nz-1);
+    const i0=Math.max(0,Math.floor((x0-gx)/SG)),i1=Math.min(SW-1,Math.floor((x1-gx)/SG)),j0=Math.max(0,Math.floor((z0-gz)/SG)),j1=Math.min(SW-1,Math.floor((z1-gz)/SG));
+    for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){
+      const a=sg[j*SW+i]; if(!a)continue;
+      for(let n=0;n<a.length;n++){
+        const e=a[n],s=e.s,R=e.R; if(s.x+R<x0||s.x-R>x1||s.z+R<z0||s.z-R>z1)continue;
+        if(s.x>x0 && s.x<x1 && s.z>z0 && s.z<z1)return true;
+        const hx=s.sx/2,hz=s.sz/2,c=e.c,q=e.q;
+        for(let u=0;u<nx;u++){const dx=x0+ux*u-s.x;for(let v=0;v<nz;v++){const dz=z0+uz*v-s.z;if(Math.abs(dx*c-dz*q)<hx && Math.abs(dx*q+dz*c)<hz)return true;}}
+      }
+    }
+    return false;
   };
   /** Не станет ли предмет ступенькой на низкую крышу: кот прыгает на 1,7 м, на гаражи задуман путь только с бочки. */
-  const step=(x:number,z:number,top:number)=>top>.12 && low.some(s=>{const T=s.y+s.sy/2;return T>1.72 && T<top+2.1 && Math.max(s.sx,s.sz)>.9 && inside(s,x,z,3);});
-  const gap=(x:number,z:number)=>{let m=99;for(const [ix,iz] of items){const q=Math.hypot(ix-x,iz-z);if(q<m)m=q;}return m;};
+  const step=(x:number,z:number,top:number)=>{
+    if(top<=.12)return false; const i=Math.floor((x-gx)/PG),j=Math.floor((z-gz)/PG); if(i<0||j<0||i>=PW||j>=PW)return false; const a=pg[j*PW+i]; if(!a)return false;
+    for(const e of a){const s=e.s,T=s.y+s.sy/2;if(T<top+2.1 && inside(s,x,z,3))return true;}
+    return false;
+  };
+  /** Есть ли предмет ближе R (R не больше 3 м). */
+  const near=(x:number,z:number,R:number)=>{const cx=Math.floor((x-gx)/IG),cz=Math.floor((z-gz)/IG),R2=R*R;for(let j=Math.max(0,cz-1);j<=Math.min(IW-1,cz+1);j++)for(let i=Math.max(0,cx-1);i<=Math.min(IW-1,cx+1);i++){const a=ig[j*IW+i];if(a)for(let k=0;k<a.length;k+=2){const dx=a[k]-x,dz=a[k+1]-z;if(dx*dx+dz*dz<R2)return true;}}return false;};
   const add=(k:string,x:number,z:number,yaw:number,v:number,size:[number,number,number,string?],hx:number,hz:number)=>{
-    d.decor.push({k,x,y:0,z,yaw,v}); addShape(low,k,x,0,z,yaw,size,undefined,undefined,v); occ.mark(x-hx,z-hz,x+hx,z+hz,1); items.push([x,z]);
+    const n=low.length; d.decor.push({k,x,y:0,z,yaw,v}); addShape(low,k,x,0,z,yaw,size,undefined,undefined,v); for(let i=n;i<low.length;i++)sput(low[i]); occ.mark(x-hx,z-hz,x+hx,z+hz,1); items.push([x,z]); iput(x,z);
   };
   // --- у стен: точки вдоль граней домов, гаражей, заборов и изгородей ---
   const walls=low.filter(s=>s.g!=='c' && s.sy>=.7 && s.y-s.sy/2<.25 && Math.max(s.sx,s.sz)>=1.6);
-  const cand:[number,number,number,number,number][]=[];
+  const cand:number[]=[]; // по пять чисел на точку: место, нормаль стены, запас до угла
   for(const s of walls){
     const c=Math.cos(s.angle??0),q=Math.sin(s.angle??0);
     for(const [nx,nz] of [[1,0],[-1,0],[0,1],[0,-1]]){
       const len=nx?s.sz:s.sx; if(len<1.4)continue;
-      for(let t=-len/2+.55;t<=len/2-.55;t+=.5){const lx=nx*s.sx/2+(nx?0:t),lz=nz*s.sz/2+(nz?0:t);cand.push([s.x+c*lx+q*lz,s.z-q*lx+c*lz,c*nx+q*nz,-q*nx+c*nz,len/2-Math.abs(t)]);}
+      for(let t=-len/2+.55;t<=len/2-.55;t+=.5){const lx=nx*s.sx/2+(nx?0:t),lz=nz*s.sz/2+(nz?0:t);const fx=s.x+c*lx+q*lz,fz=s.z-q*lx+c*lz;if(whole && out(fx,fz))continue;cand.push(fx,fz,c*nx+q*nz,-q*nx+c*nz,len/2-Math.abs(t));}
     }
   }
-  for(let i=cand.length-1;i>0;i--){const j=(r()*(i+1))|0;[cand[i],cand[j]]=[cand[j],cand[i]];}
+  // перемешиваем не сами точки, а их номера: порядок тот же, а памяти уходит в разы меньше
+  const mix=(n:number)=>{const a=new Uint32Array(n);for(let i=0;i<n;i++)a[i]=i;for(let i=n-1;i>0;i--){const j=(r()*(i+1))|0,t=a[i];a[i]=a[j];a[j]=t;}return a;};
+  const co=mix(cand.length/5);
   const big=GROUPS.map((g,i)=>g.w>=1.5?i:-1).filter(i=>i>=0),small=GROUPS.map((g,i)=>g.w<1.5?i:-1).filter(i=>i>=0);
   let last=-1;
   // сначала крупные группы, потом в оставшиеся тесные места — мелочь
-  for(const [set,GAP] of [[big,2.6],[small,2.1]] as [number[],number][])for(const [fx,fz,nx,nz,room] of cand){
-    if(fx<X0||fx>X1||fz<Z0||fz>Z1)continue;
+  for(const [set,GAP] of [[big,2.6],[small,2.1]] as [number[],number][])for(let m=0;m<co.length;m++){
+    const o=co[m]*5,fx=cand[o],fz=cand[o+1],nx=cand[o+2],nz=cand[o+3],room=cand[o+4];
+    if(out(fx,fz))continue;
     let k=(r()*set.length)|0,gi=set[k]; const flip=r()<.5?1:0;
     for(let n=0;n<set.length && (gi===last || GROUPS[gi].w/2>room+.3);n++)gi=set[k=(k+1)%set.length];
     const g=GROUPS[gi]; if(g.w/2>room+.3)continue;
-    const x=fx+nx*(g.l/2+.1),z=fz+nz*(g.l/2+.1); if(gap(x,z)<GAP)continue;
+    const x=fx+nx*(g.l/2+.1),z=fz+nz*(g.l/2+.1); if(near(x,z,GAP)||(whole && out(x,z)))continue;
     const hx=Math.abs(nz)*g.w/2+Math.abs(nx)*g.l/2,hz=Math.abs(nx)*g.w/2+Math.abs(nz)*g.l/2;
     // само место пустое, перед ним остаётся проход не уже 1,3 м, сюжетные места и проверенные маршруты не трогаем
     if(hit(x-hx+.05,z-hz+.05,x+hx-.05,z+hz-.05))continue;
@@ -777,11 +881,15 @@ function fillBlock(d:District,occ:Occ,X0:number,Z0:number,X1:number,Z1:number){
   }
   // --- на открытых местах: то, что уместно посреди двора и не перегораживает проход ---
   const openG=GROUPS.map((g,i)=>g.open?i:-1).filter(i=>i>=0),paved=['planter','cone','barrel','planter','tires'],green=['bush','flowers','rock','flowers'];
-  const pts:[number,number][]=[]; for(let z=Z0+1;z<Z1;z+=1)for(let x=X0+1;x<X1;x+=1)pts.push([x+(r()-.5)*.5,z+(r()-.5)*.5]);
-  for(let i=pts.length-1;i>0;i--){const j=(r()*(i+1))|0;[pts[i],pts[j]]=[pts[j],pts[i]];}
-  for(const [x,z] of pts){
+  // при заполнении целого района точки сразу берутся только на дворах и дорожках: остальные всё равно отсеются
+  const yard=(x:number,z:number)=>{const ch=d.cells[Math.floor((z-oz)/CELL)]?.[Math.floor((x-ox)/CELL)];return ch==='.'||ch===','||ch===':';};
+  const pts:number[]=[]; for(let z=Z0+1;z<Z1;z+=1)for(let x=X0+1;x<X1;x+=1){if(whole && (!yard(x,z)||out(x,z)))continue;pts.push(x+(r()-.5)*.5,z+(r()-.5)*.5);}
+  const po=mix(pts.length/2);
+  for(let m=0;m<po.length;m++){
+    const x=pts[po[m]*2],z=pts[po[m]*2+1];
     const ch=d.cells[Math.floor((z-oz)/CELL)]?.[Math.floor((x-ox)/CELL)]; if(ch!=='.' && ch!==',' && ch!==':')continue;
-    const k1=r(),k2=r(),yaw=((r()*4)|0)*Math.PI/2+(r()-.5)*.5; if(gap(x,z)<2.7)continue;
+    if(skip && out(x,z))continue;
+    const k1=r(),k2=r(),yaw=((r()*4)|0)*Math.PI/2+(r()-.5)*.5; if(near(x,z,2.7))continue;
     let k='grp',v=(k2*1000)|0,cs:[number,number,number,string?]=[1,.5,1,'wood'];
     if(k1<.78){const gi=openG[(k2*openG.length)|0],g=GROUPS[gi];v=gi*2+(k2*97&1);cs=[g.w,.5,g.l,'wood'];}
     else{k=ch===','?green[(k2*green.length)|0]:paved[(k2*paved.length)|0];cs=(DCOL[k]??[.6,.5,.6]) as [number,number,number,string?];}
@@ -789,15 +897,17 @@ function fillBlock(d:District,occ:Occ,X0:number,Z0:number,X1:number,Z1:number){
     const h=Math.hypot(cs[0],cs[2])/2;
     if(occ.test(x-h-.15,z-h-.15,x+h+.15,z+h+.15,25) || hit(x-h-.9,z-h-.9,x+h+.9,z+h+.9))continue;
     if(step(x,z,k==='grp'?GROUPS[v>>1].top:cs[1]))continue;
-    if(DCOL[k]||k==='grp')add(k,x,z,yaw,v,cs,h,h); else{d.decor.push({k,x,y:0,z,yaw,v});occ.mark(x-h,z-h,x+h,z+h,1);items.push([x,z]);}
+    if(DCOL[k]||k==='grp')add(k,x,z,yaw,v,cs,h,h); else{d.decor.push({k,x,y:0,z,yaw,v});occ.mark(x-h,z-h,x+h,z+h,1);items.push([x,z]);iput(x,z);}
   }
   // --- на самих дорожках, где твёрдое ставить нельзя: плоские мелочи без столкновений (люк, классики, листья, следы лап) ---
-  for(const [x,z] of pts){
+  for(let m=0;m<po.length;m++){
+    const x=pts[po[m]*2],z=pts[po[m]*2+1];
     const ch=d.cells[Math.floor((z-oz)/CELL)]?.[Math.floor((x-ox)/CELL)]; if(ch!=='.' && ch!==',' && ch!==':')continue;
-    const k2=r(),yaw=r()*6.283; if(gap(x,z)<2.7)continue;
+    if(skip && out(x,z))continue;
+    const k2=r(),yaw=r()*6.283; if(near(x,z,2.7))continue;
     const kind=ch===','?2:[0,1,3,3][(k2*4)|0],h=kind===1?1.05:.45;
     if(occ.test(x-h,z-h,x+h,z+h,1) || hit(x-h,z-h,x+h,z+h))continue;
-    d.decor.push({k:'mark',x,y:0,z,yaw,v:kind+4*((k2*250)|0)}); occ.mark(x-h,z-h,x+h,z+h,1); items.push([x,z]);
+    d.decor.push({k:'mark',x,y:0,z,yaw,v:kind+4*((k2*250)|0)}); occ.mark(x-h,z-h,x+h,z+h,1); items.push([x,z]); iput(x,z);
   }
   d.solids.push(...low.slice(n0));
 }

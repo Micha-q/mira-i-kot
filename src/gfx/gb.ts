@@ -31,20 +31,23 @@ export function loadModels(buf: ArrayBuffer) {
 const hash = (x: number, y: number, z: number) => { const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return s - Math.floor(s); };
 
 export class GB {
-  p: number[] = []; n: number[] = []; c: number[] = []; i: number[] = [];
+  // Вершины лежат в растущих типизированных массивах: это в несколько раз быстрее обычных и заметно сокращает запуск. pl — сколько ячеек занято.
+  p = new Float32Array(768); n = new Float32Array(768); c = new Float32Array(768); pl = 0; i: number[] = [];
   ox = 0; oy = 0; oz = 0; cs = 1; sn = 0; sc = 1;
   /** Куда ставить следующие формы: сдвиг, поворот вокруг вертикали, масштаб. */
   at(x = 0, y = 0, z = 0, yaw = 0, scale = 1): this { this.ox = x; this.oy = y; this.oz = z; this.cs = Math.cos(yaw); this.sn = Math.sin(yaw); this.sc = scale; return this; }
-  get count() { return this.p.length / 3; }
+  get count() { return this.pl / 3; }
+  private grow() { const cap = this.p.length * 2; for (const k of ['p', 'n', 'c'] as const) { const q = new Float32Array(cap); q.set(this[k]); this[k] = q; } }
   /** Местная точка → точка мира. */
   wp(x: number, y: number, z: number): number[] { const s = this.sc; x *= s; y *= s; z *= s; return [this.ox + x * this.cs + z * this.sn, this.oy + y, this.oz - x * this.sn + z * this.cs]; }
   /** Скопировать место и поворот из другого сборщика. */
   like(o: GB): this { this.ox = o.ox; this.oy = o.oy; this.oz = o.oz; this.cs = o.cs; this.sn = o.sn; this.sc = o.sc; return this; }
   v(x: number, y: number, z: number, nx: number, ny: number, nz: number, r: number, g: number, b: number): number {
     const s = this.sc; x *= s; y *= s; z *= s;
-    this.p.push(this.ox + x * this.cs + z * this.sn, this.oy + y, this.oz - x * this.sn + z * this.cs);
-    this.n.push(nx * this.cs + nz * this.sn, ny, -nx * this.sn + nz * this.cs);
-    this.c.push(r, g, b); return this.p.length / 3 - 1;
+    const k = this.pl; if (k + 3 > this.p.length) this.grow(); const p = this.p, n = this.n, c = this.c, cs = this.cs, sn = this.sn;
+    p[k] = this.ox + x * cs + z * sn; p[k + 1] = this.oy + y; p[k + 2] = this.oz - x * sn + z * cs;
+    n[k] = nx * cs + nz * sn; n[k + 1] = ny; n[k + 2] = -nx * sn + nz * cs;
+    c[k] = r; c[k + 1] = g; c[k + 2] = b; this.pl = k + 3; return k / 3;
   }
   /** Четырёхугольник (обход против часовой стрелки, если смотреть снаружи). k* — затемнение вершин. */
   quad(a: number[], b: number[], c: number[], d: number[], col: number, ka = 1, kb = 1, kc = 1, kd = 1) {
@@ -207,7 +210,7 @@ export class GB {
     const P = this.p, I = this.i; type B = { id:number; v: number[]; i: number[] }; const cur = new Map<number, B>(); const all: B[] = [];
     // Последняя плитка и локальный номер вершины вместо Map на каждую
     // плитку. На стыке двух плиток вершина может дублироваться, как и раньше.
-    const last=new Uint32Array(P.length/3),local=new Uint16Array(last.length);
+    const last=new Uint32Array(this.pl/3),local=new Uint16Array(last.length);
     for (let t = 0; t < I.length; t += 3) {
       const a = I[t]; const key = Math.floor(P[a * 3] / tile) * 4096 + Math.floor(P[a * 3 + 2] / tile); let b = cur.get(key); if (!b || b.v.length > 60000) { b = { id:all.length+1, v: [], i: [] }; cur.set(key, b); all.push(b); }
       for (let k = 0; k < 3; k++) { const o = I[t + k]; if(last[o]!==b.id){last[o]=b.id;local[o]=b.v.length;b.v.push(o);} b.i.push(local[o]); }
@@ -221,7 +224,7 @@ export class GB {
   }
   geo(): THREE.BufferGeometry {
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3));
+    const L = this.pl; g.setAttribute('position', new THREE.BufferAttribute(this.p.slice(0, L), 3)); g.setAttribute('normal', new THREE.BufferAttribute(this.n.slice(0, L), 3)); g.setAttribute('color', new THREE.BufferAttribute(this.c.slice(0, L), 3));
     g.setIndex(this.count > 65535 ? new THREE.Uint32BufferAttribute(this.i, 1) : new THREE.Uint16BufferAttribute(this.i, 1));
     g.computeBoundingSphere(); g.computeBoundingBox(); return g;
   }

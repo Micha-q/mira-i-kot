@@ -117,22 +117,22 @@ export function* buildDistrict(d: District, M: Mats, cellAt: (x: number, z: numb
   const lamps: number[][] = []; const ground=new GB(); const water = drawGround(ground, d, cellAt, fills);
   const K: KitSet | undefined = KIT.size ? { far: new KitBatch(), near: new KitBatch() } : undefined;
   // Мелкие детали фасадов и уличная мелочь лежат в одном наборе «вблизи».
-  const nearG = new GB();
+  const nearG = new GB(), nearF = new GB(); // nearF — плоская мелочь без тени
   for (const b of d.blds) {
     yield;
     const kh = (b as any).kit as [string, number, number, number, number] | undefined;
     if (K && kh && K.far.add(kh[0], (b.x0 + b.x1) / 2, 0, (b.z0 + b.z1) / 2, kh[1], kh[2], kh[3], kh[4])) continue;
     const br = rng(b.seed); const hs = hsets.get(b); const H = b.def.hollow === true ? b.h : (b.def.hollow as number | undefined);
     const others = (x: number, z: number) => d.blds.some((o) => o !== b && x > o.x0 && x < o.x1 && z > o.z0 && z < o.z1) || cellAt(x, z) === ' ';
-    const parts=[S.g,S.lit,S.gl,nearG], offsets=parts.map(g=>g.p.length), start=S.signs.length;
-    drawBuilding(hs ? { ...hs, signs: S.signs } : { ...S, near: nearG }, b, d, br, H && H < b.h ? H : 0, others);
+    const parts=[S.g,S.lit,S.gl,nearG,nearF], offsets=parts.map(g=>g.pl), start=S.signs.length;
+    drawBuilding(hs ? { ...hs, signs: S.signs } : { ...S, near: nearG, flat: nearF }, b, d, br, H && H < b.h ? H : 0, others);
     if (b.angle) {
       const x=(b.x0+b.x1)/2,z=(b.z0+b.z1)/2,c=Math.cos(b.angle),s=Math.sin(b.angle);
-      const turn=(a:number[],i:number,px:number,pz:number)=>{
+      const turn=(a:Float32Array|number[],i:number,px:number,pz:number)=>{
         const u=a[i]-px,v=a[i+2]-pz;
         a[i]=px+u*c+v*s;a[i+2]=pz+v*c-u*s;
       };
-      parts.forEach((g,j)=>{for(let i=offsets[j];i<g.p.length;i+=3){turn(g.p,i,x,z);turn(g.n,i,0,0);}});
+      parts.forEach((g,j)=>{for(let i=offsets[j];i<g.pl;i+=3){turn(g.p,i,x,z);turn(g.n,i,0,0);}});
       for(let i=start;i<S.signs.length;i++) for(const v of S.signs[i].p)turn(v,0,x,z);
     }
     if (hs && H) {
@@ -177,15 +177,15 @@ export function* buildDistrict(d: District, M: Mats, cellAt: (x: number, z: numb
     if (e.o.when && tgt.g.count) { const mesh = new THREE.Mesh(tgt.g.geo(), M.opaque); mesh.castShadow = true; mesh.visible = false; group.add(mesh); cond.push({ obj: mesh, when: e.o.when }); }
   }
   // мелочь рисуется отдельно и только вблизи: издалека её всё равно не видно
-  const near = { ...S, g: nearG, kit: K }; const SK = { ...S, kit: K };
+  const near = { ...S, g: nearG, kit: K }, flat = { ...S, g: nearF, kit: K }; const SK = { ...S, kit: K, fine: nearG };
   let batch=0;
-  for (const e of d.decor) { if(++batch%96===0)yield; const dr = rng(Math.round(e.x * 17 + e.z * 29 + e.v)); drawDecor(FAR.has(e.k) ? SK : near, e, pal.leaf, dr); }
+  for (const e of d.decor) { if(++batch%96===0)yield; const dr = rng(Math.round(e.x * 17 + e.z * 29 + e.v)); drawDecor(FAR.has(e.k) ? SK : e.k === 'mark' ? flat : near, e, pal.leaf, dr); }
   yield;
   if (K) { K.far.build(group, 1); K.near.build(group, 3); }
   function* add(gb: GB, m: THREE.Material, cast: boolean, nearOnly = false) { if (!gb.count) return; for (const geo of gb.tiles(nearOnly ? 20 : 28)) {yield; const mesh = new THREE.Mesh(geo, m); mesh.castShadow = cast; mesh.receiveShadow = true; mesh.userData.tile = nearOnly ? 2 : 1; group.add(mesh); } };
   yield* add(ground,streetSurface(d,M.opaque),false);garden(group,d);
   yield;
-  yield* add(near.g, M.opaque, true, true);
+  yield* add(near.g, M.opaque, true, true); yield* add(nearF, M.opaque, false, true);
   yield;
   yield* add(S.g, M.opaque, true); yield* add(S.lit, M.lit, false); yield* add(S.gl, M.glass, false);
   yield;

@@ -47,7 +47,9 @@ export interface DDef {
 
 /** Пролёт фасада: f[этаж] — что в нём: 0 окно, 1 балкон, 2 окно и кондиционер, 3 окно и цветы, 4 окно и козырёк, 5 окно со ставнями, 6 глухая стена, 7 широкое окно. */
 export interface Bay { t: number; w: number; kind: 'win' | 'door' | 'shop' | 'garage' | 'none'; f: number[] }
-export interface FacadeSide { side: Side; len: number; bays: Bay[]; open: boolean }
+/** Мелкая деталь первого этажа: k — вид, t — место вдоль стены, v — размер (ширина окна под решёткой). */
+export interface GDet { k: 'grille' | 'well' | 'board' | 'tap' | 'feeder' | 'cellar' | 'rail' | 'milk' | 'saucer'; t: number; v?: number }
+export interface FacadeSide { side: Side; len: number; bays: Bay[]; open: boolean; /** Детали первого этажа обычного дома: рисуются в src/gfx/facade.ts, твёрдые формы ставит dress.ts. */ gd?: GDet[] }
 export interface Plan { style: string; roof: string; nf: number; fh: number; y0: number; sides: FacadeSide[]; doorSide: Side; sign: number; filler?: boolean; /** Фасад задан вручную: балконы не убираются. */ lock?: boolean; /** Характер фасада в образцовом квартале: обрамление окон, углы, детали у входа. */ look?: { head: number; quoin: number } }
 export interface Bld { angle?: number; ascent?: V3[]; name?: string; d: number; x0: number; z0: number; x1: number; z1: number; h: number; def: BDef; seed: number; plan?: Plan }
 export interface Solid {

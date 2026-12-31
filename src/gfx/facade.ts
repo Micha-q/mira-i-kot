@@ -1,6 +1,6 @@
 // Фасады домов: стены с отделкой, окна с рамами, балконы, двери, витрины с вывесками, крыши.
 // Каждая сторона дома рисуется в своей системе координат: x — вдоль стены, y — вверх, z — наружу.
-import type { Bay, Bld, District, Plan, Side } from '../world/defs';
+import type { Bay, Bld, District, GDet, Plan, Side } from '../world/defs';
 import { facadePlan } from '../world/dress';
 import { rng, sideInfo } from '../world/layout';
 import { GB, mix, shade } from './gb';
@@ -8,15 +8,16 @@ import { acunit, flowerPatch, sub, type DSet } from './decor';
 
 export interface SignQ { p: number[][]; i: number }
 /** near — мелкие детали фасада: рисуются только вблизи, как и уличная мелочь. */
-export type FSet = DSet & { signs: SignQ[]; near?: GB };
+// near — мелочь, видимая вблизи и отбрасывающая тень; flat — плоская мелочь на стене без тени (2.11.0).
+export type FSet = DSet & { signs: SignQ[]; near?: GB; flat?: GB };
 type R = () => number;
 export const SIGN_NAMES = ['БУЛОЧНАЯ', 'ЦВЕТЫ', 'КНИГИ', 'МОЛОКО', 'РЫБА', 'ЧАЙ', 'ИГРУШКИ', 'ПОЧТА', 'АПТЕКА', 'КАФЕ', 'ФРУКТЫ', 'ПЕКАРНЯ', 'ЛАПША', 'МОРОЖЕНОЕ', 'ОВОЩИ', 'ЗООМАГАЗИН', 'ПРАЧЕЧНАЯ', 'ВЕЛОСИПЕДЫ', 'ТКАНИ', 'ЧАСЫ', 'СЫР', 'ПИРОЖКИ', 'РЕМОНТ', 'НИТКИ', 'КАКАО', 'МЁД', 'ФОТО', 'КРАСКИ', 'ПОНЧИКИ', 'СУВЕНИРЫ', 'МАСТЕРСКАЯ', 'ГАЗЕТЫ'];
 export const SIGN_COLS = [0xd8493c, 0x2f7fb8, 0x3f9a6a, 0xf2b63c, 0x8a5fb0, 0xe8734a, 0x2f9aa0, 0xf4f1e8, 0x3d4a5c, 0xe86a92, 0x7a5a3e, 0x58a84a];
 const GLASS = [0x86b5cc, 0x668da8, 0x9bb7c7, 0x7695b5], CURT = [0xfff6e6, 0xf6d9c4, 0xd9e8f2, 0xf2e3a8, 0xe3d2f0, 0xcfe6d2, 0xffffff];
 const DOORS = [0x7a5a3c, 0x4f6a8a, 0x8a4a3a, 0x4f7a5a, 0x3d4a5c, 0xb8553e, 0x2f6f73, 0xe8c15a], AWN = [0xe85d4a, 0x4aa3df, 0x6cc070, 0xf2b63c, 0xe86a92, 0x2f9aa0, 0x8a5fb0];
 const pick = <T,>(r: R, a: T[]): T => a[(r() * a.length) | 0];
-const sync = (S: DSet) => { S.lit.like(S.g); S.gl.like(S.g); (S as FSet).near?.like(S.g); };
-const fine = (S: DSet): GB => (S as FSet).near ?? S.g;
+const sync = (S: DSet) => { S.lit.like(S.g); S.gl.like(S.g); (S as FSet).near?.like(S.g); (S as FSet).flat?.like(S.g); };
+const fine = (S: DSet): GB => (S as FSet).flat ?? (S as FSet).near ?? S.g;
 
 /** Рамка вокруг проёма: плоское кольцо с боковинами. */
 function ring(g: GB, x0: number, y0: number, x1: number, y1: number, F: number, Z: number, col: number, bottom = true) {
@@ -243,14 +244,72 @@ export function vine(g: GB, r: R, y0: number, y1: number, leaf: number[], rooted
     }
   }
 }
-function pipe(g: GB, x: number, h: number, col: number) { g.cyl(x, 0.05, 0.1, 0.045, 0.045, h - 0.2, col, 6, { ao: 0.05, noCap: true }); for (let y = 0.6; y < h - 0.4; y += 1.9) g.box(x - 0.07, y, 0, x + 0.07, y + 0.05, 0.16, shade(col, 0.8), { ao: 0, noBack: true }); g.cap([x, 0.12, 0.1], [x, 0.04, 0.26], 0.045, 0.045, col, 6); }
+function pipe(g: GB, x: number, h: number, col: number) { g.cyl(x, 0.05, 0.1, 0.045, 0.045, h - 0.2, col, 6, { ao: 0.05, noCap: true }); for (let y = 0.6; y < h - 0.4; y += 1.9) g.box(x - 0.07, y, 0, x + 0.07, y + 0.05, 0.16, shade(col, 0.8), { ao: 0, noBack: true }); g.beam([x, 0.12, 0.1], [x, 0.04, 0.26], 0.042, col); }
+
+// Детали первого этажа (2.11.0): решётка на окне, приямок, доска объявлений, кран с ведром, кормушка, люк в подвал, перила, ящик с молоком, блюдце для кота.
+// x — место вдоль стены, v — ширина окна под решёткой, wh — высота окна первого этажа.
+function groundDet(g: GB, k: GDet['k'], x: number, v: number, wh: number, seed: number, base: number, fc: number) {
+  const rr = rng(seed), iron = 0x2e3138, wood = pick(rr, [0x8a6a4a, 0x6f5540, 0x9a7b55]), fl = { ao: 0, noBack: true };
+  if (k === 'grille') {
+    const w = v + 0.12, x0 = x - w / 2, x1 = x + w / 2, y1 = 1.03 + wh, n = Math.max(4, Math.round(w / 0.17));
+    for (const [px, py] of [[x0, 0.97], [x1, 0.97], [x0, y1], [x1, y1]]) g.box(px - 0.018, py - 0.018, 0, px + 0.018, py + 0.018, 0.13, iron, fl);
+    for (const py of [0.97, y1, (0.97 + y1) / 2]) g.box(x0 - 0.02, py - 0.016, 0.105, x1 + 0.02, py + 0.016, 0.135, iron, { ao: 0 });
+    for (let i = 0; i <= n; i++) { const px = x0 + (w * i) / n; g.box(px - 0.011, 0.97, 0.11, px + 0.011, y1, 0.13, iron, { ao: 0, noBack: true, noTop: true, noBot: true }); }
+    const ym = (0.97 + y1) / 2; for (const [sx, sy] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) g.beam([x + sx * 0.13, ym, 0.14], [x, ym + sy * 0.13 * 1.5, 0.14], 0.012, 0x4a4f57);
+  } else if (k === 'well') {
+    const st = mix(base, 0x9a958c, 0.5);
+    g.box(x - 0.34, 0.05, 0, x + 0.34, 0.4, 0.076, fc, fl); g.box(x - 0.29, 0.09, 0.076, x + 0.29, 0.36, 0.084, 0x3d5063, fl); g.box(x - 0.012, 0.09, 0.084, x + 0.012, 0.36, 0.09, fc, fl);
+    g.box(x - 0.5, 0, 0, x - 0.38, 0.2, 0.5, st, { ao: 0.12, noBack: true, noBot: true }); g.box(x + 0.38, 0, 0, x + 0.5, 0.2, 0.5, shade(st, 0.96), { ao: 0.12, noBack: true, noBot: true }); g.box(x - 0.38, 0, 0.38, x + 0.38, 0.2, 0.5, shade(st, 1.03), { ao: 0.12, noBot: true });
+    g.box(x - 0.38, 0, 0.09, x + 0.38, 0.1, 0.38, 0x1d2026, { ao: 0, noBot: true, noBack: true }); for (let i = -3; i <= 3; i++) g.box(x + i * 0.1 - 0.012, 0.1, 0.09, x + i * 0.1 + 0.012, 0.13, 0.38, 0x8a9098, { ao: 0, noBot: true });
+  } else if (k === 'board') {
+    g.box(x - 0.39, 1.08, 0, x + 0.39, 1.7, 0.05, wood, fl); g.box(x - 0.34, 1.13, 0.05, x + 0.34, 1.65, 0.056, 0xc9a877, fl); g.box(x - 0.44, 1.7, 0, x + 0.44, 1.745, 0.13, shade(wood, 0.78), fl);
+    const paper = [0xf4f1e8, 0xf7e08a, 0xf2b8c6, 0xbfe0f2, 0xd4efc0, 0xf4f1e8], n = 4 + ((rr() * 3) | 0);
+    for (let i = 0; i < n; i++) { const px = x - 0.25 + (i % 3) * 0.25 + (rr() - 0.5) * 0.06, py = 1.2 + ((i / 3) | 0) * 0.24 + (rr() - 0.5) * 0.04, pw = 0.07 + rr() * 0.035, ph = 0.085 + rr() * 0.03, pc = paper[(rr() * paper.length) | 0];
+      g.box(px - pw, py, 0.056, px + pw, py + ph * 2, 0.061, pc, fl); g.box(px - 0.012, py + ph * 2 - 0.03, 0.061, px + 0.012, py + ph * 2 - 0.006, 0.068, pick(rr, [0xb8473a, 0x2f5f9a, 0x3f7a5a]), fl);
+      for (let j = 0; j < 2; j++) g.quad([px - pw + 0.02, py + 0.035 + j * 0.04, 0.0625], [px + pw - 0.02, py + 0.035 + j * 0.04, 0.0625], [px + pw - 0.02, py + 0.047 + j * 0.04, 0.0625], [px - pw + 0.02, py + 0.047 + j * 0.04, 0.0625], 0x6a6f78); }
+  } else if (k === 'tap') {
+    const brass = 0xb08a4a, bc = pick(rr, [0xaab2b8, 0x4f86b0, 0xb8473a, 0x6a9a6a]);
+    g.cyl(x, 0, 0.07, 0.024, 0.024, 0.66, 0x7d8a94, 6, { noCap: true }); for (const py of [0.2, 0.52]) g.box(x - 0.05, py, 0, x + 0.05, py + 0.04, 0.1, 0x5d6670, fl);
+    g.beam([x, 0.64, 0.07], [x, 0.64, 0.24], 0.026, brass); g.beam([x, 0.64, 0.24], [x, 0.56, 0.24], 0.022, brass); g.box(x - 0.055, 0.69, 0.05, x + 0.055, 0.705, 0.11, 0xb8473a, { ao: 0 }); g.box(x - 0.012, 0.66, 0.07, x + 0.012, 0.69, 0.09, brass, { ao: 0 });
+    g.box(x - 0.24, 0, 0.1, x + 0.24, 0.022, 0.52, 0x4a4f57, { ao: 0, noBot: true }); for (let i = -2; i <= 2; i++) g.box(x + i * 0.09 - 0.012, 0.022, 0.12, x + i * 0.09 + 0.012, 0.03, 0.5, 0x23262c, { ao: 0, noBot: true });
+    g.cyl(x, 0.022, 0.3, 0.115, 0.15, 0.27, bc, 9, { ao: 0.12, cap: 0x6fa8cf }); g.box(x - 0.16, 0.2, 0.29, x + 0.16, 0.215, 0.31, shade(bc, 0.7), { ao: 0 });
+  } else if (k === 'feeder') {
+    const rc = pick(rr, [0xb8473a, 0x3f7a5a, 0x2f5f9a, 0xd9a441]);
+    g.beam([x, 1.93, 0], [x, 1.93, 0.3], 0.02, iron); g.beam([x, 1.69, 0.02], [x, 1.91, 0.26], 0.016, iron); g.box(x - 0.17, 1.95, 0.13, x + 0.17, 1.985, 0.43, wood, { ao: 0 });
+    for (const sx of [-1, 1]) g.box(x + sx * 0.17 - 0.012, 1.985, 0.13, x + sx * 0.17 + 0.012, 2.015, 0.43, shade(wood, 0.85), { ao: 0 }); g.box(x - 0.17, 1.985, 0.418, x + 0.17, 2.015, 0.43, shade(wood, 0.85), { ao: 0 });
+    for (const sx of [-1, 1]) for (const pz of [0.16, 0.4]) g.box(x + sx * 0.14 - 0.01, 1.985, pz - 0.01, x + sx * 0.14 + 0.01, 2.2, pz + 0.01, shade(wood, 0.8), { ao: 0 });
+    g.quad([x - 0.21, 2.19, 0.47], [x + 0.21, 2.19, 0.47], [x + 0.21, 2.31, 0.28], [x - 0.21, 2.31, 0.28], rc); g.quad([x + 0.21, 2.19, 0.09], [x - 0.21, 2.19, 0.09], [x - 0.21, 2.31, 0.28], [x + 0.21, 2.31, 0.28], shade(rc, 0.86));
+    for (const sx of [-1, 1]) g.tri(sx > 0 ? [x + 0.21, 2.19, 0.47] : [x - 0.21, 2.19, 0.09], sx > 0 ? [x + 0.21, 2.19, 0.09] : [x - 0.21, 2.19, 0.47], [x + sx * 0.21, 2.31, 0.28], shade(rc, 0.72));
+    g.box(x - 0.1, 1.985, 0.2, x + 0.08, 2, 0.36, 0xd9b877, { ao: 0 });
+    if (rr() < 0.6) { const bx = x + (rr() - 0.5) * 0.14, bc = pick(rr, [0x8a6a4a, 0xd9a441, 0x6f8fb0, 0x5a5f66]); g.ball(bx, 2.045, 0.3, 0.04, 0.036, 0.055, bc, 6, 4, 0); g.ball(bx, 2.085, 0.34, 0.026, 0.026, 0.028, shade(bc, 0.85), 6, 4, 0); g.beam([bx, 2.082, 0.365], [bx, 2.078, 0.385], 0.007, 0xe8a23a); }
+  } else if (k === 'cellar') {
+    const st = mix(base, 0x9a958c, 0.45), dc = pick(rr, [0x6f5540, 0x4f6a5a, 0x7a4a3a, 0x55657a]);
+    g.box(x - 0.62, 0, 0, x - 0.54, 0.49, 0.09, st, fl); g.box(x + 0.54, 0, 0, x + 0.62, 0.49, 0.09, st, fl); g.box(x - 0.62, 0, 0.79, x + 0.62, 0.12, 0.87, st, { ao: 0.1, noBot: true });
+    g.quad([x + 0.6, 0, 0.85], [x + 0.6, 0, 0], [x + 0.6, 0.46, 0], [x + 0.6, 0.12, 0.85], shade(st, 0.94)); g.quad([x - 0.6, 0, 0], [x - 0.6, 0, 0.85], [x - 0.6, 0.12, 0.85], [x - 0.6, 0.46, 0], shade(st, 0.88));
+    // Створки лежат наклонно: t идёт от нижнего края к стене, o поднимает накладки над доской.
+    const P = (px: number, t: number, o = 0): [number, number, number] => [x + px, 0.12 + 0.34 * t + o * 0.88, 0.81 - 0.78 * t + o * 0.47];
+    for (const sx of [-1, 1]) { const a = sx < 0 ? -0.58 : 0.012, c = sx < 0 ? -0.012 : 0.58; g.quad(P(a, 0), P(c, 0), P(c, 1), P(a, 1), sx < 0 ? dc : shade(dc, 0.93));
+      for (let i = 1; i < 3; i++) { const px = a + ((c - a) * i) / 3; g.quad(P(px - 0.006, 0, 0.004), P(px + 0.006, 0, 0.004), P(px + 0.006, 1, 0.004), P(px - 0.006, 1, 0.004), shade(dc, 0.7)); }
+      for (const t of [0.2, 0.78]) g.quad(P(a, t - 0.03, 0.007), P(c, t - 0.03, 0.007), P(c, t + 0.03, 0.007), P(a, t + 0.03, 0.007), iron);
+      const hx = sx * 0.1; g.quad(P(hx - 0.035, 0.42, 0.012), P(hx + 0.035, 0.42, 0.012), P(hx + 0.035, 0.56, 0.012), P(hx - 0.035, 0.56, 0.012), 0x8a9098); }
+  } else if (k === 'rail') {
+    for (const pz of [0.05, 0.37, 0.7]) g.box(x - 0.016, pz < 0.4 ? 0.26 : 0.14, pz - 0.016, x + 0.016, 1.1 - pz * 0.12, pz + 0.016, iron, { ao: 0, noBot: true });
+    g.beam([x, 1.1, 0.02], [x, 1.1 - 0.7 * 0.12, 0.75], 0.022, 0x3a3d45); g.beam([x, 0.66, 0.05], [x, 0.66 - 0.7 * 0.12, 0.7], 0.011, iron);
+    for (const pz of [0.21, 0.53]) g.beam([x, 0.66 - pz * 0.12, pz], [x, 1.08 - pz * 0.12, pz], 0.008, iron); g.ball(x, 1.1 - 0.7 * 0.12 - 0.01, 0.77, 0.03, 0.03, 0.03, 0x3a3d45, 6, 4, 0);
+  } else if (k === 'milk') {
+    const cc = pick(rr, [0x2f5f9a, 0xb8473a, 0x8a6a4a, 0x3f7a5a]); g.box(x - 0.15, 0.26, 0.17, x + 0.15, 0.39, 0.39, cc, { ao: 0.1, noBot: true, top: shade(cc, 0.55) });
+    for (const sx of [-1, 1]) for (const pz of [0.23, 0.33]) { g.cyl(x + sx * 0.07, 0.29, pz, 0.034, 0.034, 0.15, 0xf6f4ec, 6, { noCap: true }); g.cyl(x + sx * 0.07, 0.44, pz, 0.034, 0.016, 0.04, 0xe6edf0, 6, { cap: pick(rr, [0xd9a441, 0xb8473a, 0x4f86b0]) }); }
+  } else if (k === 'saucer') {
+    const cc = pick(rr, [0x4f86b0, 0xe9e2d0, 0xc9714d, 0x6a9a6a]); g.cyl(x, 0.26, 0.15, 0.065, 0.095, 0.05, cc, 9, { cap: 0xfaf7ee }); g.cyl(x, 0.26, 0.33, 0.07, 0.08, 0.022, 0xf1ede2, 9, { cap: 0x9a6a45 });
+  }
+}
 
 export function drawBuilding(S: FSet, b: Bld, d: District, r: R, y0: number, bAt: (x: number, z: number) => boolean) {
   const bd = b.def, pal = d.def.pal; const plan: Plan = b.plan ?? facadePlan(b, d, bAt); const style = plan.style, roof = plan.roof;
   const wall = bd.col ?? pal.wall[(r() * pal.wall.length) | 0], roofC = bd.roofCol ?? pal.roof[(r() * pal.roof.length) | 0]; const h = b.h; const g = S.g; const full = bd.hollow === true;
   const dark = ((wall >> 16) & 255) + ((wall >> 8) & 255) + (wall & 255) < 430; const fc = style === 'ware' || style === 'garage' ? shade(pal.trim, 0.9) : r() < 0.72 ? (dark ? 0xf4efe2 : pal.trim) : pick(r, [0x4a525c, 0x6a4a3a, 0x2f5f73, 0x8a4a3a]);
   const base = mix(wall, 0x8a8478, 0.55); const finish = (r() * 4) | 0; const railKind = (r() * 4) | 0; const awnCol = pick(r, AWN); const W = b.x1 - b.x0, Dp = b.z1 - b.z0;
-  g.at(); sync(S); const gn = S.near ?? g;
+  g.at(); sync(S); const gc = S.near ?? g, gn = S.flat ?? gc; // gc отбрасывает тень, gn — плоская мелочь без тени
   if (!full) g.box(b.x0, y0, b.z0, b.x1, h, b.z1, wall, { ao: y0 === 0 ? 0.2 : 0.06, noTop: true, noBot: true });
   // --- крыша ---
   if (roof === 'gable') {
@@ -360,7 +419,7 @@ export function drawBuilding(S: FSet, b: Bld, d: District, r: R, y0: number, bAt
         const ww = code === 7 ? Math.min(bay.w - 0.7, 2.1) : Math.min(1.15, bay.w - 0.9), wh = Math.min(1.35, fh * 0.48), wy = yb + (gr ? 1.0 : fh * 0.34);
         if (far) { winFar(S, r, x, wy, ww, wh, fc); if (code === 2) g.box(x - 0.42, wy - 0.72, 0, x + 0.42, wy - 0.2, 0.36, 0xdfe2e4, { ao: 0.06, noBack: true }); else if (code === 3) { g.box(x - ww / 2 - 0.05, wy - 0.42, 0.02, x + ww / 2 + 0.05, wy - 0.16, 0.3, pick(r, [0x8a6a4a, 0xc9714d, 0xf4f1e8, 0x4f7a5a]), { ao: 0.1, noBack: true, noBot: true, top: pick(r, pal.leaf) }); } else if (code === 5) { const sc = pick(r, [0x4f7a5a, 0x8a4a3a, 0x4f6a8a, 0xf4f1e8]); for (const sd of [-1, 1]) { const a = x + sd * (ww / 2 + 0.1), bb = x + sd * (ww / 2 + 0.1 + ww * 0.42); g.quad([Math.min(a, bb), wy - 0.02, 0.05], [Math.max(a, bb), wy - 0.02, 0.05], [Math.max(a, bb), wy + wh + 0.02, 0.05], [Math.min(a, bb), wy + wh + 0.02, 0.05], sc); } } continue; }
         win(S, r, x, wy, ww, wh, fc); if (look && look.head && yb <= 8.9 && code !== 4) winHead(gn, x, wy, ww, wh, look.head, look.head === 4 ? mix(0xb8664a, wall, 0.25) : hc);
-        if (code === 2 && !gr) { const sx = x + (r() < 0.5 ? -1 : 1) * Math.min(0.2, bay.w / 2 - 0.75); sub(gn, sx, wy - 0.95, 0.03, 0, 0.82, () => { gn.box(-0.5, 0, 0, 0.5, 0.06, 0.5, 0x8a9098, { ao: 0, noBack: true }); for (const s of [-1, 1]) gn.beam([s * 0.42, 0, 0.45], [s * 0.42, -0.35, 0.02], 0.018, 0x8a9098); sub(gn, 0, 0.0, 0.24, 0, 1, () => acunit(gn)); }); gn.cap([sx + 0.4, wy - 0.55, 0.06], [sx + 0.4, wy - 0.1, 0.05], 0.022, 0.022, 0xe9e8e2, 5); }
+        if (code === 2 && !gr) { const sx = x + (r() < 0.5 ? -1 : 1) * Math.min(0.2, bay.w / 2 - 0.75); sub(gc, sx, wy - 0.95, 0.03, 0, 0.82, () => { gc.box(-0.5, 0, 0, 0.5, 0.06, 0.5, 0x8a9098, { ao: 0, noBack: true }); for (const s of [-1, 1]) gc.beam([s * 0.42, 0, 0.45], [s * 0.42, -0.35, 0.02], 0.018, 0x8a9098); sub(gc, 0, 0.0, 0.24, 0, 1, () => acunit(gc)); }); gc.cap([sx + 0.4, wy - 0.55, 0.06], [sx + 0.4, wy - 0.1, 0.05], 0.022, 0.022, 0xe9e8e2, 5); }
         else if (code === 3) { g.box(x - ww / 2 - 0.05, wy - 0.42, 0.02, x + ww / 2 + 0.05, wy - 0.16, 0.3, pick(r, [0x8a6a4a, 0xc9714d, 0xf4f1e8, 0x4f7a5a]), { ao: 0.1, noBack: true }); const n = Math.max(2, Math.round(ww / 0.38)); for (let i = 0; i < n; i++) { const px = x - ww / 2 + 0.15 + (i * (ww - 0.3)) / Math.max(1, n - 1); gn.blob(px, wy - 0.08, 0.17, 0.2, 0.15, 0.14, pick(r, pal.leaf), { seg: 6, rings: 3, seed: px }); gn.ball(px + 0.06, wy + 0.02, 0.2, 0.05, 0.045, 0.05, pick(r, [0xff7a5c, 0xf28ab2, 0xf7c948, 0xffffff, 0xa98be0]), 5, 3, 0); gn.ball(px - 0.08, wy - 0.02, 0.25, 0.045, 0.04, 0.045, pick(r, [0xff7a5c, 0xf28ab2, 0xf7c948, 0xffffff]), 5, 3, 0); } }
         else if (code === 4) awning(g, x - ww / 2 - 0.2, x + ww / 2 + 0.2, wy + wh + 0.4, 0.55, 0.3, awnCol, 0.36);
         else if (code === 5) { const sc = style === 'old' ? shade(roofC, 0.85) : pick(r, [0x4f7a5a, 0x8a4a3a, 0x4f6a8a, 0xf4f1e8]); for (const s of [-1, 1]) { const a = x + s * (ww / 2 + 0.1), bb = x + s * (ww / 2 + 0.1 + ww * 0.42); g.box(Math.min(a, bb), wy - 0.02, 0.02, Math.max(a, bb), wy + wh + 0.02, 0.06, sc, { ao: 0, noBack: true }); for (let k = 1; k < 4; k++) g.quad([Math.min(a, bb) + 0.04, wy + (wh * k) / 4, 0.064], [Math.max(a, bb) - 0.04, wy + (wh * k) / 4, 0.064], [Math.max(a, bb) - 0.04, wy + (wh * k) / 4 + 0.03, 0.064], [Math.min(a, bb) + 0.04, wy + (wh * k) / 4 + 0.03, 0.064], shade(sc, 0.78)); } }
@@ -372,13 +431,15 @@ export function drawBuilding(S: FSet, b: Bld, d: District, r: R, y0: number, bAt
       else if (look.quoin === 2 && nf > 1) for (const bay of fs.bays) { const px = (bay.t - bay.w / 2) * sg; if (Math.abs(px) > hl - 0.5) continue; gn.box(px - 0.11, y0 + fh, 0, px + 0.11, h - 0.5, 0.055, hc, { ao: 0, noBack: true }); gn.box(px - 0.15, h - 0.6, 0, px + 0.15, h - 0.5, 0.085, shade(hc, 0.92), { ao: 0, noBack: true }); }
       if (ground && style !== 'garage' && style !== 'ware') {
         // Подвальные продухи под окнами первого этажа.
-        for (const bay of fs.bays) if (bay.kind === 'win') { const px = bay.t * sg; gn.box(px - 0.3, 0.1, 0, px + 0.3, 0.33, 0.078, 0x33363d, { ao: 0, noBack: true }); for (let k = -2; k <= 2; k++) gn.box(px + k * 0.11 - 0.012, 0.1, 0.078, px + k * 0.11 + 0.012, 0.33, 0.09, 0x8a9098, { ao: 0, noBack: true }); }
+        for (const bay of fs.bays) if (bay.kind === 'win' && !fs.gd?.some((q) => q.k === 'well' && q.t === bay.t)) { const px = bay.t * sg; gn.box(px - 0.3, 0.1, 0, px + 0.3, 0.33, 0.078, 0x33363d, { ao: 0, noBack: true }); for (let k = -2; k <= 2; k++) gn.box(px + k * 0.11 - 0.012, 0.1, 0.078, px + k * 0.11 + 0.012, 0.33, 0.09, 0x8a9098, { ao: 0, noBack: true }); }
         // У двери: почтовый ящик с прорезью и газетой, звонок.
         const db = fs.bays.find((q) => q.kind === 'door'); if (db) { const dx = db.t * sg, mx = dx - 1.02, mc = pick(rng(b.seed * 7 + 5), [0x2f5f9a, 0xb8473a, 0x3f7a5a, 0xe8c15a, 0x4a525c]);
           gn.box(mx - 0.17, 1.02, 0, mx + 0.17, 1.42, 0.13, mc, { ao: 0.05, noBack: true }); gn.box(mx - 0.19, 1.42, 0, mx + 0.19, 1.46, 0.16, shade(mc, 0.8), { ao: 0, noBack: true }); gn.box(mx - 0.11, 1.3, 0.13, mx + 0.11, 1.325, 0.136, 0x22252b, { ao: 0, noBack: true }); gn.box(mx - 0.09, 1.31, 0.1, mx + 0.07, 1.33, 0.2, 0xf4f1e8, { ao: 0, noBack: true });
           gn.box(dx + 0.8, 1.2, 0, dx + 0.9, 1.34, 0.03, 0xdfe4ea, { ao: 0, noBack: true }); gn.ball(dx + 0.85, 1.27, 0.035, 0.022, 0.022, 0.015, 0xb8473a, 6, 3, 0); }
       }
     }
+    // Детали первого этажа из плана дома: у каждого дома свой набор.
+    if (ground && fs.gd) for (const q of fs.gd) groundDet(q.k === 'grille' || q.k === 'board' ? gn : gc, q.k, q.t * sg, q.v ?? 0, Math.min(1.35, fh * 0.48), b.seed * 17 + Math.round(q.t * 10) + fs.side.charCodeAt(0), base, fc);
     // --- мелочи: водосток, плющ, счётчик, вентиляция ---
     if (r() < 0.7 || (look && ground && fs.side === plan.doorSide)) pipe(gn, (r() < 0.5 ? -1 : 1) * (hl - 0.32), h - 0.3, r() < 0.5 ? 0x8a9098 : shade(wall, 0.7));
     if (ground && r() < 0.42 && style !== 'shop') {

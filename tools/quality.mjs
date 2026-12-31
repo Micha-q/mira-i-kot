@@ -15,6 +15,7 @@ const p = await ctx.newPage(); const errs = []; p.on('console', (m) => { if (m.t
 const t0 = Date.now(); await p.goto(`http://localhost:${port}/mira-i-kot/`); await p.waitForFunction(() => window.__mira, null, { timeout: 90000 }); const boot = Date.now() - t0; await p.waitForTimeout(1500);
 await p.getByText('Играть').click(); await p.getByText('Новая игра').first().click(); await p.waitForFunction(() => window.__mira.mode === 'play');
 await p.evaluate(async () => { for (let i = 1; i <= 5; i++) await window.__mira.gfx.prepare?.(i); });
+await p.evaluate(() => window.__mira.skipCs()); await p.waitForTimeout(2500); // полосы сценки успевают уехать, пока игра ещё идёт
 const ver = await p.evaluate(() => { const m = window.__mira, g = m.gfx; m.skipCs(); g.renderer.setAnimationLoop(null); g.setQuality('high'); g.frameOrig = g.frame.bind(g); g.frame = () => {}; return document.querySelector('.ver')?.textContent ?? ''; });
 await p.waitForTimeout(5000); // название главы успевает исчезнуть
 const rows = [];

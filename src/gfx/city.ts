@@ -4,7 +4,7 @@ import { CELL, N, type Bld, type Climb, type District, type Side, type Solid, ty
 import { rng, sideInfo } from '../world/layout';
 import { GB, mix, shade } from './gb';
 import { drawDecor } from './decor';
-import { drawBuilding, type SignQ } from './facade';
+import { drawBuilding, vine, type SignQ } from './facade';
 import { garden, streetSurface } from './garden';
 import { drawGround } from './ground';
 import { drawProp } from './props';
@@ -87,9 +87,7 @@ function drawClimb(g: GB, c: Climb, leaf: number[], r: () => number) {
     g.cyl(c.x + c.nx * 0.13, c.y0, c.z + c.nz * 0.13, 0.085, 0.085, H, 0x7d8a94, 7, { ao: 0.05 });
     for (let y = c.y0 + 0.5; y < c.y1; y += 1.4) g.cyl(c.x + c.nx * 0.13, y, c.z + c.nz * 0.13, 0.12, 0.12, 0.08, 0x5a6570, 7);
   } else if (c.kind === 'ivy') {
-    const n = Math.round(H * 9);
-    for (let i = 0; i < n; i++) { const y = c.y0 + r() * (H + 0.1), t = (r() - 0.5) * (1.0 + 0.5 * Math.sin(y * 1.7)); const sz = 0.13 + r() * 0.1; g.ball(c.x + c.nx * 0.05 + tx * t, y, c.z + c.nz * 0.05 + tz * t, sz, sz * 0.9, sz, shade(leaf[(r() * leaf.length) | 0], 0.78 + r() * 0.3), 5, 3, 0.2); }
-    g.beam([bx, c.y0, bz], [bx + tx * 0.01, c.y1, bz + tz * 0.01], 0.03, 0x5a4a32);
+    g.at(c.x, 0, c.z, Math.atan2(c.nx, c.nz)); vine(g, r, c.y0, c.y1, leaf, c.y0 < 0.3); g.at();
   }
 }
 function drawWire(g: GB, w: Wire) {

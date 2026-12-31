@@ -92,7 +92,7 @@ export function playO9(b: Bot) {
   must(b.walk('cat', 530.5, 235, { tol: 0.3 }), 'по мосту ' + s.cat.y); must(b.walk('cat', 533, 235, { tol: 0.4, time: 5 }), 'в лаз склада'); b.idle(1.5); must(s.cat.y < 0.1, 'Мрак на складе');
   must(b.navTo('cat', 'whdoor', 0.8), 'к засову'); b.act('cat'); must(b.flag('whdoor'), 'дверь склада'); b.stay('cat', false); b.stay('mira', false);
   must(b.navTo('mira', 'wcrate', 1.7), 'к ящику'); b.act('mira'); must(b.flag('wcrate'), 'ящик'); b.idle(11);
-  must(b.nav('cat', 563.9, 241, 0.3), 'к ящику кот'); must(b.hop('cat', 565.2, 241, 1.2), 'на ящик'); must(b.hop('cat',565.94,239.62,2.35),'на высокую тару'); must(b.hop('cat', 566.7, 241, 3.6), 'на полку'); b.act('cat'); must(b.flag('whpower'), 'рубильник');
+  must(b.nav('cat', 563.9, 241, 0.3), 'к ящику кот'); must(b.hop('cat', 565.2, 241, 1.2), 'на ящик'); must(b.hop('cat',565.94,239.62,2.35),'на высокую тару'); must(b.hop('cat', 567.2, 241, 3.6), 'на полку'); b.act('cat'); must(b.flag('whpower'), 'рубильник');
   must(b.navTo('mira', 'beacon', 1.0), 'к маяку'); b.act('mira'); must(s.qs.o9 === -1 && b.flag('open5'), 'О9 пройдено');
 }
 export function playO10(b: Bot) {

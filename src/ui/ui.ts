@@ -1,5 +1,6 @@
 // Весь интерфейс игры: заставка, ячейки, кнопки, карта, наряды, альбом, настройки, «Родителям».
 import './style.css';
+import { fastTap } from './tap';
 import {bend} from '../world/dress';
 import { choices, choice, swatches, type Feature } from '../core/look';
 import type { Sound } from '../core/audio';
@@ -41,6 +42,7 @@ export class UI {
   private bubs: Bub[] = []; private goalKey = '?'; private bannerEl: HTMLElement | null = null; private goalT = 0; private actKind = '?'; private swapWho = ''; private callMode = ''; private hintEl: HTMLDivElement | null = null; private hintT = 0; private mapBase: HTMLCanvasElement | null = null; private pr = { x: 0, y: 0, on: false, behind: false }; private time = 0; private loadingEl: HTMLDivElement;
 
   constructor(private root: HTMLElement, private sim: Sim, private gfx: Gfx, private snd: Sound, private ctl: Controls, private st: Settings, private act: Actions, touch: HTMLElement) {
+    fastTap();
     this.world = el('div', 'world'); this.pin = el('div', 'pin'); this.pinI = el('span'); this.pinA = el('i'); this.pin.append(this.pinA, this.pinI); this.pin.style.display = 'none'; this.world.append(this.pin);
     const hud = (this.hud = el('div', 'hud off'));
     this.gi = el('div', 'gi'); this.gt = el('div', 'gt'); this.goal = el('button', 'goal min', this.gi, this.gt); this.goal.setAttribute('aria-label', 'Карта и задания'); this.goal.onclick = () => { this.click(); this.openMap(false); };
@@ -126,10 +128,14 @@ export class UI {
     this.mount('ask', el('div', 'panel narrow', el('div', 'pb', el('div', 'ask', text), el('div', 'grid2', this.btn('Нет', back, 'alt'), this.btn(yes, fn, red ? 'red' : '')))));
     (this.host.querySelector('.pb') as HTMLElement).style.paddingTop = '22px';
   }
+  // Вход для взрослых: кнопку нужно удержать. Короткое нажатие показывает подсказку прямо на кнопке.
   private holdBtn(label: string, fn: () => void) {
-    const fill = el('span', 'fill'), b = el('button', 'btn alt small', fill, el('span', '', label)); let t = 0, raf = 0; (b.lastChild as HTMLElement).style.position = 'relative';
-    const stop = () => { cancelAnimationFrame(raf); fill.style.width = '0'; t = 0; }; const tick = () => { const k = (performance.now() - t) / 3000; fill.style.width = Math.min(100, k * 100) + '%'; if (k >= 1) { stop(); this.click(); fn(); } else raf = requestAnimationFrame(tick); };
-    b.addEventListener('pointerdown', (e) => { e.preventDefault(); this.snd.unlock(); t = performance.now(); raf = requestAnimationFrame(tick); }); b.addEventListener('pointerup', stop); b.addEventListener('pointercancel', stop); b.addEventListener('pointerleave', stop); b.title = 'Держите три секунды'; return b;
+    const HOLD = 1500, tip = 'Держите 2 секунды';
+    const fill = el('span', 'fill'), text = el('span', '', label), b = el('button', 'btn alt small hold', fill, text); let t = 0, raf = 0, back = 0; text.style.position = 'relative'; b.dataset.hold = '1';
+    const stop = (hint: boolean) => { if (!t) return; cancelAnimationFrame(raf); fill.style.width = '0'; t = 0; if (hint) { text.textContent = tip; b.classList.add('tip'); clearTimeout(back); back = window.setTimeout(() => { text.textContent = label; b.classList.remove('tip'); }, 2600); } };
+    const tick = () => { const k = (performance.now() - t) / HOLD; fill.style.width = Math.min(100, k * 100) + '%'; if (k >= 1) { stop(false); clearTimeout(back); this.click(); fn(); } else raf = requestAnimationFrame(tick); };
+    b.addEventListener('pointerdown', (e) => { e.preventDefault(); this.snd.unlock(); try { b.setPointerCapture(e.pointerId); } catch { /* не страшно */ } t = performance.now(); text.textContent = tip; raf = requestAnimationFrame(tick); });
+    b.addEventListener('pointerup', () => stop(true)); b.addEventListener('pointercancel', () => stop(true)); b.setAttribute('aria-label', label + '. ' + tip); return b;
   }
 
   showTitle() {

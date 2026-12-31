@@ -15,7 +15,7 @@ function watch(page: Page) {
 }
 async function boot(page: Page) { await page.goto('./'); await page.waitForFunction(() => (window as any).__mira, null, { timeout: 90_000 }); await expect(page.getByText('Играть')).toBeVisible({ timeout: 30_000 }); }
 async function newGame(page: Page, slot = 0) {
-  await page.getByText('Играть').click(); await expect(page.getByText('Выбери ячейку')).toBeVisible();
+  await page.getByText('Играть').click(); await expect(page.getByText('Выбери ячейку')).toBeVisible({ timeout: 30_000 }); // стенд без видеокарты рисует медленно
   await page.getByText('Новая игра').nth(slot).click(); await page.waitForFunction(() => (window as any).__mira.mode === 'play');
   await page.waitForFunction(() => (window as any).__mira.cs !== '', null, { timeout: 60_000 }); // вступительная сценка началась
   await expect(async () => { await page.evaluate(() => (window as any).__mira.skipCs()); await expect(page.locator('.b-pause')).toBeVisible({ timeout: 1500 }); }).toPass({ timeout: 60_000 });
@@ -50,12 +50,59 @@ test('игровой экран: не больше шести кнопок, ра
   await page.getByText('Альбом').click(); await expect(page.getByText(/Альбом/).first()).toBeVisible(); await shot(page, '06-album'); await page.locator('.x').click();
   await page.getByText('Настройки').click(); await expect(page.getByText('Музыка')).toBeVisible(); await shot(page, '07-settings'); await page.locator('.x').click();
   // «Родителям» открывается только долгим нажатием
-  const par = page.getByText('Родителям'); await par.click(); await expect(page.getByText('Сохранить в файл')).toHaveCount(0);
+  // короткое нажатие не открывает раздел, но объясняет, что делать
+  const par = page.locator('.panel .hold'); await expect(par).toHaveText('Родителям'); await par.click(); await expect(page.getByText('Сохранить в файл')).toHaveCount(0);
+  await expect(par).toHaveText('Держите 2 секунды'); await expect(par).toHaveText('Родителям', { timeout: 6000 });
   const bb = (await par.boundingBox())!; await page.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2); await page.mouse.down(); await expect(page.getByText('Сохранить в файл')).toBeVisible({ timeout: 15_000 }); await page.mouse.up(); await shot(page, '08-parents');
   expect(await steady(page), 'экран не съехал').toEqual([0, 0, 0, 0, 0, 0, 0, 0]);
   expect(w.errors).toEqual([]); expect(w.foreign).toEqual([]);
 });
 
+test('кнопки меню срабатывают с первого касания, даже если палец чуть сдвинулся @ui', async ({ page }) => {
+  const w = watch(page); await boot(page);
+  // Safari не присылает click, когда палец во время касания сдвинулся: повторяем именно этот случай.
+  const touch = (sel: string, dx: number, dy: number) => page.evaluate(([sel, dx, dy]) => {
+    const b = [...document.querySelectorAll('button')].find((e) => e.textContent!.trim() === sel)!, r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+    const o = { pointerId: 7, pointerType: 'touch', isPrimary: true, bubbles: true, cancelable: true, composed: true };
+    b.dispatchEvent(new PointerEvent('pointerdown', { ...o, clientX: x, clientY: y })); b.dispatchEvent(new PointerEvent('pointermove', { ...o, clientX: x + (dx as number) / 2, clientY: y + (dy as number) / 2 }));
+    b.dispatchEvent(new PointerEvent('pointerup', { ...o, clientX: x + (dx as number), clientY: y + (dy as number) }));
+  }, [sel, dx, dy] as const);
+  await touch('Играть', 80, 0); await page.waitForTimeout(300); await expect(page.getByText('Выбери ячейку'), 'палец уехал далеко: это не нажатие').toHaveCount(0);
+  await touch('Играть', 9, 7); await expect(page.getByText('Выбери ячейку')).toBeVisible();
+  await page.locator('.x').click(); await expect(page.getByText('Выбери ячейку')).toHaveCount(0);
+  // настоящее касание даёт ровно одно срабатывание, а не два
+  await page.evaluate(() => { (window as any).__n = 0; [...document.querySelectorAll('button')].find((e) => e.textContent!.trim() === 'Настройки')!.addEventListener('click', () => (window as any).__n++); });
+  const sb = (await page.getByRole('button', { name: 'Настройки' }).boundingBox())!; await page.touchscreen.tap(sb.x + sb.width / 2, sb.y + sb.height / 2);
+  await expect(page.getByText('Музыка')).toBeVisible(); await page.waitForTimeout(700); expect(await page.evaluate(() => (window as any).__n)).toBe(1);
+  await page.locator('.x').click();
+  // «Родителям» с заставки: подсказка при коротком касании, раздел после удержания
+  const par = page.locator('.title .hold'); const pb = (await par.boundingBox())!; await page.touchscreen.tap(pb.x + pb.width / 2, pb.y + pb.height / 2);
+  await expect(par).toHaveText('Держите 2 секунды'); await expect(page.getByRole('heading', { name: 'Родителям' })).toHaveCount(0);
+  await page.evaluate(() => { const b = document.querySelector('.title .hold')!, r = b.getBoundingClientRect(); b.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 9, pointerType: 'touch', isPrimary: true, bubbles: true, cancelable: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 })); });
+  await expect(page.getByRole('heading', { name: 'Родителям' })).toBeVisible({ timeout: 15_000 });
+  expect(w.errors).toEqual([]); expect(w.foreign).toEqual([]);
+});
+
+test('потеря видеокарты: игра сохраняется, сама перезапускается в бережном режиме и не теряет прогресс', async ({ page }) => {
+  await boot(page); await newGame(page);
+  await page.evaluate(() => { const m = (window as any).__mira; m.skipCs(); m.sim.set('guard.test'); });
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('mira.guard') || '{}').alive)).toBe(true);
+  await Promise.all([page.waitForEvent('load', { timeout: 60_000 }), page.evaluate(() => { const g = (window as any).__mira.gfx.renderer.getContext(); g.getExtension('WEBGL_lose_context').loseContext(); })]);
+  await page.waitForFunction(() => (window as any).__mira, null, { timeout: 90_000 }); await expect(page.getByText('Играть')).toBeVisible({ timeout: 30_000 });
+  const g = await page.evaluate(() => JSON.parse(localStorage.getItem('mira.guard') || '{}')); expect(g.gpu).toBe(true); expect(g.loss).toBe(1);
+  expect(await page.evaluate(() => (window as any).__mira.gfx.renderer.getContextAttributes().antialias)).toBe(false);
+  await page.getByText('Играть').click(); await page.getByText('Продолжить').first().click(); await page.waitForFunction(() => (window as any).__mira.mode === 'play', null, { timeout: 60_000 });
+  expect(await page.evaluate(() => !!(window as any).__mira.sim.flags['guard.test'])).toBe(true);
+});
+test('текстуры: видеокарта получает сжатые, а без их поддержки игра сама берёт обычные', async ({ page, browser }) => {
+  const w = watch(page); await boot(page);
+  const a = await page.evaluate(() => { const m = (window as any).__mira; let packed = 0, all = 0; const seen = new Set<string>(); m.gfx.scene.traverse((o: any) => { for (const mt of Array.isArray(o.material) ? o.material : o.material ? [o.material] : []) { const t = mt.map; if (t && !seen.has(t.uuid)) { seen.add(t.uuid); all++; if (t.isCompressedTexture) packed++; } } }); return { plain: m.plainTex, packed, all }; });
+  expect(a.plain).toBe(false); expect(a.packed).toBeGreaterThan(40); expect(w.errors).toEqual([]);
+  const ctx = await browser.newContext({ ...test.info().project.use, baseURL: test.info().project.use.baseURL }); const p2 = await ctx.newPage(); const w2 = watch(p2);
+  await p2.addInitScript(() => { const g = WebGL2RenderingContext.prototype.getExtension; WebGL2RenderingContext.prototype.getExtension = function (this: WebGL2RenderingContext, n: string) { return /astc/i.test(n) ? null : (g as any).call(this, n); } as any; });
+  await boot(p2); const b = await p2.evaluate(() => { const m = (window as any).__mira; let packed = 0; m.gfx.scene.traverse((o: any) => { for (const mt of Array.isArray(o.material) ? o.material : o.material ? [o.material] : []) if (mt.map?.isCompressedTexture) packed++; }); return { plain: m.plainTex, packed }; });
+  expect(b.plain).toBe(true); expect(b.packed).toBe(0); expect(w2.errors).toEqual([]); await ctx.close();
+});
 test('примерка: все группы внешности, поворот, сохранение и повторный вход',async({page})=>{
   const w=watch(page);await boot(page);await newGame(page);
   expect(await page.evaluate(()=>{
@@ -141,7 +188,7 @@ test('весь сюжет проходится в браузере; сохран
     const key=(await caches.keys()).find(k=>k.startsWith('mira-shell-'));
     if(!key)return false;
     const cache=await caches.open(key);
-    return (await Promise.all(['./','chars/cat.glb','chars/mira.glb','kit.glb','meadow.webp'].map(file=>cache.match(file)))).every(Boolean);
+    return (await Promise.all(['./','chars/cat.glb','chars/mira.glb','kit.glb','meadow.atx'].map(file=>cache.match(file)))).every(Boolean);
   }),{timeout:60_000}).toBe(true);
   await context.setOffline(true); await page.reload(); await page.waitForFunction(() => (window as any).__mira, null, { timeout: 90_000 });
   await page.getByText('Играть').click(); await expect(page.getByText('Продолжить').first()).toBeVisible({ timeout: 30_000 }); await shot(page, '12-offline');

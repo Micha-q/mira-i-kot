@@ -15,7 +15,7 @@ const profiles: Record<string,number[]> = {
 };
 
 export function addShape(out:Solid[],kind:string,x:number,y:number,z:number,yaw:number,
-    size:Size,model='sedan',when?:string){
+    size:Size,model='sedan',when?:string,v=0){
   const [w,h,l,surf='wood']=size, sin=Math.sin(yaw), cos=Math.cos(yaw);
   const cross=Math.abs(sin)>.707;
   const part=(dx:number,dz:number,base:number,sx:number,sy:number,sz:number,mat=surf)=>{
@@ -29,6 +29,12 @@ export function addShape(out:Solid[],kind:string,x:number,y:number,z:number,yaw:
       part(0,l*((i+j)/20-.5),0,w*(a[i]>.91?.9:.98),h*a[i],l*(j-i)/10);
       i=j;
     }
+    return;
+  }
+  if(kind==='crates'){
+    // Штабель из одного–трёх ящиков, как его рисует src/gfx/decor.ts.
+    const n=1+(v%3),unit=v%2?.8:.7; let top=0;
+    for(let i=0;i<n;i++){const k=i?.82:1;part(0,0,top,w*k,unit*k,l*k);top+=unit*k;if(top>1.5)break;}
     return;
   }
   if(kind==='bench'){
@@ -50,13 +56,29 @@ export function addShape(out:Solid[],kind:string,x:number,y:number,z:number,yaw:
     return;
   }
   if(kind==='swing'){
-    for(const a of [-1,1])part(a*(w/2-.1),0,0,.16,1.85,.25);
-    part(0,0,1.79,w,.15,.18);part(0,0,.42,1.1,.09,.42);return;
+    // Сняты с модели набора: перекладина, две наклонные опоры слева, сиденья, башенка с бортами и горка.
+    part(-.2,0,1.76,2.8,.18,.2);
+    for(const [z0,z1,y0,y1] of [[-1.1,-.7,0,.7],[-.75,-.35,.6,1.3],[-.4,0,1.2,1.9],[.5,.8,0,.7],[.25,.55,.6,1.3],[0,.3,1.2,1.9]])part(-1.3,(z0+z1)/2,y0,.2,y1-y0,z1-z0);
+    part(-.5,.09,.42,1.2,.09,.34);
+    part(.7,-.2,0,1,1,1.6);
+    for(const a of [.3,1.1])part(a,-.2,1,.2,.78,1.6);
+    [.9,.78,.62,.42,.25,.12].forEach((top,i)=>part(.7,.7+i*.2,0,.6,top,.2));
+    return;
+  }
+  if(kind==='sandbox'){
+    // Песок ниже бортов: борт шириной 0,7 м, на углу ведёрко.
+    part(0,0,0,w,.4,l);
+    for(const a of [-1,1]){part(a*1.35,0,.4,.7,.28,l);part(0,a*1.35,.4,2,.28,.7);}
+    part(-1.33,.86,.68,.5,.3,.46);
+    return;
   }
   if(kind==='carousel'){
-    part(0,0,0,w,.17,l);part(0,0,.17,.2,.69,.2);
+    // Круг, столбик, крестовина и ограждение по окружности.
+    part(0,0,0,w,.17,l);part(0,0,.17,.24,.69,.24);
+    part(0,0,.62,2.3,.18,.12);part(0,0,.62,.12,.18,2.3);
     for(const a of [-1,1]){
-      part(a*.84,0,.17,.09,.61,.94);part(0,a*.84,.17,.94,.61,.09);
+      part(a*1.1,0,.17,.12,.63,.9);part(0,a*1.1,.17,.9,.63,.12);
+      for(const c of [-1,1])part(a*.8,c*.8,.17,.34,.63,.34);
     }
     return;
   }

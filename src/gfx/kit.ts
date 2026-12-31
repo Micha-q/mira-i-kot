@@ -3,7 +3,7 @@
 // Видимые копии одной детали собираются в один буфер на район.
 import { see } from './see';
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { loadGlb } from './ktx';
 import { distantTree, hasGarden, loadGarden } from './garden';
 
 export interface KitPart { geo: THREE.BufferGeometry; mat: THREE.MeshLambertMaterial }
@@ -52,7 +52,7 @@ let GRAIN: THREE.Texture | null = null;
 export async function loadKit(base: string): Promise<void> {
   if (KIT.size) return;
   const plants=loadGarden(base).catch(()=>{ /* сохраняем полноценные модели при ошибке */ });
-  const gl = await new GLTFLoader().loadAsync(base + 'kit.glb'); const mats = new Map<THREE.Material, THREE.MeshLambertMaterial>(); const lods = new Map<string, KitPart[]>();
+  const gl = await loadGlb(base, 'kit.glb'); const mats = new Map<THREE.Material, THREE.MeshLambertMaterial>(); const lods = new Map<string, KitPart[]>();
   for (const o of gl.scene.children) {
     const parts: KitPart[] = []; const box = new THREE.Box3();
     o.updateMatrixWorld(true);

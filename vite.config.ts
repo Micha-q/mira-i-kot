@@ -21,7 +21,7 @@ function swPlugin(): Plugin {
     apply: 'build',
     closeBundle() {
       const dist = join(process.cwd(), 'dist');
-      const files = walk(dist).map((f) => relative(dist, f).replace(/\\/g, '/')).filter((f) => f !== 'sw.js' && !f.endsWith('.map'));
+      const files = walk(dist).map((f) => relative(dist, f).replace(/\\/g, '/')).filter((f) => f !== 'sw.js' && !f.endsWith('.map') && !f.startsWith('plain/'));
       const hash = createHash('sha256');
       for (const f of files.sort()) hash.update(f).update(readFileSync(join(dist, f)));
       const version = hash.digest('hex').slice(0, 12);

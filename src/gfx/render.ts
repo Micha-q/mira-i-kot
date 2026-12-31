@@ -1,4 +1,5 @@
 // Картинка игры: свет, небо, вода, время суток, камера, качество.
+import { createRenderer } from './ktx';
 import { see, installSee, aimSee } from './see';
 import * as THREE from 'three';
 import type { V3 } from '../world/defs';
@@ -24,6 +25,8 @@ const TOD: Record<string, TodDef> = {
   evening: { top: 0x10163a, hor: 0x3a4080, sun: 0x8fa8ff, si: 1.25, dir: [0.4, 0.7, -0.4], hs: 0x7888d8, hg: 0x3a3a60, hi: 1.55, fog: 0x283060, fn: 45, ff: 240, win: 1.5, lamp: 1, stars: 1, cloud: 0x4a5088, water: 0x2a3a78 },
   festival: { top: 0x161a48, hor: 0x6a4a98, sun: 0xa8b0ff, si: 1.3, dir: [0.4, 0.7, -0.4], hs: 0x9088e0, hg: 0x5a4a68, hi: 1.65, fog: 0x3a3070, fn: 50, ff: 260, win: 1.8, lamp: 1.2, stars: 1, cloud: 0x5a5098, water: 0x3a3a88 },
 };
+/** Предел числа точек кадра. С четырьмя образцами сглаживания 2,3 млн точек занимают около 85 МБ видеопамяти. */
+const PIXELS = 2.3e6, PIXELS_LITE = 1.5e6;
 const LEVELS = [{ pr: 2, sh: 1536 }, { pr: 1.5, sh: 1280 }, { pr: 1.5, sh: 1024 }, { pr: 1.25, sh: 768 }, { pr: 1, sh: 0 }];
 const CAM_CAT = 2.22, CAM_MIRA = 3.95;
 /** Расстояние камеры в помещении: ближе к героям, чем на улице. */
@@ -65,9 +68,9 @@ export class Gfx {
   private ct = new THREE.Vector3(); private dist = 6; private swapT = 0; private level = 0; private mode: Quality = 'auto'; private ft = 16; private slowT = 0; private fastT = 0; private lastChange = 0; private w = 1; private h = 1; private rimU = { value: new THREE.Color(0x6a78c8) };
   private v = new THREE.Vector3(); private cp = new THREE.Vector3(); private wasIn = false; time = 0; lessMotion = false; drawCalls = 0; tris = 0;
 
-  constructor(public canvas: HTMLCanvasElement, private sim: Sim) {
+  constructor(public canvas: HTMLCanvasElement, private sim: Sim, private lite = false, renderer?: THREE.WebGLRenderer) {
     installSee();
-    const r = (this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', alpha: false, stencil: false }));
+    const r = (this.renderer = renderer ?? createRenderer(canvas, lite));
     r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.localClippingEnabled = true; r.outputColorSpace = THREE.SRGBColorSpace; r.info.autoReset = true;
     const glowTex = glowTexture();
     const opaque = new THREE.MeshLambertMaterial({ vertexColors: true }); const lit = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0xffc468, emissiveIntensity: 0 });
@@ -173,10 +176,12 @@ export class Gfx {
     const fest = this.todName === 'festival' || this.lightsOn; for (const g of this.garland) { g.visible = fest; if (fest) (g.material as THREE.PointsMaterial).opacity = 0.75 + Math.sin(this.time * 3) * 0.2; }
     this.rimU.value.copy(c.hs).multiplyScalar(0.55 + c.stars * 0.5);
   }
-  setQuality(m: Quality) { this.mode = m; this.level = m === 'low' ? 3 : 0; this.applyLevel(); }
+  setQuality(m: Quality) { this.mode = m; this.level = m === 'low' ? 3 : this.floor; this.applyLevel(); }
+  /** Лучший разрешённый уровень: в бережном режиме картинка не поднимается выше третьего. */
+  private get floor() { return this.lite ? 2 : 0; }
   private applyLevel() {
     this.cullT=0;
-    const L = LEVELS[this.level]; const dpr = Math.min(window.devicePixelRatio || 1, L.pr, Math.sqrt(2.8e6 / Math.max(1, this.w * this.h)));
+    const L = LEVELS[this.level]; const dpr = Math.min(window.devicePixelRatio || 1, L.pr, Math.sqrt((this.lite ? PIXELS_LITE : PIXELS) / Math.max(1, this.w * this.h)));
     this.renderer.setPixelRatio(Math.max(0.75, dpr)); this.renderer.setSize(this.w, this.h, false);
     const sh = this.sun.shadow; this.sun.castShadow = L.sh > 0; if (L.sh && sh.mapSize.x !== L.sh) { sh.mapSize.set(L.sh, L.sh); sh.map?.dispose(); sh.map = null as any; }
   }
@@ -185,7 +190,7 @@ export class Gfx {
     this.ft += (dtReal * 1000 - this.ft) * 0.05; if (this.mode !== 'auto') return; this.lastChange += dtReal;
     if (this.ft > 24) { this.slowT += dtReal; this.fastT = 0; } else if (this.ft < 13) { this.fastT += dtReal; this.slowT = 0; } else { this.slowT = Math.max(0, this.slowT - dtReal); this.fastT = 0; }
     if (this.slowT > 2.5 && this.level < LEVELS.length - 1 && this.lastChange > 3) { this.level++; this.applyLevel(); this.slowT = 0; this.lastChange = 0; }
-    else if (this.fastT > 12 && this.level > 0 && this.lastChange > 30) { this.level--; this.applyLevel(); this.fastT = 0; this.lastChange = 0; }
+    else if (this.fastT > 12 && this.level > this.floor && this.lastChange > 30) { this.level--; this.applyLevel(); this.fastT = 0; this.lastChange = 0; }
   }
   get qualityLevel() { return this.level; }
   get qualityMode() { return this.mode; }

@@ -4,7 +4,7 @@
 import { IDLE_DUR, IdleBrain, SEATED, floorPose, standAdd, type IdleKind, type PoseMap } from './catidle';
 import { see } from './see';
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { loadGlb, loadTex } from './ktx';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { GB } from './gb';
 import { drawHat, drawNeck, type ActorMats, type Pose, type Rig, type Wear } from './actors';
@@ -19,6 +19,8 @@ export const hasChar = (k: string) => !!LIB.humans[k];
 export const hasCat = () => !!LIB.cat;
 
 const ease = (cur: number, tgt: number, k: number) => cur + (tgt - cur) * k;
+/** Плавное догоняние без рывка в начале и в конце: v хранит скорость между кадрами. */
+const damp = (cur: number, tgt: number, v: { v: number }, time: number, dt: number) => { if (dt <= 0) return cur; const o = 2 / time, x = o * dt, e = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x), c = cur - tgt, t = (v.v + o * c) * dt; v.v = (v.v - o * t) * e; return tgt + (c + t) * e; };
 const sstep = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const E = new THREE.Euler(), Q = new THREE.Quaternion();
 const qe = (x: number, y: number, z: number) => Q.setFromEuler(E.set(x, y, z, 'XYZ'));
@@ -34,7 +36,7 @@ function headBox(scene: THREE.Object3D, bone: string) {
 
 /** Загрузка всех моделей персонажей. Если файла нет, персонаж рисуется прежним способом. */
 export async function loadChars(base: string): Promise<void> {
-  const L = new GLTFLoader(); const get = async (f: string) => { try { return await L.loadAsync(`${base}chars/${f}`); } catch { return null; } };
+  const get = async (f: string) => { try { return await loadGlb(base, `chars/${f}`); } catch { return null; } };
   const [anims, cat, ...hs] = await Promise.all([get('human_anims.glb'), get('cat.glb'), ...HUMANS.map((h) => get(`${h}.glb`))]);
   if (anims) {
     const srcHip = anims.scene.getObjectByName('Hips')!.position.y;
@@ -48,8 +50,8 @@ export async function loadChars(base: string): Promise<void> {
   }
   if (cat) {
     prepareCat(cat.scene);
-    const bb = new THREE.Box3().setFromObject(cat.scene); const coats: Record<string, THREE.Texture> = {}; const TL = new THREE.TextureLoader();
-    await Promise.all(['ginger', 'grey', 'white'].map(async (c) => { try { const t = await TL.loadAsync(`${base}chars/cat_${c}.jpg`); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; coats[c] = t; } catch { /* останется основная масть */ } }));
+    const bb = new THREE.Box3().setFromObject(cat.scene); const coats: Record<string, THREE.Texture> = {};
+    await Promise.all(['ginger', 'grey', 'white'].map(async (c) => { try { coats[c] = await loadTex(base, `chars/cat_${c}`, 'jpg', false); } catch { /* останется основная масть */ } }));
     cat.scene.traverse((o) => { const m = o as THREE.SkinnedMesh; if (m.isSkinnedMesh) { m.frustumCulled = false; m.castShadow = true; } });
     LIB.cat = { scene: cat.scene, clips: cat.animations, H: bb.max.y, len: bb.max.z - bb.min.z, coats };
   }
@@ -132,7 +134,7 @@ export class SkinCat implements Rig {
   root = new THREE.Group(); height: number;
   private model: THREE.Object3D; private B: Record<string, THREE.Bone>; private mixer: THREE.AnimationMixer; private act: Record<string, THREE.AnimationAction> = {};
   private hatG = new THREE.Group(); private neckG = new THREE.Group(); private wt: Record<string, number> = { Idle: 1, LookAround: 0, Eat: 0, Call: 0, Walk: 0, Trot: 0, Run: 0, Attack: 0, Jump: 0 };
-  private wP = 0; private st = ''; private brain = new IdleBrain(); private fk: IdleKind = 'sit'; private fkT = 0; private sm: PoseMap = {}; private smSt = ''; private smH = new THREE.Vector3(); private add: PoseMap = {}; private lookY = 0; private ph = Math.random() * 6; private hip0: THREE.Vector3; private sc: number;
+  private wP = 0; private st = ''; private brain = new IdleBrain(); private fk: IdleKind = 'sit'; private fkT = 0; private sm: PoseMap = {}; private smV: Record<string, { v: number }[]> = {}; private smHv = [{ v: 0 }, { v: 0 }, { v: 0 }]; private smBase = ''; private smSlow = 0; private wPv = { v: 0 }; private smSt = ''; private smH = new THREE.Vector3(); private add: PoseMap = {}; private lookY = 0; private ph = Math.random() * 6; private hip0: THREE.Vector3; private sc: number;
   private eyelids?:number[];private blink=2.8;
   private motion: CatMotion; private airT=0; private stride=0; private long=1.55;
   private rest: {joint:THREE.Bone;rot:THREE.Quaternion;pos:THREE.Vector3}[]=[];
@@ -180,7 +182,9 @@ export class SkinCat implements Rig {
     const run = sstep(2.05, 2.86, v), trot = sstep(.69, 1.1, v) * (1 - run), walk = 1 - run - trot, atk = p.act > 0 ? 1 : 0;
     const T: Record<string, number> = { Idle: !mv && !air && !clip ? 1 : 0, LookAround: clip === 'LookAround' ? 1 : 0, Eat: clip === 'Eat' ? 1 : 0, Call: clip === 'Call' ? 1 : 0, Walk: mv ? walk : 0, Trot: mv ? trot : 0, Run: mv ? run : 0, Jump: air ? 1 : 0, Attack: 0 };
     if (atk && !air) { for (const n in T) T[n] *= 0.15; T.Attack = 1; }
-    for (const n in w) { w[n] = ease(w[n], T[n], n === 'Jump' || n === 'Attack' ? Math.min(1, dt * 16) : k); A[n]?.setEffectiveWeight(w[n]); }
+    // В покое готовые движения перетекают друг в друга за секунду, при старте и в прыжке отвечают сразу.
+    const kc = calm && !mv && !air ? Math.min(1, dt * 3.2) : k;
+    for (const n in w) { w[n] = ease(w[n], T[n], n === 'Jump' || n === 'Attack' ? Math.min(1, dt * 16) : n === 'Walk' || n === 'Trot' || n === 'Run' ? k : kc); A[n]?.setEffectiveWeight(w[n]); }
     // Дистанция шага из траектории пальцев (в локальных метрах за цикл).
     const metres=this.long*(.187*walk+.338*trot+.585*run);
     if(mv)this.stride=(this.stride+dt*Math.min(5.1,v/metres))%1;
@@ -201,17 +205,23 @@ export class SkinCat implements Rig {
     else for(const {joint,rot,pos} of this.rest){rot.copy(joint.quaternion);pos.copy(joint.position);}
     // --- позы: сидит, спит, лезет ---
     if (st) { this.st = st; this.ph += dt * (st === 'climb' ? 9 : 0); }
-    this.wP = ease(this.wP, st ? 1 : 0, Math.min(1, dt * (st ? 10 : 7))); const wp = this.wP;
+    // Кот садится и встаёт около секунды; если игрок повёл его или он лезет, поза уходит быстро.
+    const quick = mv || air || st === 'climb' || this.st === 'climb' || p.prep! > 0 || p.act > 0;
+    this.wP = Math.min(1, Math.max(0, damp(this.wP, st ? 1 : 0, this.wPv, quick ? 0.09 : 0.42, dt || 1e3))); if (dt <= 0) this.wP = st ? 1 : 0; const wp = this.wP;
     if (wp > 0.002) { const P = this.pose; for (const n in P) delete P[n]; const h = this.hip0; let hy = h.y, hz = h.z, hx = 0;
       if (this.st !== 'climb') { const f = floorPose(P, this.st === 'sleep' ? 'nap' : this.fk, p.time, this.fkT, h.z); hx = f[0]; hy = f[1]; hz = f[2]; }
       else { const q = Math.sin(this.ph), c = Math.cos(this.ph); hy = 0.2; hz = h.z - 0.1; P.Hips = [-1.42, 0, 0]; P.Spine = [0.05, 0, q * 0.06]; P.Chest = [0.05, 0, 0]; P.Neck = [0.35, 0, 0]; P.Head = [0.5, 0, 0];
         P.FrontLeftUpperLeg = [-0.9 + q * 0.5, 0, 0]; P.FrontRightUpperLeg = [-0.9 - q * 0.5, 0, 0]; P.FrontLeftLowerLeg = [0.5 - q * 0.3, 0, 0]; P.FrontRightLowerLeg = [0.5 + q * 0.3, 0, 0];
         P.HindLeftUpperLeg = [-0.5 - c * 0.5, 0, 0]; P.HindRightUpperLeg = [-0.5 + c * 0.5, 0, 0]; P.HindLeftLowerLeg = [1.2 + c * 0.4, 0, 0]; P.HindRightLowerLeg = [1.2 - c * 0.4, 0, 0]; P.Tail1 = [0.9, 0, q * 0.3]; P.Tail2 = [0.2, 0, 0]; }
       // Позы перетекают одна в другую: сел, лёг буханкой, свернулся.
-      const S = this.sm, ks = dt > 0 && this.smSt === this.st ? 1 - Math.exp(-dt * 7) : 1; this.smSt = this.st;
-      for (const n in S) if (!P[n]) delete S[n];
-      for (const n in P) { const t = P[n], c = S[n]; if (!c) S[n] = [t[0], t[1], t[2]]; else { c[0] += (t[0] - c[0]) * ks; c[1] += (t[1] - c[1]) * ks; c[2] += (t[2] - c[2]) * ks; t[0] = c[0]; t[1] = c[1]; t[2] = c[2]; } }
-      this.smH.x += (hx - this.smH.x) * ks; this.smH.y += (hy - this.smH.y) * ks; this.smH.z += (hz - this.smH.z) * ks; hx = this.smH.x; hy = this.smH.y; hz = this.smH.z;
+      // Смена позы (сел, лёг, свернулся) растягивается на секунду с лишним, мелкие движения внутри позы проходят почти без задержки.
+      const base = this.st === 'climb' ? 'climb' : this.st === 'sleep' || this.fk === 'nap' ? 'nap' : this.fk === 'loaf' ? 'loaf' : 'sit';
+      const S = this.sm, V = this.smV, snap = !(dt > 0) || this.smSt !== this.st || wp < 0.02; this.smSt = this.st;
+      if (base !== this.smBase) { if (this.smBase && !snap && base !== 'climb' && this.smBase !== 'climb') this.smSlow = 1; this.smBase = base; } this.smSlow = Math.max(0, this.smSlow - dt / 1.8);
+      const tm = 0.12 + 0.42 * sstep(0, 1, this.smSlow);
+      for (const n in S) if (!P[n]) { delete S[n]; delete V[n]; }
+      for (const n in P) { const t = P[n], c = S[n]; if (!c || snap) { S[n] = [t[0], t[1], t[2]]; V[n] = [{ v: 0 }, { v: 0 }, { v: 0 }]; } else { const v = V[n]; for (let i = 0; i < 3; i++) { c[i] = damp(c[i], t[i], v[i], tm, dt); t[i] = c[i]; } } }
+      if (snap) { this.smH.set(hx, hy, hz); for (const v of this.smHv) v.v = 0; } else { this.smH.x = damp(this.smH.x, hx, this.smHv[0], tm, dt); this.smH.y = damp(this.smH.y, hy, this.smHv[1], tm, dt); this.smH.z = damp(this.smH.z, hz, this.smHv[2], tm, dt); } hx = this.smH.x; hy = this.smH.y; hz = this.smH.z;
       for (const n in P) { const b = B[n]; if (b) b.quaternion.slerp(qe(P[n][0], P[n][1], P[n][2]), wp); }
       this.hipT.set(hx, hy, hz); B.Hips.position.lerp(this.hipT, wp);
     }
@@ -219,7 +229,7 @@ export class SkinCat implements Rig {
     const Ad = this.add; for (const n in Ad) delete Ad[n]; const free = 1 - wp;
     if (!floor && ik && !clip && !mv && !air) { B.Hips.position.y += standAdd(Ad, ik, it) * free; for (const n in Ad) { const b = B[n], a = Ad[n]; if (b) { b.rotation.x += a[0] * free; b.rotation.y += a[1] * free; b.rotation.z += a[2] * free; } } }
     const busy = ik === 'lick' || ik === 'wash' || ik === 'scratch' || ik === 'shake' || ik === 'nap' || st === 'climb' || nap;
-    this.lookY = ease(this.lookY, busy || air || p.look === undefined ? 0 : Math.max(-1.15, Math.min(1.15, p.look)) * (1 - sstep(1.2, 3.4, v)), Math.min(1, dt * 5) || 1);
+    this.lookY = ease(this.lookY, busy || air || p.look === undefined ? 0 : Math.max(-1.15, Math.min(1.15, p.look)) * (1 - sstep(1.2, 3.4, v)), Math.min(1, dt * 2.6) || 1);
     if (Math.abs(this.lookY) > 0.003) { B.Neck.rotation.y += this.lookY * 0.42; B.Head.rotation.y += this.lookY * 0.5; B.Chest.rotation.y += this.lookY * 0.1; }
     if (p.prep! > 0.95 && !air && !st) { const wg = Math.sin(p.time * 15) * Math.min(1, p.prep! - 0.95); B.Hips.rotation.y += wg * 0.075; B.Hips.rotation.z += wg * 0.04; }
     // Компенсация качания головы, складывание поясницы при выносе задних лап.

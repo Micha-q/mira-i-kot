@@ -31,6 +31,7 @@ self.addEventListener('fetch', (e) => {
     const c = await caches.open(CACHE);
     const hit = (await c.match(req, { ignoreSearch: true, ignoreVary: true })) || (req.mode === 'navigate' ? await c.match(new URL('./', self.registration.scope).href) : undefined);
     if (hit) return hit;
-    try { return await fetch(req); } catch { return new Response('Нет сети', { status: 503 }); }
+    // Запасные обычные картинки (папка plain) заранее не качаем: кладём в кэш, только если устройству они понадобились.
+    try { const r = await fetch(req); if (r.ok && req.url.includes('/plain/')) c.put(req, r.clone()).catch(() => {}); return r; } catch { return new Response('Нет сети', { status: 503 }); }
   })());
 });

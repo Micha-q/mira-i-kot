@@ -7,13 +7,15 @@ export interface Box {
   frame?: { x:number; z:number; c:number; s:number };
   x0: number; y0: number; z0: number; x1: number; y1: number; z1: number;
   g: 'w' | 'c' | 'm'; when?: string; on: boolean; bounce?: boolean; surf: string;
-  gable?: { rh: number; axis: 'x' | 'z' }; narrow: boolean; mv?: MoverState; stamp: number;
+  gable?: { rh: number; axis: 'x' | 'z' }; /** Стены дома под двускатной крышей; сам блок шире на свесы. */ core?: { x0: number; x1: number; z0: number; z1: number }; narrow: boolean; mv?: MoverState; stamp: number;
 }
 export interface MoverState { m: Mover; p: V3; d: V3; t: number; dir: number; wait: number; box: Box; ang: number }
 export interface Body { who: Who; x: number; y: number; z: number; vx: number; vy: number; vz: number; r: number; h: number; ground: boolean; gbox: Box | null; gwire: boolean; hit: Box | null; hnx: number; hnz: number }
 export interface Support { y: number; box: Box | null; wire: boolean }
 
 export const G = 22;
+/** Свесы двускатной крыши: вдоль ската и за торец. Те же числа в src/gfx/facade.ts. */
+export const EAVE = 0.4, EAVE_END = 0.35, EAVE_T = 0.12;
 const GC = 10;
 const key = (ix: number, iz: number) => (ix + 512) * 4096 + (iz + 512);
 
@@ -26,7 +28,7 @@ export class World {
       for (const s of d.solids) {
         const b: Box = { x0: s.x - s.sx / 2, x1: s.x + s.sx / 2, y0: s.y - s.sy / 2, y1: s.y + s.sy / 2, z0: s.z - s.sz / 2, z1: s.z + s.sz / 2, g: s.g ?? 'w', when: s.when, on: true, bounce: s.bounce, surf: s.surf ?? 'stone', gable: s.gable, narrow: false, stamp: 0 };
         if(s.angle) b.frame={x:s.x,z:s.z,c:Math.cos(s.angle),s:Math.sin(s.angle)};
-        if (s.gable) b.y1 = b.y0 + s.gable.rh;
+        if (s.gable) { b.y1 = b.y0 + s.gable.rh; b.core = { x0: b.x0, x1: b.x1, z0: b.z0, z1: b.z1 }; const ax = s.gable.axis === 'x'; b.x0 -= ax ? EAVE_END : EAVE; b.x1 += ax ? EAVE_END : EAVE; b.z0 -= ax ? EAVE : EAVE_END; b.z1 += ax ? EAVE : EAVE_END; }
         b.narrow = b.g === 'c' && Math.min(s.sx, s.sz) < 1.2;
         this.add(b);
       }
@@ -92,8 +94,8 @@ export class World {
   static localZ(b:Box,x:number,z:number){const m=b.frame;return m?m.z+(x-m.x)*m.s+(z-m.z)*m.c:z;}
   static top(b: Box, x: number, z: number): number {
     if (!b.gable) return b.y1;
-    const g = b.gable; const span = g.axis === 'x' ? b.z1 - b.z0 : b.x1 - b.x0; const dd = g.axis === 'x' ? Math.abs(z - (b.z0 + b.z1) / 2) : Math.abs(x - (b.x0 + b.x1) / 2);
-    return b.y0 + g.rh * Math.max(0, 1 - (2 * dd) / span);
+    const g = b.gable, c = b.core ?? b; const span = g.axis === 'x' ? c.z1 - c.z0 : c.x1 - c.x0; const dd = g.axis === 'x' ? Math.abs(z - (c.z0 + c.z1) / 2) : Math.abs(x - (c.x0 + c.x1) / 2);
+    return b.y0 + g.rh * (1 - (2 * Math.min(dd, span / 2 + EAVE)) / span);
   }
   /** Самая высокая опора под точкой, на которую можно встать с высоты ног feet (с запасом up). */
   support(who: Who, x: number, z: number, r: number, feet: number, up: number, out: Support): Support {
@@ -117,8 +119,10 @@ export class World {
   lateral(b: Body, up: number): boolean {
     let any = false; b.hit = null;
     for (let it = 0; it < 2; it++) for (const s of this.near(b.x, b.z, b.r + 0.1)) {
-      if (s.g === 'c' || s.gable || (s.g === 'm' && b.who !== 'mira')) continue;
-      if (s.y1 <= b.y + up || s.y0 >= b.y + b.h) continue;
+      if (s.g === 'm' && b.who !== 'mira') continue;
+      if (s.gable) { if (this.roofPush(b, s)) any = true; continue; }
+      // Узкие опоры кота для Миры — преграда: встать на них она не может, пройти сквозь них тоже.
+      if (s.y1 <= b.y + (s.g === 'c' && b.who !== 'cat' ? 0 : up) || s.y0 >= b.y + b.h) continue;
       const x=World.localX(s,b.x,b.z),z=World.localZ(s,b.x,b.z);
       let dx=x-Math.max(s.x0,Math.min(s.x1,x)),dz=z-Math.max(s.z0,Math.min(s.z1,z));
       const d2=dx*dx+dz*dz;
@@ -135,10 +139,23 @@ export class World {
     }
     return any;
   }
+  /** Двускатная крыша сбоку: кто оказался внутри ската (шагнул с соседней крыши или в торец), того выносит наружу. */
+  private roofPush(b: Body, s: Box): boolean {
+    const c = s.core!, g = s.gable!; const u = World.localX(s, b.x, b.z), v = World.localZ(s, b.x, b.z);
+    if (u <= c.x0 || u >= c.x1 || v <= c.z0 || v >= c.z1 || b.y + b.h <= s.y0) return false;
+    const lift = b.y + 0.45; if (World.top(s, u, v) <= lift) return false;
+    const ax = g.axis === 'x'; const mid = ax ? (c.z0 + c.z1) / 2 : (c.x0 + c.x1) / 2, half = (ax ? c.z1 - c.z0 : c.x1 - c.x0) / 2; const a = (ax ? v : u) - mid;
+    const need = Math.min(half + b.r, half * (1 - (lift - s.y0) / g.rh)); const across = need - Math.abs(a);
+    const t = ax ? u : v, t0 = ax ? c.x0 : c.z0, t1 = ax ? c.x1 : c.z1; const along = Math.min(t - t0, t1 - t) + b.r;
+    let dx = 0, dz = 0, depth = 0;
+    if (across <= along) { depth = across; const sg = a < 0 ? -1 : 1; if (ax) dz = sg; else dx = sg; } else { depth = along; const sg = t - t0 < t1 - t ? -1 : 1; if (ax) dx = sg; else dz = sg; }
+    if (s.frame) { const { c: co, s: q } = s.frame; [dx, dz] = [dx * co + dz * q, dz * co - dx * q]; }
+    b.x += dx * depth; b.z += dz * depth; if (!b.hit) { b.hit = s; b.hnx = dx; b.hnz = dz; } return true;
+  }
   /** Свободно ли место для героя в точке (нет стен на уровне тела). */
   free(who: Who, x: number, y: number, z: number, r: number, h: number): boolean {
     for (const s of this.near(x, z, r + 0.1)) {
-      if (s.g === 'c' || s.gable || (s.g === 'm' && who !== 'mira')) continue;
+      if (s.gable || (s.g === 'm' && who !== 'mira')) continue;
       if (s.y1 <= y + 0.05 || s.y0 >= y + h) continue;
       const u=World.localX(s,x,z),v=World.localZ(s,x,z);
       const cx=Math.max(s.x0,Math.min(s.x1,u)),cz=Math.max(s.z0,Math.min(s.z1,v));
@@ -158,10 +175,14 @@ export class World {
     if (b.vy > 0) {
       const e = b.r * 0.5;
       for (const s of this.near(b.x, b.z, b.r)) {
-        if (s.g !== 'w' || s.gable) continue;
+        if (s.g === 'm' && b.who !== 'mira') continue;
         const x=World.localX(s,b.x,b.z),z=World.localZ(s,b.x,b.z);
-        if (x < s.x0 - e || x > s.x1 + e || z < s.z0 - e || z > s.z1 + e) continue;
-        if (s.y0 >= b.y + b.h - 0.05 && s.y0 <= ny + b.h) { ny = s.y0 - b.h; b.vy = 0; }
+        // Край узкой опоры не сбивает прыжок: тело огибает его сбоку и приземляется сверху.
+        const m = s.g === 'c' ? -0.12 : e;
+        if (x < s.x0 - m || x > s.x1 + m || z < s.z0 - m || z > s.z1 + m) continue;
+        let low = s.y0;
+        if (s.gable) { const c = s.core!; if (x > c.x0 && x < c.x1 && z > c.z0 && z < c.z1) continue; low = World.top(s, x, z) - EAVE_T; }
+        if (low >= b.y + b.h - 0.05 && low <= ny + b.h) { ny = low - b.h; b.vy = 0; }
       }
     }
     const s = this.support(b.who, b.x, b.z, b.r, b.y, up, this.sup);

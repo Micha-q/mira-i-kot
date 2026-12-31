@@ -129,8 +129,11 @@ function garageBay(S: DSet, r: R, bay: Bay, x: number, h: number, fc: number) {
   g.box(x - 0.12, 0.35, 0.05, x + 0.12, 0.42, 0.09, 0x3a3f48, { ao: 0, noBack: true }); if (r() < 0.5) { g.box(x - 0.06, y1 + 0.16, 0, x + 0.06, y1 + 0.22, 0.14, 0x3a3f48, { ao: 0, noBack: true }); S.lit.ball(x, y1 + 0.13, 0.14, 0.07, 0.07, 0.07, 0xfff3c0, 6, 4, 0); }
 }
 /** Плющ на стене: гроздь плоских листьев. */
-function ivy(g: GB, r: R, x: number, y0: number, w: number, h: number, leaf: number[]) {
+export function ivy(g: GB, r: R, x: number, y0: number, w: number, h: number, leaf: number[]) {
   // Лоза с ветвями, тёмным слоем под кроной и заострёнными листьями.
+  // Корень в земле: комель у самой стены и холмик почвы, иначе пучок выглядит висящим.
+  g.ball(x,y0,.11,.2,.045,.1,0x4c3a2c,7,3,.1);
+  g.quad([x-.034,y0,.074],[x+.034,y0,.074],[x+.02,y0+.3,.076],[x-.02,y0+.3,.076],0x4a5a34);
   for(let branch=0;branch<4;branch++){
     const lean=(branch-1.5)*w*.26,top=h*(.58+r()*.42);
     const count=Math.ceil(top/.126);
@@ -138,7 +141,7 @@ function ivy(g: GB, r: R, x: number, y0: number, w: number, h: number, leaf: num
     for(let j=1;j<=count;j++){
       const t=j/count,u=x+t*lean+.105*Math.sin(8*t+branch),v=y0+t*top;
       const b=[u,v,.078];
-      g.quad([a[0]-.012,a[1],a[2]],[a[0]+.012,a[1],a[2]],[u+.009,v,.078],[u-.009,v,.078],0x516437);
+      {const wa=.02-.008*(j-1)/count,wb=.02-.008*t;g.quad([a[0]-wa,a[1],a[2]],[a[0]+wa,a[1],a[2]],[u+wb,v,.078],[u-wb,v,.078],0x516437);}
       a=b;
       for(const s of [-1,1]){
         const len=(.09+.13*r())*(1-.36*t),yy=v+.06*r(),z=.078+.037*r(),dx=len*s;
@@ -147,6 +150,36 @@ function ivy(g: GB, r: R, x: number, y0: number, w: number, h: number, leaf: num
         if(s===1)g.quad(A,D,C,B,col,.57,.88,1.07,1);
         else g.quad(A,B,C,D,col,.57,1,1.07,.88);
       }
+    }
+  }
+}
+/**
+ * Плющ, по которому лазает кот: ствол от опоры до верха и плети с листьями.
+ * Каждый лист сидит на плети, плети выходят из ствола: ничего не висит отдельно.
+ * Рисуется в местных осях стены (x вдоль, z наружу), как фасад.
+ */
+export function vine(g: GB, r: R, y0: number, y1: number, leaf: number[], rooted: boolean) {
+  const H = y1 - y0, Z = 0.1;
+  if (rooted) g.ball(0, y0, Z + 0.04, 0.24, 0.05, 0.12, 0x4c3a2c, 7, 3, 0.1);
+  g.cyl(0, y0, Z, 0.036, 0.022, H + 0.05, 0x5a4a32, 5, { noCap: true });
+  const leafAt = (u: number, v: number, z: number, s: number, size: number, tone: number) => {
+    const len = size, dx = len * s, yy = v, zz = z + 0.012 + 0.04 * r(); const col = shade(pick(r, leaf), tone);
+    const A = [u, yy, z + 0.004], B = [u + dx * 0.64, yy + len * 0.22, zz], C = [u + dx, yy - len * 0.69, zz + 0.05], D = [u + dx * 0.21, yy - len * 0.63, zz + 0.028];
+    if (s === 1) g.quad(A, D, C, B, col, 0.57, 0.88, 1.07, 1); else g.quad(A, B, C, D, col, 0.57, 1, 1.07, 0.88);
+    // изнанка: плющ на стеклянной стене и на шпалере виден с обеих сторон
+    const dk = shade(col, 0.78); if (s === 1) g.quad(A, B, C, D, dk, 0.57, 1, 1.07, 0.88); else g.quad(A, D, C, B, dk, 0.57, 0.88, 1.07, 1);
+  };
+  // листья на самом стволе
+  for (let y = y0 + 0.12; y < y1; y += 0.2) for (const s of [-1, 1]) leafAt(0.005, y + 0.07 * r(), Z + 0.03, s, 0.17 + 0.1 * r(), 0.72 + 0.3 * r());
+  // плети: отходят от ствола через равные промежутки, попеременно влево и вправо
+  const n = Math.max(3, Math.round(H / 0.75));
+  for (let i = 0; i < n; i++) {
+    const side = i % 2 ? 1 : -1, from = y0 + (H * i) / n * 0.96 + 0.05, top = Math.min(y1 - from + 0.05, 1.5 + 0.9 * r()), reach = 0.3 + 0.2 * r(), count = Math.max(3, Math.ceil(top / 0.15)), ph = 6.28 * r();
+    let a = [0, from, Z + 0.01];
+    for (let j = 1; j <= count; j++) {
+      const t = j / count, u = side * reach * Math.sin(t * 1.9) + 0.05 * Math.sin(7 * t + ph) * t, v = from + t * top, wa = 0.018 - 0.008 * (j - 1) / count, wb = 0.018 - 0.008 * t;
+      g.quad([a[0] - wa, a[1], a[2]], [a[0] + wa, a[1], a[2]], [u + wb, v, Z + 0.012], [u - wb, v, Z + 0.012], 0x516437); a = [u, v, Z + 0.012];
+      for (const s of [-1, 1]) leafAt(u, v + 0.05 * r(), Z + 0.014, s, (0.15 + 0.13 * r()) * (1 - 0.3 * t), 0.74 + 0.34 * t + 0.2 * r());
     }
   }
 }
@@ -274,7 +307,12 @@ export function drawBuilding(S: FSet, b: Bld, d: District, r: R, y0: number, bAt
     }
     // --- мелочи: водосток, плющ, счётчик, вентиляция ---
     if (r() < 0.7) pipe(g, (r() < 0.5 ? -1 : 1) * (hl - 0.32), h - 0.3, r() < 0.5 ? 0x8a9098 : shade(wall, 0.7));
-    if (ground && r() < 0.42 && style !== 'shop') ivy(g, r, (r() - 0.5) * (L - 3), 0.2, 1.6 + r() * 1.6, Math.min(h - 1, 2.5 + r() * 3), pal.leaf);
+    if (ground && r() < 0.42 && style !== 'shop') {
+      // Плющ растёт из земли в простенке: не из порога двери и не из ворот.
+      let ix = (r() - 0.5) * (L - 3); const block = fs.bays.filter((q) => q.kind !== 'win').map((q) => [q.t - q.w / 2 - 0.3, q.t + q.w / 2 + 0.3]);
+      const hit = block.find((q) => ix > q[0] && ix < q[1]); if (hit) { const free = [hit[0], hit[1]].filter((t) => Math.abs(t) < hl - 0.5 && !block.some((q) => t > q[0] + 0.01 && t < q[1] - 0.01)).sort((a, c) => Math.abs(a - ix) - Math.abs(c - ix)); ix = free.length ? free[0] : Math.max(-hl + 0.4, Math.min(hl - 0.4, Math.abs(hit[0] - ix) < Math.abs(hit[1] - ix) ? hit[0] : hit[1])); }
+      const iw = 1.6 + r() * 1.6, ih = Math.min(h - 1, 2.5 + r() * 3); ivy(g, r, ix, 0, iw, ih, pal.leaf);
+    }
     if (ground && r() < 0.5) { const mx = (r() < 0.5 ? -1 : 1) * (hl - 0.75); g.box(mx - 0.18, 1.0, 0, mx + 0.18, 1.5, 0.13, 0xb8bcc2, { ao: 0.05, noBack: true }); g.cyl(mx, 0.1, 0.06, 0.02, 0.02, 0.9, 0x6a7078, 5, { noCap: true }); g.box(mx - 0.12, 1.18, 0.13, mx + 0.12, 1.4, 0.14, 0x3a3f48, { ao: 0, noBack: true }); }
     if (ground && r() < 0.25) { const vx = (r() - 0.5) * (L - 2); g.box(vx - 0.22, 0.5, 0, vx + 0.22, 0.8, 0.04, 0x8a9098, { ao: 0, noBack: true }); for (let i = 0; i < 4; i++) g.quad([vx - 0.18, 0.55 + i * 0.06, 0.044], [vx + 0.18, 0.55 + i * 0.06, 0.044], [vx + 0.18, 0.57 + i * 0.06, 0.044], [vx - 0.18, 0.57 + i * 0.06, 0.044], 0x4a525c); }
     if (ground && style !== 'shop' && r() < 0.35) { const fx = (r() - 0.5) * (L - 2.5); sub(g, fx, 0, 0.35, 0, 1, () => flowerPatch(g, r, 6, 0.3)); }

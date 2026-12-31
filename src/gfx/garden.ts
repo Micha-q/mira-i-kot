@@ -1,3 +1,4 @@
+import { loadTex } from './ktx';
 import { see } from './see';
 import * as T from 'three';
 import type {District} from '../world/defs';
@@ -9,8 +10,8 @@ import {CARS} from '../world/dress';
 let sheet:T.Texture|undefined;
 export const wind={value:0};
 export async function loadGarden(base:string){
-  sheet=await new T.TextureLoader().loadAsync(base+'meadow.webp');
-  sheet.colorSpace=T.SRGBColorSpace;sheet.anisotropy=2;
+  sheet=await loadTex(base,'meadow','webp',true);
+  sheet.anisotropy=2;
 }
 export function hasGarden(){return !!sheet;}
 function foliageMaterial(){

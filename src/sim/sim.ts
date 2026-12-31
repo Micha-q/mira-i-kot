@@ -289,7 +289,7 @@ export class Sim {
     // Мира подтягивается на край
     if (h.who === 'mira' && h.hit && h.vy <= 2.5) {
       const b = h.hit; const rise = b.y1 - h.y;
-      if (rise > 0.45 && rise <= 1.85 && mx * h.hnx + mz * h.hnz < -0.4 && !b.mv) {
+      if (rise > 0.45 && rise <= 1.85 && mx * h.hnx + mz * h.hnz < -0.4 && !b.mv && b.g !== 'c' && !b.gable) {
         const tx = h.x - h.hnx * (h.r + 0.25), tz = h.z - h.hnz * (h.r + 0.25);
         if (w.free('mira', tx, b.y1, tz, h.r, h.h) && w.free('mira', h.x, h.y + rise, h.z, h.r * 0.8, h.h)) { h.state = 'mantle'; h.t = 0; h.from = [h.x, h.y, h.z]; h.to = [tx, b.y1, tz]; h.vx = h.vy = h.vz = 0; this.ev({ t: 'sfx', id: 'mantle' }); }
       }

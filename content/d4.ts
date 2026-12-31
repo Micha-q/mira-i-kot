@@ -57,7 +57,7 @@ export const d4: DDef = {
     { t: 'latch', id: 'whdoor', in: 'W', off: [-12, 12.4], y: 1.0, look: 'bolt', icon: '🚪' },
     { t: 'push', id: 'wcrate', at: [150, 41], to: [165.2, 41], s: [1.4, 1.2, 1.4] },
     { t:'box', at:[165.94,39.62],s:[1.08,2.35,1.25],vis:'crate',col:0x689c9e },
-    { t: 'box', at: [167, 41, 3.4], s: [2, 0.2, 4], g: 'c', col: 0x8f6b3d },
+    { t: 'box', at: [167.3, 41, 3.4], s: [1.4, 0.2, 4], g: 'c', col: 0x8f6b3d }, // полка не нависает над высокой тарой: с неё можно прыгнуть вверх, не ударившись
     { t: 'latch', id: 'whpower', at: [167, 41, 3.6], y: 0.3, look: 'switch', icon: '⚡' },
     { t: 'lever', id: 'beacon', in: 'L', off: [0, 2.5], who: 'mira', once: true, req: 'whpower', look: 'switch', icon: '💡' },
     ...props('shelf', [[136, 24], [142, 24], [148, 24]]), ...props('crate', [[134, 30], [136, 44], [146, 46], [156, 26]]), ...props('barrel', [[160, 46], [140, 36]]),

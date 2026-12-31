@@ -10,6 +10,7 @@
 | [TypeScript](https://www.typescriptlang.org/) | Язык | Apache-2.0 |
 | [Vitest](https://vitest.dev/) | Модульные тесты | MIT |
 | [Playwright](https://playwright.dev/) | Проверки в браузере | Apache-2.0 |
+| [KTX-Software](https://github.com/KhronosGroup/KTX-Software) | Подготовка сжатых текстур ASTC при сборке ресурсов, в игру не входит | Apache-2.0 |
 | [fake-indexeddb](https://github.com/dumbmatter/fakeIndexedDB) | Проверка сохранений в тестах | Apache-2.0 |
 | Модели [Kenney](https://kenney.nl/) (взяты из [mintdotgg/free-low-poly-models](https://github.com/mintdotgg/free-low-poly-models)) | Уличные предметы, киоски | CC0 1.0 |
 | Модели [Quaternius](https://quaternius.com/) (взяты из [trebeljahr/quaternius-showcase](https://github.com/trebeljahr/quaternius-showcase)) | Растения, знаки, мебель | CC0 1.0 |

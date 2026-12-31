@@ -115,7 +115,8 @@ function dress(d: District, cellAt: (x: number, z: number) => string, clear?: st
         solid(x,2.18,z,sw?1.08:1.98,.09,sw?1.98:1.08,'cloth');
         for(const u of [-.77,.77])solid(x+Math.cos(yaw)*u-.32*Math.sin(yaw),.8,z-Math.sin(yaw)*u-.32*Math.cos(yaw),.075,1.4,.075,'wood');
       }
-      addShape(d.solids,k,x,y,z,yaw,[sw?sz:sx,cs[1]*(o.s??1),sw?sx:sz,cs[3]],car?.[0]);
+      if(k==='crates' && o.v===undefined)o.v=(r()*1000)|0; // число ящиков в штабеле нужно столкновению раньше, чем картинке
+      addShape(d.solids,k,x,y,z,yaw,[sw?sz:sx,cs[1]*(o.s??1),sw?sx:sz,cs[3]],car?.[0],undefined,o.v);
     } else if (y < 0.5) { const h = cs ? Math.max(cs[0], cs[2]) / 2 : 0.3; if (occ.test(x - h, z - h, x + h, z + h, 1)) return false; }
     const variant=car && Math.sin(x*13.8+z*8.1)>0?8:0;
     out.push({ k, x, y, z, yaw, v: variant+(o.v ?? ((r() * 1000) | 0)), col: o.col, to: o.to, s: o.s }); return true;
@@ -363,9 +364,9 @@ function dress(d: District, cellAt: (x: number, z: number) => string, clear?: st
     const begin=d.solids.length;
     if(!(b as any).kit && !b.def.hollow && plan.y0===0) for(const fs of plan.sides){
       const si=sideInfo(b,fs.side);
-      const shelf=(t:number,width:number,depth:number,top:number,mat:string)=>{
+      const shelf=(t:number,width:number,depth:number,top:number,mat:string,thick=.075)=>{
         const cx=si.x+si.ax*t+si.nx*depth/2,cz=si.z+si.az*t+si.nz*depth/2;
-        solid(cx,top-.075,cz,si.ax?width:depth,.075,si.az?width:depth,mat);
+        solid(cx,top-thick,cz,si.ax?width:depth,thick,si.az?width:depth,mat);
       };
       if(plan.style!=='kiosk' && fs.bays.some(q=>q.kind==='shop')){
         const y=Math.min(2.72,b.h-.9)+.25;
@@ -379,9 +380,40 @@ function dress(d: District, cellAt: (x: number, z: number) => string, clear?: st
           const wy=f*plan.fh+(f?plan.fh*.34:1);
           const ww=code===7?Math.min(bay.w-.7,2.1):Math.min(1.15,bay.w-.9);
           if(code===4)shelf(bay.t,ww+.4,.55,wy+Math.min(1.35,plan.fh*.48)+.25,'cloth');
-          if(code===3)shelf(bay.t,ww+.1,.3,wy-.16,'wood');
+          if(code===3)shelf(bay.t,ww+.1,.3,wy-.16,'wood',.26);
           if(code===2 && f)shelf(bay.t,.82,.42,wy-.31,'metal');
         });
+      }
+    }
+    // Твёрдые детали фасада по тем же размерам, что в src/gfx/facade.ts: подоконники, ступени, прилавок, бортик крыши.
+    // Подоконник и карниз узкие: кот на них стоит, Мира упирается (g: 'c').
+    if(!(b as any).kit && plan.style!=='container' && b.h-plan.y0>=1.5){
+      const full=b.def.hollow===true;
+      for(const fs of plan.sides){
+        if(!fs.open)continue; const si=sideInfo(b,fs.side);
+        const part=(t:number,width:number,depth:number,y0:number,y1:number,mat:string,g:'w'|'c'='w')=>{
+          const cx=si.x+si.ax*t+si.nx*depth/2,cz=si.z+si.az*t+si.nz*depth/2;
+          d.solids.push({x:cx,y:(y0+y1)/2,z:cz,sx:si.ax?width:depth,sy:y1-y0,sz:si.az?width:depth,g,vis:'none',surf:mat});
+        };
+        const sill=(t:number,w:number,y:number)=>part(t,w+.28,.17,y-.145,y-.075,'stone','c');
+        if(b.h>3.25)part(0,fs.len,.155,b.h-.48,b.h-.36,'stone','c');
+        for(const bay of fs.bays){
+          if(bay.kind==='garage')continue;
+          for(let f=0;f<plan.nf;f++){
+            const gr=f===0 && plan.y0===0; if(full && gr)continue; const yb=plan.y0+f*plan.fh,code=bay.f[f]??0;
+            if(gr && bay.kind==='door'){ const hw=(plan.style==='shop'?1:.95)/2; part(bay.t,hw*2+1,.75,0,.14,'stone'); part(bay.t,hw*2+.6,.42,.14,.26,'stone'); continue; }
+            if(gr && bay.kind==='shop'){ if(plan.style==='kiosk'){ sill(bay.t,Math.min(bay.w-.6,2.2),1); part(bay.t,bay.w-.4,.34,.86,.93,'wood'); } continue; }
+            if(plan.style==='tower'){ sill(bay.t,.62,yb+plan.fh*.4); continue; }
+            if(plan.style==='ware'){ if(f===plan.nf-1)sill(bay.t,Math.min(1.9,bay.w-.6),b.h-1.75); continue; }
+            if(code===6 || (code===1 && !gr))continue;
+            sill(bay.t,code===7?Math.min(bay.w-.7,2.1):Math.min(1.15,bay.w-.9),yb+(gr?1:plan.fh*.34));
+          }
+        }
+      }
+      if(plan.roof==='flat'){
+        const L=.16,H=.1,cx=(b.x0+b.x1)/2,cz=(b.z0+b.z1)/2;
+        solid(cx,b.h,b.z0+L/2,b.x1-b.x0,H,L,'stone'); solid(cx,b.h,b.z1-L/2,b.x1-b.x0,H,L,'stone');
+        solid(b.x0+L/2,b.h,cz,L,H,b.z1-b.z0-2*L,'stone'); solid(b.x1-L/2,b.h,cz,L,H,b.z1-b.z0-2*L,'stone');
       }
     }
     // балконы: на них можно стоять, поэтому над сюжетными тропами их нет

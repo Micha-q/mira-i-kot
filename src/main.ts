@@ -20,6 +20,8 @@ import { NOINPUT, Sim, type Ev, type Input } from './sim/sim';
 import { DICON, UI, el } from './ui/ui';
 import type { V3 } from './world/defs';
 
+import { startGuard } from './guard';
+import { createRenderer, initKtx, usingPlain } from './gfx/ktx';
 declare const __APP_VERSION__: string;
 const STEP = 1 / 60;
 const canvas = document.getElementById('scene') as HTMLCanvasElement, root = document.getElementById('ui') as HTMLElement;
@@ -31,6 +33,8 @@ const progress=(value:number,label:string)=>{
 const st = loadSettings(), snd = new Sound(), store = new SaveStore();
 const initStore=store.init().catch(()=>{});
 const base=import.meta.env.BASE_URL;
+const guard = startGuard(__APP_VERSION__);
+const renderer = createRenderer(canvas, guard.lite); initKtx(renderer);
 const loaded=Promise.allSettled([
   loadKit(base),loadChars(base),
   fetch(base+'models.bin').then(r=>r.arrayBuffer()).then(loadModels),
@@ -43,7 +47,7 @@ progress(42,'Расставляем дома…');
 await loaded;
 progress(65,'Зажигаем фонари…');
 await new Promise(resolve=>setTimeout(resolve,0));
-const gfx = new Gfx(canvas, sim);
+const gfx = new Gfx(canvas, sim, guard.lite, renderer);
 progress(82,'Готовим первый квартал…');
 await gfx.prepare(1);
 const touch = el('div', 'touch'), ctl = new Controls(touch, st);
@@ -178,18 +182,24 @@ function frame(now: number) {
 const start = () => { cancelAnimationFrame(raf); last = performance.now(); raf = requestAnimationFrame(frame); };
 const resize = () => gfx.resize(Math.max(1, window.innerWidth), Math.max(1, window.innerHeight));
 window.addEventListener('resize', resize); window.addEventListener('orientationchange', () => setTimeout(resize, 250));
-document.addEventListener('visibilitychange', () => { if (document.hidden) { cancelAnimationFrame(raf); snd.pause(); ctl.release(); void save(); } else { snd.resume(); start(); } });
-window.addEventListener('pagehide', () => void save());
+document.addEventListener('visibilitychange', () => { if (document.hidden) { cancelAnimationFrame(raf); snd.pause(); ctl.release(); void save(); guard.asleep(); } else { guard.awake(); snd.resume(); start(); } });
+window.addEventListener('pagehide', () => { void save(); guard.asleep(); });
 // Safari может сдвинуть страницу при фокусе или жесте: возвращаем экран на место.
 const unscroll = () => { if (window.scrollX || window.scrollY) window.scrollTo(0, 0); if (root.scrollTop || root.scrollLeft) { root.scrollTop = 0; root.scrollLeft = 0; } const b = document.body, h = document.documentElement; if (b.scrollTop || b.scrollLeft) { b.scrollTop = 0; b.scrollLeft = 0; } if (h.scrollTop || h.scrollLeft) { h.scrollTop = 0; h.scrollLeft = 0; } };
 window.addEventListener('scroll', unscroll, { passive: true }); root.addEventListener('scroll', unscroll, { passive: true }); document.addEventListener('focusin', () => setTimeout(unscroll, 0));
 window.addEventListener('pointerdown', () => snd.unlock(), { passive: true }); window.addEventListener('keydown', () => snd.unlock());
-canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); void save(); }); canvas.addEventListener('webglcontextrestored', () => location.reload());
+// Видеокарту отобрали (на телефоне так кончается нехватка памяти): сохраняемся и перезапускаемся бережно.
+// Если система не вернула видеокарту сама, перезапускаемся через две секунды, чтобы не оставлять чёрный экран.
+// У свёрнутой вкладки система забирает видеокарту и без нашей вины: тогда просто перезапускаемся при возвращении, без бережного режима.
+let lostT = 0, lost = false, mayReload = true; const relaunch = () => { clearTimeout(lostT); if (mayReload) location.reload(); };
+canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); cancelAnimationFrame(raf); lost = true; void save(); if (document.hidden) return; mayReload = guard.gpuLost(); lostT = window.setTimeout(relaunch, 2000); });
+canvas.addEventListener('webglcontextrestored', relaunch); document.addEventListener('visibilitychange', () => { if (!document.hidden && lost) relaunch(); });
+window.setTimeout(() => guard.steady(), 60000);
 
 (async () => {
   resize(); applySettings(); await initStore;
-  toTitle(); start(); ui.ready(); boot.remove();
+  toTitle(); start(); ui.ready(); boot.remove(); if (!document.hidden) guard.awake();
   requestAnimationFrame(()=>void gfx.stream());
   if (import.meta.env.PROD && 'serviceWorker' in navigator) navigator.serviceWorker.register(import.meta.env.BASE_URL + 'sw.js').catch(() => {});
-  (window as any).__mira = { sim, gfx, ui, store, snd, get mode() { return mode; }, get cs() { return cs?.id ?? ''; }, get held() { return held; }, get frame() { return frameNo; }, skipCs() { while (cs || csQueue.length) { if (cs) { cs.i = cs.beats.length - 1; cs.t = 1e9; tickCs(0); } else startCs(csQueue.shift()!); } }, run(n: number, i: Partial<Input> = {}) { for (let k = 0; k < n; k++) { sim.tick(STEP, { ...NOINPUT, jumpHeld: true, ...(k ? { mx: i.mx ?? 0, mz: i.mz ?? 0 } : i) }); for (const e of sim.events) handle(e); sim.events.length = 0; } }, save };
+  (window as any).__mira = { sim, gfx, ui, store, snd, get plainTex() { return usingPlain(); }, get lite() { return guard.lite; }, get mode() { return mode; }, get cs() { return cs?.id ?? ''; }, get held() { return held; }, get frame() { return frameNo; }, skipCs() { while (cs || csQueue.length) { if (cs) { cs.i = cs.beats.length - 1; cs.t = 1e9; tickCs(0); } else startCs(csQueue.shift()!); } }, run(n: number, i: Partial<Input> = {}) { for (let k = 0; k < n; k++) { sim.tick(STEP, { ...NOINPUT, jumpHeld: true, ...(k ? { mx: i.mx ?? 0, mz: i.mz ?? 0 } : i) }); for (const e of sim.events) handle(e); sim.events.length = 0; } }, save };
 })();

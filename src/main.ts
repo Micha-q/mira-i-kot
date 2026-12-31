@@ -191,8 +191,11 @@ window.addEventListener('pointerdown', () => snd.unlock(), { passive: true }); w
 // Видеокарту отобрали (на телефоне так кончается нехватка памяти): сохраняемся и перезапускаемся бережно.
 // Если система не вернула видеокарту сама, перезапускаемся через две секунды, чтобы не оставлять чёрный экран.
 // У свёрнутой вкладки система забирает видеокарту и без нашей вины: тогда просто перезапускаемся при возвращении, без бережного режима.
-let lostT = 0, lost = false, mayReload = true; const relaunch = () => { clearTimeout(lostT); if (mayReload) location.reload(); };
-canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); cancelAnimationFrame(raf); lost = true; void save(); if (document.hidden) return; mayReload = guard.gpuLost(); lostT = window.setTimeout(relaunch, 2000); });
+// Перед перезапуском ждём запись: если в этот миг уже шло автосохранение, дожидаемся его и пишем ещё раз со свежим состоянием (но не дольше трёх секунд).
+let lostT = 0, lost = false, mayReload = true, lostSave: Promise<unknown> = Promise.resolve();
+const saveNow = async () => { for (let i = 0; saving && i < 60; i++) await new Promise((r) => setTimeout(r, 50)); await save(); };
+const relaunch = () => { clearTimeout(lostT); const go = () => { if (mayReload) location.reload(); }; void Promise.race([lostSave, new Promise((r) => setTimeout(r, 3000))]).then(go, go); };
+canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); cancelAnimationFrame(raf); lost = true; lostSave = saveNow(); if (document.hidden) return; mayReload = guard.gpuLost(); lostT = window.setTimeout(relaunch, 2000); });
 canvas.addEventListener('webglcontextrestored', relaunch); document.addEventListener('visibilitychange', () => { if (!document.hidden && lost) relaunch(); });
 window.setTimeout(() => guard.steady(), 60000);
 

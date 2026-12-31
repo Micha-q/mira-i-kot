@@ -74,7 +74,7 @@ it('опоры площадки различают скат горки, сиде
 it('уличный реквизит и техника на крышах имеют опору во всех районах',()=>{
   const ds=world(),w=new World(ds);let checked=0;
   for(const d of ds)for(const e of d.decor){
-    if(['flowers','grass','fern','pit','wire','cable','laundry'].includes(e.k))continue;
+    if(['flowers','grass','fern','pit','wire','cable','laundry','mark'].includes(e.k))continue; // mark — плоские мелочи на земле, их проверяет fill.test.ts
     const support=w.support('cat',e.x,e.z,.2,e.y+14,0,{y:0,box:null,wire:false});
     expect(support.y,e.k+' '+e.x+' '+e.z).toBeGreaterThan(e.y+.02);checked++;
   }

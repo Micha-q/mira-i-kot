@@ -1,4 +1,5 @@
 // Уличные украшения: деревья, велосипеды, автоматы, машины, вещи на крышах. Часть — готовые свободные модели, часть собрана кодом.
+import { groupItems } from '../world/groups';
 import type { Decor } from '../world/defs';
 import { drawCar } from './cars';
 import { CARS } from '../world/dress';
@@ -147,6 +148,14 @@ export function drawDecor(S: DSet, e: Decor, leaf: number[], r: R) {
     case 'acunit': acunit(g); break;
     case 'vend': vend(S, r, col, v); break;
     case 'crates': crates(g, r, v); break;
+    case 'grp': for (const it of groupItems(v)) sub(g, it.x, it.y, it.z, it.yaw, it.s, () => g.model(it.m)); break;
+    case 'mark': { // плоские мелочи на земле: по ним ходят, столкновений нет
+      const kind = v % 4, line = (x0: number, z0: number, x1: number, z1: number, c: number) => g.box(Math.min(x0, x1) - 0.012, 0.012, Math.min(z0, z1) - 0.012, Math.max(x0, x1) + 0.012, 0.017, Math.max(z0, z1) + 0.012, c, { ao: 0, noBot: true });
+      if (kind === 0) { g.disc(0, 0.014, 0, 0.37, 0x4d525a, 16); g.disc(0, 0.02, 0, 0.31, 0x6f747d, 16); for (let i = -2; i <= 2; i++) { const w = Math.sqrt(0.27 * 0.27 - i * i * 0.01); g.box(-w, 0.02, i * 0.1 - 0.014, w, 0.027, i * 0.1 + 0.014, 0x555a62, { ao: 0, noBot: true }); } }
+      else if (kind === 1) { const c = 0.32, cols = [0xfff6e6, 0xf9c7d8, 0xbfe3f5, 0xfbe79a]; let z = -0.96, n = 0; for (const w of [1, 1, 2, 1, 2, 1]) { for (let i = 0; i < w; i++) { const x = (i - (w - 1) / 2) * c, col = cols[n++ % 4]; line(x - c / 2, z, x + c / 2, z, col); line(x - c / 2, z + c, x + c / 2, z + c, col); line(x - c / 2, z, x - c / 2, z + c, col); line(x + c / 2, z, x + c / 2, z + c, col); g.disc(x, 0.013, z + c / 2, 0.035, col, 6); } z += c; } }
+      else if (kind === 2) { const cols = [0xd9a441, 0xc9752e, 0x9cb04a, 0xe2c15a, 0xb5562c]; for (let i = 0; i < 14; i++) { const a = r() * 6.283, q = Math.sqrt(r()) * 0.6; g.disc(Math.cos(a) * q, 0.013 + i * 0.0006, Math.sin(a) * q, 0.05 + r() * 0.03, cols[(r() * cols.length) | 0], 5, 0.028 + r() * 0.02); } }
+      else { const c = 0xb9b2a4; for (let i = 0; i < 6; i++) { const x = (i % 2 ? 0.07 : -0.07), z = -0.6 + i * 0.24; g.disc(x, 0.013, z, 0.034, c, 7, 0.03); for (let t = -1; t <= 2; t++) g.disc(x + (t - 0.5) * 0.026, 0.013, z + 0.05 - Math.abs(t - 0.5) * 0.008, 0.012, c, 5); } }
+      break; }
     case 'mailbox': g.lathe(0, 0, 0, [[0.2, 0], [0.2, 0.06], [0.15, 0.1], [0.15, 0.2], [0.22, 0.22], [0.22, 1.02], [0.2, 1.1], [0.1, 1.18], [0.0, 1.2]], [0x3a3f48, 0x3a3f48, 0x3a3f48, 0xd8493c, 0xd8493c, 0xd8493c, 0xd8493c, 0xd8493c, 0xd8493c], 10, 0.1); g.box(-0.12, 0.8, 0.2, 0.12, 0.84, 0.235, 0x2b2f36, { ao: 0 }); g.box(-0.1, 0.5, 0.21, 0.1, 0.7, 0.228, 0xf4f1e8, { ao: 0 }); break;
     case 'aframe': { const c = [0x3a4a3f, 0xb85a48, 0x4f6f8a, 0xf4f1e8][v % 4]; for (const sg of [-1, 1]) { const a = [-0.3, 0, sg * 0.24], b = [0.3, 0, sg * 0.24], cc = [0.3, 0.9, sg * 0.03], dd = [-0.3, 0.9, sg * 0.03]; if (sg > 0) g.quad(a, b, cc, dd, c); else g.quad(b, a, dd, cc, c); const o = sg * 0.012; const A = [-0.24, 0.2, sg * 0.2 + o], B = [0.24, 0.2, sg * 0.2 + o], C = [0.24, 0.8, sg * 0.06 + o], D = [-0.24, 0.8, sg * 0.06 + o]; if (sg > 0) g.quad(A, B, C, D, mix(c, 0xffffff, 0.12)); else g.quad(B, A, D, C, mix(c, 0xffffff, 0.12));
         for (let i = 0; i < 3; i++) { const y = 0.34 + i * 0.15, z = sg * (0.2 - (y - 0.2) * 0.233) + o * 2; const w = 0.12 + ((v + i) % 3) * 0.04; if (sg > 0) g.quad([-w, y, z], [w, y, z], [w, y + 0.04, z - 0.01], [-w, y + 0.04, z - 0.01], [0xfff6e6, 0xf7c948, 0xf28ab2][i]); else g.quad([w, y, z], [-w, y, z], [-w, y + 0.04, z + 0.01], [w, y + 0.04, z + 0.01], [0xfff6e6, 0xf7c948, 0xf28ab2][i]); } }

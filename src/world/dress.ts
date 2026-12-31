@@ -1,7 +1,8 @@
 // «Одевает» районы: расставляет уличные мелочи, деревья, припаркованные машины, вещи у стен и на крышах.
 // Всё, с чем можно столкнуться, попадает в solids. Места, где проходит сюжет, остаются свободными.
-import { CELL, N, type Bay, type Bld, type District, type FacadeSide, type Plan, type Side, type V3 } from './defs';
+import { CELL, N, type Bay, type Bld, type District, type FacadeSide, type Plan, type Side, type Solid, type V3 } from './defs';
 import {addShape} from './shapes';
+import { GROUPS } from './groups';
 import { rng, sideInfo } from './layout';
 
 /** Размер столкновения: [ширина, высота, длина, поверхность]. Нет записи — предмет только для красоты. */
@@ -101,7 +102,8 @@ function dress(d: District, cellAt: (x: number, z: number) => string, clear?: st
     occ.mark(x-13,z-4.4,x+7.8,z+5.1,2);
   }
   if (d.def.id === 1) keep(30, 31, 4);
-  if (clear) { const bits = b64(clear); const M = CELL * N; for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) if (bits[(j * M + i) >> 3] & (1 << ((j * M + i) & 7))) occ.mark(ox + i - 0.7, oz + j - 0.7, ox + i + 1.7, oz + j + 1.7, 2); }
+  for (let i = 0; i < occ.a.length; i++) if (occ.a[i] & 2) occ.a[i] |= 16; // бит 16: сюжетные места без широкой полосы маршрута, бит 8: сам маршрут (для наполнения квартала)
+  if (clear) { const bits = b64(clear); const M = CELL * N; for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) if (bits[(j * M + i) >> 3] & (1 << ((j * M + i) & 7))) { occ.mark(ox + i - 0.7, oz + j - 0.7, ox + i + 1.7, oz + j + 1.7, 2); occ.mark(ox + i - 0.3, oz + j - 0.3, ox + i + 1.3, oz + j + 1.3, 8); } }
 
   const solid = (x: number, y: number, z: number, sx: number, sy: number, sz: number, surf?: string) => d.solids.push({ x, y: y + sy / 2, z, sx, sy, sz, g: 'w', vis: 'none', surf: surf ?? 'wood' });
   /** Поставить предмет. Возвращает true, если место нашлось. */
@@ -573,4 +575,97 @@ function dress(d: District, cellAt: (x: number, z: number) => string, clear?: st
     }
     lanes.push([x,z]);
   }
+  if(d.def.id===1)fillBlock(d,occ,ox+BLOCK[0],oz+BLOCK[1],ox+BLOCK[2],oz+BLOCK[3]);
+}
+/** Образцовый квартал у дома Миры (ТЗ 3.0, раздел 6): границы в метрах района. */
+export const BLOCK:[number,number,number,number]=[0,10,60,70];
+/** Что считается «есть на что посмотреть» на уровне глаз кота. Этим же списком пользуется tests/unit/fill.test.ts. */
+export const DULL=new Set(['grass','pit','wire','laundry','upole','slamp']);
+export function lowThings(d:District):[number,number][]{
+  const a:[number,number][]=[];
+  for(const e of d.decor)if(e.y<.9 && !DULL.has(e.k))a.push([e.x,e.z]);
+  for(const e of d.ents)if(e.p && e.p[1]<=1.3 && ['prop','npc','item','pick','animal','slot','hold','knock'].includes(e.t))a.push([e.p[0],e.p[2]]);
+  return a;
+}
+/** Группы предметов у стен и во дворе: каждые 2–3 метра у земли есть что рассмотреть. Ставятся последними и своим счётчиком случайности, чтобы остальной район не сдвинулся. */
+function fillBlock(d:District,occ:Occ,X0:number,Z0:number,X1:number,Z1:number){
+  const r=rng(d.def.seed*4099+17),items=lowThings(d),{ox,oz}=d.def;
+  // крайние три метра района — задворки за пограничными домами, туда не дойти
+  X0=Math.max(X0,ox+3);Z0=Math.max(Z0,oz+3);X1=Math.min(X1,ox+CELL*N-3);Z1=Math.min(Z1,oz+CELL*N-3);
+  // дорожки прохожих и зверей, добавленные выше, остаются свободными
+  for(const e of d.ents){
+    if(e.t==='walker'){const p=(e.o.path as number[][]).map(q=>[q[0]+ox,q[1]+oz]);for(let i=0;i+1<p.length;i++)occ.line(p[i][0],p[i][1],p[i+1][0],p[i+1][1],.9,16);}
+    else if(e.t==='animal'){const q=e.o.roam as number[]|undefined;if(q)occ.line(e.p[0],e.p[2],q[0],q[1],.8,16);else occ.mark(e.p[0]-1,e.p[2]-1,e.p[0]+1,e.p[2]+1,16);}
+  }
+  const low=d.solids.filter(s=>!s.when && !s.mover && s.y-s.sy/2<1.2 && s.y+s.sy/2>.06 && s.x+s.sx/2>X0-9 && s.x-s.sx/2<X1+9 && s.z+s.sz/2>Z0-9 && s.z-s.sz/2<Z1+9),n0=low.length;
+  const inside=(s:Solid,px:number,pz:number,m:number)=>{const c=Math.cos(s.angle??0),q=Math.sin(s.angle??0),dx=px-s.x,dz=pz-s.z;return Math.abs(dx*c-dz*q)<s.sx/2+m && Math.abs(dx*q+dz*c)<s.sz/2+m;};
+  /** Занят ли прямоугольник: проверяем сетку точек в нём и центры мелких предметов. */
+  const hit=(x0:number,z0:number,x1:number,z1:number)=>{
+    const nx=Math.max(2,Math.ceil((x1-x0)/.3)+1),nz=Math.max(2,Math.ceil((z1-z0)/.3)+1);
+    return low.some(s=>{
+      const R=Math.hypot(s.sx,s.sz)/2; if(s.x+R<x0||s.x-R>x1||s.z+R<z0||s.z-R>z1)return false;
+      if(s.x>x0 && s.x<x1 && s.z>z0 && s.z<z1)return true;
+      for(let i=0;i<nx;i++)for(let j=0;j<nz;j++)if(inside(s,x0+(x1-x0)*i/(nx-1),z0+(z1-z0)*j/(nz-1),0))return true;
+      return false;
+    });
+  };
+  /** Не станет ли предмет ступенькой на низкую крышу: кот прыгает на 1,7 м, на гаражи задуман путь только с бочки. */
+  const step=(x:number,z:number,top:number)=>top>.12 && low.some(s=>{const T=s.y+s.sy/2;return T>1.72 && T<top+2.1 && Math.max(s.sx,s.sz)>.9 && inside(s,x,z,3);});
+  const gap=(x:number,z:number)=>{let m=99;for(const [ix,iz] of items){const q=Math.hypot(ix-x,iz-z);if(q<m)m=q;}return m;};
+  const add=(k:string,x:number,z:number,yaw:number,v:number,size:[number,number,number,string?],hx:number,hz:number)=>{
+    d.decor.push({k,x,y:0,z,yaw,v}); addShape(low,k,x,0,z,yaw,size,undefined,undefined,v); occ.mark(x-hx,z-hz,x+hx,z+hz,1); items.push([x,z]);
+  };
+  // --- у стен: точки вдоль граней домов, гаражей, заборов и изгородей ---
+  const walls=low.filter(s=>s.g!=='c' && s.sy>=.7 && s.y-s.sy/2<.25 && Math.max(s.sx,s.sz)>=1.6);
+  const cand:[number,number,number,number,number][]=[];
+  for(const s of walls){
+    const c=Math.cos(s.angle??0),q=Math.sin(s.angle??0);
+    for(const [nx,nz] of [[1,0],[-1,0],[0,1],[0,-1]]){
+      const len=nx?s.sz:s.sx; if(len<1.4)continue;
+      for(let t=-len/2+.55;t<=len/2-.55;t+=.5){const lx=nx*s.sx/2+(nx?0:t),lz=nz*s.sz/2+(nz?0:t);cand.push([s.x+c*lx+q*lz,s.z-q*lx+c*lz,c*nx+q*nz,-q*nx+c*nz,len/2-Math.abs(t)]);}
+    }
+  }
+  for(let i=cand.length-1;i>0;i--){const j=(r()*(i+1))|0;[cand[i],cand[j]]=[cand[j],cand[i]];}
+  const big=GROUPS.map((g,i)=>g.w>=1.5?i:-1).filter(i=>i>=0),small=GROUPS.map((g,i)=>g.w<1.5?i:-1).filter(i=>i>=0);
+  let last=-1;
+  // сначала крупные группы, потом в оставшиеся тесные места — мелочь
+  for(const [set,GAP] of [[big,2.6],[small,2.1]] as [number[],number][])for(const [fx,fz,nx,nz,room] of cand){
+    if(fx<X0||fx>X1||fz<Z0||fz>Z1)continue;
+    let k=(r()*set.length)|0,gi=set[k]; const flip=r()<.5?1:0;
+    for(let n=0;n<set.length && (gi===last || GROUPS[gi].w/2>room+.3);n++)gi=set[k=(k+1)%set.length];
+    const g=GROUPS[gi]; if(g.w/2>room+.3)continue;
+    const x=fx+nx*(g.l/2+.1),z=fz+nz*(g.l/2+.1); if(gap(x,z)<GAP)continue;
+    const hx=Math.abs(nz)*g.w/2+Math.abs(nx)*g.l/2,hz=Math.abs(nx)*g.w/2+Math.abs(nz)*g.l/2;
+    // само место пустое, перед ним остаётся проход не уже 1,3 м, сюжетные места и проверенные маршруты не трогаем
+    if(hit(x-hx+.05,z-hz+.05,x+hx-.05,z+hz-.05))continue;
+    const px=x+nx*(g.l/2+.7),pz=z+nz*(g.l/2+.7),qx=Math.abs(nz)*g.w/2+Math.abs(nx)*.6,qz=Math.abs(nx)*g.w/2+Math.abs(nz)*.6; if(hit(px-qx,pz-qz,px+qx,pz+qz))continue;
+    if(occ.test(x-hx-.15,z-hz-.15,x+hx+.15,z+hz+.15,24))continue;
+    if(step(x,z,g.top))continue;
+    add('grp',x,z,Math.atan2(nx,nz),gi*2+flip,[g.w,.5,g.l,'wood'],hx,hz); last=gi;
+  }
+  // --- на открытых местах: то, что уместно посреди двора и не перегораживает проход ---
+  const openG=GROUPS.map((g,i)=>g.open?i:-1).filter(i=>i>=0),paved=['planter','cone','barrel','planter','tires'],green=['bush','flowers','rock','flowers'];
+  const pts:[number,number][]=[]; for(let z=Z0+1;z<Z1;z+=1)for(let x=X0+1;x<X1;x+=1)pts.push([x+(r()-.5)*.5,z+(r()-.5)*.5]);
+  for(let i=pts.length-1;i>0;i--){const j=(r()*(i+1))|0;[pts[i],pts[j]]=[pts[j],pts[i]];}
+  for(const [x,z] of pts){
+    const ch=d.cells[Math.floor((z-oz)/CELL)]?.[Math.floor((x-ox)/CELL)]; if(ch!=='.' && ch!==',' && ch!==':')continue;
+    const k1=r(),k2=r(),yaw=((r()*4)|0)*Math.PI/2+(r()-.5)*.5; if(gap(x,z)<2.7)continue;
+    let k='grp',v=(k2*1000)|0,cs:[number,number,number,string?]=[1,.5,1,'wood'];
+    if(k1<.78){const gi=openG[(k2*openG.length)|0],g=GROUPS[gi];v=gi*2+(k2*97&1);cs=[g.w,.5,g.l,'wood'];}
+    else{k=ch===','?green[(k2*green.length)|0]:paved[(k2*paved.length)|0];cs=(DCOL[k]??[.6,.5,.6]) as [number,number,number,string?];}
+    // свободно само место и проход вокруг него шириной 0,9 м; маршрут прохождения и сюжетные места не задеваем
+    const h=Math.hypot(cs[0],cs[2])/2;
+    if(occ.test(x-h-.15,z-h-.15,x+h+.15,z+h+.15,25) || hit(x-h-.9,z-h-.9,x+h+.9,z+h+.9))continue;
+    if(step(x,z,k==='grp'?GROUPS[v>>1].top:cs[1]))continue;
+    if(DCOL[k]||k==='grp')add(k,x,z,yaw,v,cs,h,h); else{d.decor.push({k,x,y:0,z,yaw,v});occ.mark(x-h,z-h,x+h,z+h,1);items.push([x,z]);}
+  }
+  // --- на самих дорожках, где твёрдое ставить нельзя: плоские мелочи без столкновений (люк, классики, листья, следы лап) ---
+  for(const [x,z] of pts){
+    const ch=d.cells[Math.floor((z-oz)/CELL)]?.[Math.floor((x-ox)/CELL)]; if(ch!=='.' && ch!==',' && ch!==':')continue;
+    const k2=r(),yaw=r()*6.283; if(gap(x,z)<2.7)continue;
+    const kind=ch===','?2:[0,1,3,3][(k2*4)|0],h=kind===1?1.05:.45;
+    if(occ.test(x-h,z-h,x+h,z+h,1) || hit(x-h,z-h,x+h,z+h))continue;
+    d.decor.push({k:'mark',x,y:0,z,yaw,v:kind+4*((k2*250)|0)}); occ.mark(x-h,z-h,x+h,z+h,1); items.push([x,z]);
+  }
+  d.solids.push(...low.slice(n0));
 }

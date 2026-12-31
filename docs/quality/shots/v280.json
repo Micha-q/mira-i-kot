@@ -1,0 +1,57 @@
+{
+ "label": "v280",
+ "ver": "",
+ "bootMs": 3380,
+ "renderer": "Chromium, программная отрисовка (SwiftShader), 1180×550",
+ "errors": [],
+ "rows": [
+  {
+   "cam": "street",
+   "calls": 187,
+   "tris": 812648,
+   "y": 0
+  },
+  {
+   "cam": "cross",
+   "calls": 134,
+   "tris": 631511,
+   "y": 0
+  },
+  {
+   "cam": "market",
+   "calls": 214,
+   "tris": 784577,
+   "y": 0
+  },
+  {
+   "cam": "yard",
+   "calls": 174,
+   "tris": 735392,
+   "y": 0
+  },
+  {
+   "cam": "alley",
+   "calls": 189,
+   "tris": 766537,
+   "y": 0
+  },
+  {
+   "cam": "roof",
+   "calls": 162,
+   "tris": 785847,
+   "y": 6.74
+  },
+  {
+   "cam": "home",
+   "calls": 67,
+   "tris": 365963,
+   "y": 0
+  },
+  {
+   "cam": "cat",
+   "calls": 190,
+   "tris": 835827,
+   "y": 0
+  }
+ ]
+}

@@ -380,5 +380,109 @@
 "k_bush": {
 "src": "kaykit/bush.gltf",
 "h": 0.9
+},
+"g_bowl": {
+"src": "kenney/bowl.glb",
+"l": 0.22
+},
+"g_bucket": {
+"src": "kenney/bucket.glb",
+"h": 0.36
+},
+"g_bucketw": {
+"src": "kaykit/bucket-of-water.glb",
+"h": 0.3
+},
+"g_box": {
+"src": "kenney/cardboard-box.glb",
+"h": 0.36
+},
+"g_boxopen": {
+"src": "kenney/open-cardboard-box.glb",
+"h": 0.42
+},
+"g_parcel": {
+"src": "kenney/large-cardboard-parcel.glb",
+"l": 0.62
+},
+"g_claypot": {
+"src": "kenney/clay-pot.glb",
+"l": 0.36
+},
+"g_bottles": {
+"src": "kenney/crate-of-bottles.glb",
+"l": 0.5
+},
+"g_spuds": {
+"src": "kaykit/crate-of-potatoes.glb",
+"l": 0.56
+},
+"g_pallet": {
+"src": "kenney/euro-pallet.glb",
+"l": 1.2
+},
+"g_fishbone": {
+"src": "kenney/fish-bones.glb",
+"l": 0.24
+},
+"g_grain": {
+"src": "quaternius/grain-sack.glb",
+"l": 0.7
+},
+"g_kick": {
+"src": "kenney/kick-scooter.glb",
+"l": 0.92
+},
+"g_trashbag": {
+"src": "kaykit/low-poly-trash-bag.glb",
+"l": 0.66
+},
+"g_milk": {
+"src": "kenney/milk-carton.glb",
+"h": 0.24
+},
+"g_paperbag": {
+"src": "kenney/paper-bag.glb",
+"h": 0.34
+},
+"g_sack": {
+"src": "kaykit/sack.glb",
+"l": 0.62
+},
+"g_skate": {
+"src": "kenney/skateboard.glb",
+"l": 0.78
+},
+"g_potplant": {
+"src": "kenney/small-potted-plant.glb",
+"h": 0.42
+},
+"g_logs": {
+"src": "kenney/stack-of-logs.glb",
+"l": 0.95
+},
+"g_planks": {
+"src": "kenney/stack-of-planks.glb",
+"l": 1.15
+},
+"g_tin": {
+"src": "kenney/tin-can.glb",
+"h": 0.12
+},
+"g_log": {
+"src": "kenney/tree-log.glb",
+"l": 0.95
+},
+"g_barrow": {
+"src": "kaykit/wheelbarrow.glb",
+"l": 1.3
+},
+"g_crate": {
+"src": "kenney/wooden-crate.glb",
+"h": 0.42
+},
+"g_can": {
+"src": "kenney/crushed-soda-can.glb",
+"h": 0.1
 }
 }

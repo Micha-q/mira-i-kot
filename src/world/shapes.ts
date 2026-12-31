@@ -1,4 +1,5 @@
 import type { Solid } from './defs';
+import { groupItems } from './groups';
 
 type Size = [number,number,number,string?];
 // Локальная ось Z направлена к капоту. Высоты сняты по продольным
@@ -20,7 +21,7 @@ export function addShape(out:Solid[],kind:string,x:number,y:number,z:number,yaw:
   const cross=Math.abs(sin)>.707;
   const part=(dx:number,dz:number,base:number,sx:number,sy:number,sz:number,mat=surf)=>{
     out.push({x:x+cos*dx+sin*dz,z:z-sin*dx+cos*dz,y:y+base+sy/2,
-      sx:cross?sz:sx,sy,sz:cross?sx:sz,angle:kind==='car'?yaw-Math.round(yaw/(Math.PI/2))*Math.PI/2:undefined,surf:mat,when,vis:'none',g:'w'});
+      sx:cross?sz:sx,sy,sz:cross?sx:sz,angle:kind==='car'||kind==='grp'?(yaw-Math.round(yaw/(Math.PI/2))*Math.PI/2||undefined):undefined,surf:mat,when,vis:'none',g:'w'});
   };
   if(kind==='car'){
     const a=profiles[model]??profiles.sedan;
@@ -29,6 +30,11 @@ export function addShape(out:Solid[],kind:string,x:number,y:number,z:number,yaw:
       part(0,l*((i+j)/20-.5),0,w*(a[i]>.91?.9:.98),h*a[i],l*(j-i)/10);
       i=j;
     }
+    return;
+  }
+  if(kind==='grp'){
+    // Каждый предмет группы твёрдый. Совсем низкие (банка, кости, миска) остаются под лапами как неровность.
+    for(const it of groupItems(v)){ if(it.sy<.06)continue; part(it.x,it.z,it.y,it.sx,it.sy,it.sz,/sack|grain|trash|paper|box|parcel/.test(it.m)?'cloth':/bucket|tin|can|kick|bowl/.test(it.m)?'metal':'wood'); }
     return;
   }
   if(kind==='crates'){

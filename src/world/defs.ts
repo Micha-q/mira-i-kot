@@ -13,6 +13,8 @@ export const DSIZE = CELL * N;
 export interface Opening { side: Side; off?: number; w?: number; open?: string; y?: number; hole?: boolean; clearance?: number }
 export interface BDef {
   h: number;
+  /** Первый этаж жилого дома занят лавкой: витрины вместо окон со стороны входа. */
+  shopG?: boolean;
   /** Пустотелое здание: true — на всю высоту, число — высота комнаты, выше сплошной блок. */
   hollow?: number | true;
   roof?: 'flat' | 'gable' | 'dome' | 'none';
@@ -42,7 +44,7 @@ export interface DDef {
 /** Пролёт фасада: f[этаж] — что в нём: 0 окно, 1 балкон, 2 окно и кондиционер, 3 окно и цветы, 4 окно и козырёк, 5 окно со ставнями, 6 глухая стена, 7 широкое окно. */
 export interface Bay { t: number; w: number; kind: 'win' | 'door' | 'shop' | 'garage' | 'none'; f: number[] }
 export interface FacadeSide { side: Side; len: number; bays: Bay[]; open: boolean }
-export interface Plan { style: string; roof: string; nf: number; fh: number; y0: number; sides: FacadeSide[]; doorSide: Side; sign: number; filler?: boolean }
+export interface Plan { style: string; roof: string; nf: number; fh: number; y0: number; sides: FacadeSide[]; doorSide: Side; sign: number; filler?: boolean; /** Характер фасада в образцовом квартале: обрамление окон, углы, детали у входа. */ look?: { head: number; quoin: number } }
 export interface Bld { angle?: number; ascent?: V3[]; name?: string; d: number; x0: number; z0: number; x1: number; z1: number; h: number; def: BDef; seed: number; plan?: Plan }
 export interface Solid {
   angle?: number;
@@ -65,8 +67,10 @@ export interface Ent { t: string; id: string; d: number; p: V3; who: WhoReq; o: 
 /** Украшение улицы: модель или собранный кодом предмет. Столкновение (если есть) лежит отдельно в solids. */
 export interface Decor { k: string; x: number; y: number; z: number; yaw: number; v: number; col?: number; to?: V3; s?: number }
 export interface Zone { x0: number; z0: number; x1: number; z1: number; open: string }
+/** Место в городе, которое задаёт форму улицам: переулок с рядами домов, площадь, сквер. Координаты мировые. */
+export interface Place { k: 'lane' | 'square' | 'park'; pts: [number, number][]; w: number; r?: number; rz?: number; name?: string }
 export interface District {
-  def: DDef; cells: string[][]; blds: Bld[]; byName: Record<string, Bld>;
+  def: DDef; cells: string[][]; blds: Bld[]; byName: Record<string, Bld>; places?: Place[];
   solids: Solid[]; climbs: Climb[]; wires: Wire[]; movers: Mover[]; ents: Ent[]; zones: Zone[];
   anchors: Record<string, [number, number]>;
   decor: Decor[];

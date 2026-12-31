@@ -11,8 +11,9 @@ it('стартовый район плотнее 2.5, застройка сле�
   const d=world()[0];
   expect(d.blds.length).toBeGreaterThan(206);
   expect(d.blds.reduce((s,b)=>s+(b.x1-b.x0)*(b.z1-b.z0),0)).toBeGreaterThan(13756);
-  const row=d.blds.filter(b=>(b as any).front && b.angle);
-  expect(row.length).toBeGreaterThan(18);
+  const row=d.blds.filter(b=>(b as any).front && b.angle && !(b as any).row);
+  // Малая площадь на главной улице заняла место нескольких домов ряда.
+  expect(row.length).toBeGreaterThan(15);
   for(const b of row){
     const x=(b.x0+b.x1)/2,z=(b.z0+b.z1)/2;
     const sign=(b as any).front==='N'?1:-1;

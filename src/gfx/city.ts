@@ -108,14 +108,16 @@ export function* buildDistrict(d: District, M: Mats, cellAt: (x: number, z: numb
   const fills = new Set<number>(); for (const b of d.blds) if ((b as any).fill) fills.add(Math.floor((b.z0 - d.def.oz) / CELL) * N + Math.floor((b.x0 - d.def.ox) / CELL));
   const lamps: number[][] = []; const ground=new GB(); const water = drawGround(ground, d, cellAt, fills);
   const K: KitSet | undefined = KIT.size ? { far: new KitBatch(), near: new KitBatch() } : undefined;
+  // Мелкие детали фасадов и уличная мелочь лежат в одном наборе «вблизи».
+  const nearG = new GB();
   for (const b of d.blds) {
     yield;
     const kh = (b as any).kit as [string, number, number, number, number] | undefined;
     if (K && kh && K.far.add(kh[0], (b.x0 + b.x1) / 2, 0, (b.z0 + b.z1) / 2, kh[1], kh[2], kh[3], kh[4])) continue;
     const br = rng(b.seed); const hs = hsets.get(b); const H = b.def.hollow === true ? b.h : (b.def.hollow as number | undefined);
     const others = (x: number, z: number) => d.blds.some((o) => o !== b && x > o.x0 && x < o.x1 && z > o.z0 && z < o.z1) || cellAt(x, z) === ' ';
-    const parts=[S.g,S.lit,S.gl], offsets=parts.map(g=>g.p.length), start=S.signs.length;
-    drawBuilding(hs ? { ...hs, signs: S.signs } : S, b, d, br, H && H < b.h ? H : 0, others);
+    const parts=[S.g,S.lit,S.gl,nearG], offsets=parts.map(g=>g.p.length), start=S.signs.length;
+    drawBuilding(hs ? { ...hs, signs: S.signs } : { ...S, near: nearG }, b, d, br, H && H < b.h ? H : 0, others);
     if (b.angle) {
       const x=(b.x0+b.x1)/2,z=(b.z0+b.z1)/2,c=Math.cos(b.angle),s=Math.sin(b.angle);
       const turn=(a:number[],i:number,px:number,pz:number)=>{
@@ -166,7 +168,7 @@ export function* buildDistrict(d: District, M: Mats, cellAt: (x: number, z: numb
     if (e.o.when && tgt.g.count) { const mesh = new THREE.Mesh(tgt.g.geo(), M.opaque); mesh.castShadow = true; mesh.visible = false; group.add(mesh); cond.push({ obj: mesh, when: e.o.when }); }
   }
   // мелочь рисуется отдельно и только вблизи: издалека её всё равно не видно
-  const near = { ...S, g: new GB(), kit: K }; const SK = { ...S, kit: K };
+  const near = { ...S, g: nearG, kit: K }; const SK = { ...S, kit: K };
   let batch=0;
   for (const e of d.decor) { if(++batch%96===0)yield; const dr = rng(Math.round(e.x * 17 + e.z * 29 + e.v)); drawDecor(FAR.has(e.k) ? SK : near, e, pal.leaf, dr); }
   yield;

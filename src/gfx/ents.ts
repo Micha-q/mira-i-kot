@@ -1,4 +1,5 @@
 // Всё, что в городе живое или подвижное: рычаги, вещи, огоньки, платформы, жители, животные.
+import { CatBody } from './catbody';
 import * as THREE from 'three';
 import type { Ent, V3 } from '../world/defs';
 import type { Sim } from '../sim/sim';
@@ -190,6 +191,7 @@ export class EntViews {
     for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; w.beam([Math.sin(a) * r, -Math.cos(a) * r, -1.5], [Math.sin(a) * r, -Math.cos(a) * r, 1.5], 0.06, DARK); }
     w.cyl(0, -0.6, 0, 0.6, 0.6, 1.2, GOLD, 10); const wg = new THREE.Group(); wg.add(this.mesh(w, this.M.opaque)!, this.mesh(wl, this.M.glow, false)!); wg.position.set(c[0], c[1], c[2]); this.group.add(wg); this.wheel.push({ obj: wg, id: e.o.id as string });
   }
+  catBody = new CatBody();
   /** Наряды героев по сохранению. */
   applyWear() {
     const k = JSON.stringify(this.sim.wear); if (k === this.wearKey) return; this.wearKey = k; const w = this.sim.wear; const f = (id: string | undefined) => { const o = OUTFITS.find((x) => x.id === id); return o ? { shape: o.shape, col: o.col } : null; };
@@ -207,7 +209,7 @@ export class EntViews {
     };
     for (const [h, rig, p] of [[sim.mira, this.mira, this.mp], [sim.cat, this.cat, this.cp]] as const) {
       rig.root.visible=h===sim.cur || !occludes(h.x,h.y,h.z,rig.height,h.who==='cat'?.24:.42);
-      rig.root.position.set(h.x, h.y, h.z); rig.root.rotation.set(0, h.yaw, 0); p.state = h.state; p.speed = h.speed; p.ground = h.ground || h.state !== 'move'; p.vy = h.vy; p.carry = !!h.carry; p.act = h.actT; p.time = time; p.sit = h.state === 'sit' || (h.who === 'cat' && h !== sim.cur && h.mode === 'wait' && h.speed < 0.1 && h.ground); p.air=h.air; p.prep=h.prep/(h.speed>3.2?.05:.1); if(h.who==='cat'){const o=sim.mira,ox=o.x-h.x,oz=o.z-h.z,od=Math.hypot(ox,oz);if(od>.7&&od<9&&h.aim<=0){let a=Math.atan2(ox,oz)-h.yaw;a=Math.atan2(Math.sin(a),Math.cos(a));p.look=Math.abs(a)<2.2?a:undefined;}else p.look=undefined;}
+      if (h.who === 'cat') { const cb = this.catBody; cb.update(dt, h, sim.w); rig.root.rotation.order = 'YXZ'; rig.root.position.set(cb.x, cb.y, cb.z); rig.root.rotation.set(cb.rx, cb.yaw, cb.rzz); p.speed = cb.speed; } else { rig.root.position.set(h.x, h.y, h.z); rig.root.rotation.set(0, h.yaw, 0); p.speed = h.speed; } p.state = h.state; p.ground = h.ground || h.state !== 'move'; p.vy = h.vy; p.carry = !!h.carry; p.act = h.actT; p.time = time; p.sit = h.state === 'sit' || (h.who === 'cat' && h !== sim.cur && h.mode === 'wait' && h.speed < 0.1 && h.ground); p.air=h.air; p.prep=h.prep/(h.speed>3.2?.05:.1); if(h.who==='cat'){const o=sim.mira,ox=o.x-h.x,oz=o.z-h.z,od=Math.hypot(ox,oz);if(od>.7&&od<9&&h.aim<=0){let a=Math.atan2(ox,oz)-h.yaw;a=Math.atan2(Math.sin(a),Math.cos(a));p.look=Math.abs(a)<2.2?a:undefined;}else p.look=undefined;}
       const floor=sim.w.support(h.who,h.x,h.z,h.r,h.y,.001,{y:0,box:null,wire:false});
       p.clearance=Math.max(0,h.y-floor.y);
       const shadow=this.contact[h.who];

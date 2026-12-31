@@ -10,7 +10,7 @@ export function drawGround(g: GB, d: District, cellAt: (x: number, z: number) =>
   const cell = (c: number, rr: number) => (c >= 0 && rr >= 0 && c < N && rr < N ? d.cells[rr][c] : cellAt(ox + c * CELL + 5, oz + rr * CELL + 5));
   const wet = (ch: string) => ch === '~' || ch === ' '; const road = (c: number, rr: number) => cell(c, rr) === '=';
   const yard = d.yard ?? []; const yk = (c: number, rr: number) => (c >= 0 && rr >= 0 && c < N && rr < N ? yard[rr * N + c] ?? 0 : 0); const isG = (c: number, rr: number) => { const o = cell(c, rr); return o === ',' || (o === '.' && yk(c, rr) === 2) || wet(o); };
-  const asphalt = mix(pal.road, 0x73788a, 0.69), grass = mix(pal.grass, 0x86c260, 0.5);
+  const asphalt = mix(pal.road, 0x73788a, 0.69), grass = mix(pal.grass, 0x86c260, 0.5); const cr2 = rng(d.def.seed * 4421 + 9);
   const pav = (x0: number, z0: number, x1: number, z1: number, y: number, col: number, step = 1) => { const nx = Math.max(1, Math.round((x1 - x0) / step)), nz = Math.max(1, Math.round((z1 - z0) / step)); for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) g.flat(x0 + ((x1 - x0) * i) / nx + 0.015, z0 + ((z1 - z0) * j) / nz + 0.015, x0 + ((x1 - x0) * (i + 1)) / nx - 0.015, z0 + ((z1 - z0) * (j + 1)) / nz - 0.015, y, shade(col, 0.965 + (((i * 7 + j * 13 + ((x0 + z0) | 0)) % 5) * 0.016))); g.flat(x0, z0, x1, z1, y - 0.006, shade(col, 0.8)); };
   for (let rr = 0; rr < N; rr++) for (let c = 0; c < N; c++) {
     const ch = d.cells[rr][c]; const x = ox + c * CELL, z = oz + rr * CELL; const j = 0.98 + r() * 0.04; const cr = rng(d.def.seed * 311 + rr * 20 + c);
@@ -91,6 +91,56 @@ export function drawGround(g: GB, d: District, cellAt: (x: number, z: number) =>
         // сорняки в швах
         for (let i = 0; i < 5; i++) { const wx = x + ((cr() * 4) | 0) * 2.5 + (cr() - 0.5) * 0.1, wz = z + cr() * CELL; g.blade(wx, wz, 0.1 + cr() * 0.12, 0.04, cr() * 3.1, 0.6, shade(grass, 0.9)); g.blade(wx + 0.04, wz + 0.02, 0.08 + cr() * 0.1, 0.035, cr() * 3.1, -0.6, shade(grass, 0.8)); }
       }
+    }
+  }
+  // --- места: мощение переулков и площадей, газон сквера. Лежат поверх клеток, под ногами остаётся та же ровная земля ---
+  const inD = (x: number, z: number) => { const c = Math.floor((x - ox) / CELL), rr = Math.floor((z - oz) / CELL); return c >= 0 && rr >= 0 && c < N && rr < N ? d.cells[rr][c] : ' '; };
+  /** Точка лежит на проезжей части или бордюре: там мощение площади прерывается. */
+  const onRoad = (x: number, z: number) => { const c = Math.floor((x - ox) / CELL), rr = Math.floor((z - oz) / CELL); if (inD(x, z) !== '=') return false; const Lr = cell(c - 1, rr) === '=', Rr = cell(c + 1, rr) === '=', Ur = cell(c, rr - 1) === '=', Dr = cell(c, rr + 1) === '=';
+    if (Lr && Rr && Ur !== Dr) { const e = oz + (Ur ? rr : rr + 1) * CELL; return Math.abs(z - e - bend(x, e)) < 2.62; } if (Ur && Dr && Lr !== Rr) { const e = ox + (Lr ? c : c + 1) * CELL; return Math.abs(x - e - bend(z, e)) < 2.62; } return true; };
+  const sett = mix(pal.plaza, 0xa49b90, 0.42), Y = 0.019;
+  for (const pl of d.places ?? []) {
+    if (pl.k === 'lane') {
+      const hw = pl.w / 2 - 0.12;
+      for (let i = 0; i + 1 < pl.pts.length; i++) {
+        const [ax, az] = pl.pts[i], [bx, bz] = pl.pts[i + 1], L = Math.hypot(bx - ax, bz - az), tx = (bx - ax) / L, tz = (bz - az) / L, nx = -tz, nz = tx, n = Math.max(1, Math.round(L / 0.92));
+        for (let k = 0; k < n; k++) {
+          const t0 = (L * k) / n, t1 = (L * (k + 1)) / n, mx = ax + tx * (t0 + t1) / 2, mz = az + tz * (t0 + t1) / 2; const ch = inD(mx, mz); if (ch !== '.' && ch !== ':') continue;
+          const P = (t: number, o: number, y = Y) => [ax + tx * t + nx * o, y, az + tz * t + nz * o];
+          const tone = shade(sett, 0.95 + 0.07 * (((k * 7 + i * 3) % 5) / 4));
+          g.quad(P(t0 + 0.012, hw - 0.3), P(t1 - 0.012, hw - 0.3), P(t1 - 0.012, -hw + 0.3), P(t0 + 0.012, -hw + 0.3), tone);
+          // водосток посередине и ряд крупного камня по краям
+          g.quad(P(t0, 0.13, Y + 0.002), P(t1, 0.13, Y + 0.002), P(t1, -0.13, Y + 0.002), P(t0, -0.13, Y + 0.002), shade(sett, 0.8));
+          for (const sgn of [-1, 1]) { const a = sgn * (hw - 0.3), b2 = sgn * hw; const q = [P(t0 + 0.02, Math.max(a, b2)), P(t1 - 0.02, Math.max(a, b2)), P(t1 - 0.02, Math.min(a, b2)), P(t0 + 0.02, Math.min(a, b2))]; g.quad(q[0], q[1], q[2], q[3], shade(sett, k % 2 ? 0.84 : 0.89)); }
+        }
+        if (i > 0) { const ch = inD(ax, az); if (ch === '.' || ch === ':') g.disc(ax, Y - 0.002, az, hw, shade(sett, 0.97), 14); }
+      }
+      continue;
+    }
+    const [x, z] = pl.pts[0], R = pl.r!, RZ = pl.rz ?? R;
+    if (pl.k === 'square') {
+      // круговая раскладка: кольца камня расходятся от середины площади
+      const rings = Math.round(R / 1.15);
+      for (let k = 0; k < rings; k++) {
+        const r0 = (R * k) / rings, r1 = (R * (k + 1)) / rings - 0.03, n = Math.max(8, Math.round((Math.PI * (r0 + r1)) / 1.25)), tone = shade(sett, k % 2 ? 0.93 : 1.03), ph = k * 0.37;
+        for (let j = 0; j < n; j++) { const a0 = ph + (j / n) * Math.PI * 2 + 0.012 / (r1 || 1), a1 = ph + ((j + 1) / n) * Math.PI * 2 - 0.012 / (r1 || 1), am = (a0 + a1) / 2, rm = (r0 + r1) / 2;
+          if ([[r0, a0], [r0, a1], [r1, a0], [r1, a1], [rm, am]].some(([rr2, a]) => onRoad(x + Math.cos(a) * rr2, z + Math.sin(a) * rr2) || inD(x + Math.cos(a) * rr2, z + Math.sin(a) * rr2) === ',')) continue;
+          const P = (rr2: number, a: number) => [x + Math.cos(a) * rr2, Y, z + Math.sin(a) * rr2];
+          g.quad(P(r0, a0), P(r1, a0), P(r1, a1), P(r0, a1), shade(tone, 0.97 + 0.06 * (((j * 5 + k) % 4) / 3))); }
+      }
+      // тёмная кайма по краю
+      { const n = 48; for (let j = 0; j < n; j++) { const a0 = (j / n) * Math.PI * 2, a1 = ((j + 1) / n) * Math.PI * 2, am = (a0 + a1) / 2; if (onRoad(x + Math.cos(am) * R, z + Math.sin(am) * R) || onRoad(x + Math.cos(am) * (R + 0.3), z + Math.sin(am) * (R + 0.3))) continue; const P = (rr2: number, a: number) => [x + Math.cos(a) * rr2, Y + 0.002, z + Math.sin(a) * rr2]; g.quad(P(R - 0.05, a0), P(R + 0.3, a0), P(R + 0.3, a1), P(R - 0.05, a1), shade(sett, 0.78)); } }
+    } else {
+      // сквер: газон с каменной каймой, дорожка крест-накрест
+      const gc = shade(grass, 1.03), n = 40;
+      g.disc(x, Y, z, R, gc, n, RZ); for (let i = 0; i < 7; i++) { const a = cr2() * 6.28, q = Math.sqrt(cr2()) * 0.75; g.disc(x + Math.cos(a) * R * q, Y + 0.003 + i * 0.001, z + Math.sin(a) * RZ * q, 0.9 + cr2() * 1.3, shade(gc, i % 2 ? 1.06 : 0.94), 9, 0.7 + cr2()); }
+      for (let j = 0; j < n; j++) { const a0 = (j / n) * Math.PI * 2, a1 = ((j + 1) / n) * Math.PI * 2; const P = (k: number, a: number, y: number) => [x + Math.cos(a) * (R + k), y, z + Math.sin(a) * (RZ + k)];
+        g.quad(P(0, a0, 0.075), P(0.24, a0, 0.075), P(0.24, a1, 0.075), P(0, a1, 0.075), shade(CURB, 0.93 + 0.05 * (j % 3))); g.quad(P(0.24, a0, 0.075), P(0.24, a0, 0), P(0.24, a1, 0), P(0.24, a1, 0.075), shade(CURB, 0.74)); g.quad(P(0, a0, 0.02), P(0, a0, 0.075), P(0, a1, 0.075), P(0, a1, 0.02), shade(CURB, 0.8)); }
+      // дорожка вдоль и поперёк, круглая площадка посередине
+      const pc = mix(pal.plaza, 0xe2d6bc, 0.5);
+      g.flat(x - 0.85, z - RZ - 0.24, x + 0.85, z + RZ + 0.24, Y + 0.012, pc); g.flat(x - R - 0.24, z - 0.7, x + R + 0.24, z + 0.7, Y + 0.012, shade(pc, 0.97));
+      g.disc(x, Y + 0.014, z, 2.1, shade(pc, 1.03), 20); g.disc(x, Y + 0.016, z, 1.2, shade(pc, 0.9), 16);
+      for (let i = 0; i < 22; i++) { const a = cr2() * 6.28, q = 0.25 + Math.sqrt(cr2()) * 0.65, px = x + Math.cos(a) * R * q, pz = z + Math.sin(a) * RZ * q; if (Math.abs(px - x) < 1.1 || Math.abs(pz - z) < 1) continue; const h = 0.07 + cr2() * 0.1, c2 = shade(gc, 0.84 + cr2() * 0.28); g.blade(px, pz, h, 0.05, cr2() * 3.1, 0.6, c2); g.blade(px + 0.05, pz + 0.03, h * 0.8, 0.045, cr2() * 3.1, -0.7, c2); }
     }
   }
   return water;

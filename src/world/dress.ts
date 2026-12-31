@@ -46,8 +46,8 @@ export function facadePlan(b: Bld, d: District, bAt: (x: number, z: number) => b
     const n = style === 'tower' ? 1 : Math.max(1, Math.floor((L - 0.8) / 2.7)); const sp = L / n; const di2 = n >> 1; const plain = style === 'tower' || style === 'ware' || style === 'kiosk' || style === 'plain' || !!bd.hollow;
     for (let i = 0; i < n; i++) {
       const t = -L / 2 + sp * (i + 0.5); const isDoor = side === doorSide && i === di2 && !bd.hollow; const f: number[] = [];
-      for (let fl = 0; fl < nf; fl++) { const k = r(); let c = 0; if (!plain) { if (fl > 0 && sp >= 2.4 && k < (style === 'panel' ? 0.4 : 0.26)) c = 1; else if (k < 0.44) c = 2; else if (k < 0.56) c = 3; else if (k < 0.64) c = 4; else if (k < 0.73 && (style === 'old' || style === 'house')) c = 5; else if (k < 0.79 && n > 2) c = 6; else if (k < 0.87 && sp > 2.6) c = 7; } f.push(c); }
-      bays.push({ t, w: sp, kind: isDoor ? 'door' : style === 'shop' || style === 'kiosk' ? 'shop' : 'win', f });
+      for (let fl = 0; fl < nf; fl++) { const k = r(); let c = 0; if (!plain) { if (fl > 0 && sp >= 2.4 && k < (style === 'panel' ? 0.4 : 0.26)) c = 1; else if (k < 0.44) c = 2; else if (k < 0.56) c = 3; else if (k < 0.64) c = 4; else if (k < 0.73 && (style === 'old' || style === 'house')) c = 5; else if (k < 0.79 && n > 2) c = 6; else if (k < 0.87 && sp > 2.6) c = 7; } if (c === 1 && fl >= 3 && (fl + i) % 2) c = 0; f.push(c); }
+      bays.push({ t, w: sp, kind: isDoor ? 'door' : style === 'shop' || style === 'kiosk' || (bd.shopG && side === doorSide && sp >= 2.2 && !plain) ? 'shop' : 'win', f });
     }
     return { side, len: L, bays, open: op };
   });
@@ -62,10 +62,36 @@ class Occ {
   constructor(public ox: number, public oz: number) {}
   mark(x0: number, z0: number, x1: number, z1: number, bit: number) { const a0 = Math.max(0, Math.floor((x0 - this.ox) / G)), a1 = Math.min(GN - 1, Math.floor((x1 - this.ox) / G)), b0 = Math.max(0, Math.floor((z0 - this.oz) / G)), b1 = Math.min(GN - 1, Math.floor((z1 - this.oz) / G)); for (let j = b0; j <= b1; j++) for (let i = a0; i <= a1; i++) this.a[j * GN + i] |= bit; }
   test(x0: number, z0: number, x1: number, z1: number, mask: number): boolean { if (x0 < this.ox + 0.3 || z0 < this.oz + 0.3 || x1 > this.ox + CELL * N - 0.3 || z1 > this.oz + CELL * N - 0.3) return true; const a0 = Math.floor((x0 - this.ox) / G), a1 = Math.floor((x1 - this.ox) / G), b0 = Math.floor((z0 - this.oz) / G), b1 = Math.floor((z1 - this.oz) / G); for (let j = b0; j <= b1; j++) for (let i = a0; i <= a1; i++) if (this.a[j * GN + i] & mask) return true; return false; }
+  /** Повёрнутый прямоугольник: f получает номер каждой клетки сетки, центр которой лежит внутри. */
+  private each(cx: number, cz: number, w: number, l: number, ang: number, pad: number, f: (i: number) => boolean | void): boolean {
+    const c = Math.cos(ang), s = Math.sin(ang), hw = w / 2 + pad, hl = l / 2 + pad, ex = Math.abs(c) * hw + Math.abs(s) * hl, ez = Math.abs(s) * hw + Math.abs(c) * hl;
+    const a0 = Math.max(0, Math.floor((cx - ex - this.ox) / G)), a1 = Math.min(GN - 1, Math.floor((cx + ex - this.ox) / G)), b0 = Math.max(0, Math.floor((cz - ez - this.oz) / G)), b1 = Math.min(GN - 1, Math.floor((cz + ez - this.oz) / G));
+    for (let j = b0; j <= b1; j++) for (let i = a0; i <= a1; i++) { const dx = this.ox + (i + 0.5) * G - cx, dz = this.oz + (j + 0.5) * G - cz; if (Math.abs(dx * c - dz * s) <= hw && Math.abs(dx * s + dz * c) <= hl && f(j * GN + i)) return true; }
+    return false;
+  }
+  markR(cx: number, cz: number, w: number, l: number, ang: number, pad: number, bit: number) { this.each(cx, cz, w, l, ang, pad, (i) => { this.a[i] |= bit; }); }
+  testR(cx: number, cz: number, w: number, l: number, ang: number, pad: number, mask: number): boolean { return this.each(cx, cz, w, l, ang, pad, (i) => (this.a[i] & mask) !== 0); }
+  disc(x: number, z: number, rx: number, rz: number, bit: number) { const a0 = Math.max(0, Math.floor((x - rx - this.ox) / G)), a1 = Math.min(GN - 1, Math.floor((x + rx - this.ox) / G)), b0 = Math.max(0, Math.floor((z - rz - this.oz) / G)), b1 = Math.min(GN - 1, Math.floor((z + rz - this.oz) / G)); for (let j = b0; j <= b1; j++) for (let i = a0; i <= a1; i++) { const u = (this.ox + (i + 0.5) * G - x) / rx, v = (this.oz + (j + 0.5) * G - z) / rz; if (u * u + v * v <= 1) this.a[j * GN + i] |= bit; } }
   line(ax: number, az: number, bx: number, bz: number, w: number, bit: number) { const L = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.ceil(L / 0.4)); for (let i = 0; i <= n; i++) { const x = ax + ((bx - ax) * i) / n, z = az + ((bz - az) * i) / n; this.mark(x - w, z - w, x + w, z + w, bit); } }
 }
 
 /** clear — маска пройденных тестовым игроком клеток (1 м), по районам, в base64. */
+interface PSpec { k: 'lane' | 'square' | 'park'; pts: [number, number][]; w: number; r?: number; rz?: number; n?: number; ph?: number; sides?: number; from?: number; st?: string[]; name?: string }
+const arc = (cx: number, cz: number, r: number, a0: number, a1: number, n = 10): [number, number][] => Array.from({ length: n + 1 }, (_, i) => { const a = ((a0 + ((a1 - a0) * i) / n) * Math.PI) / 180; return [cx + r * Math.cos(a), cz + r * Math.sin(a)] as [number, number]; });
+/** Места района в его собственных координатах. Район 1: путь от дома Миры к главной улице и дальше к фонтану. */
+export const PLACES: Record<number, PSpec[]> = {
+  1: [
+    { k: 'lane', name: 'Переулок от дома', pts: [[37, 46.2], [69, 46.2]], w: 4.4 },
+    { k: 'lane', name: 'Косой переулок', pts: [[50, 46.8], [58, 50.5], [64, 53.6], [70.5, 58.5], [98.5, 86.5]], w: 4.6 },
+    { k: 'square', name: 'Малая площадь', pts: [[100, 100]], w: 0, r: 11.5, n: 8, ph: 0, st: ['shop', 'house', 'shop', 'old'] },
+    { k: 'lane', name: 'Спуск к фонтану', pts: [[100, 113], [89, 128.5]], w: 4.2 },
+    { k: 'park', name: 'Сквер у гаражей', pts: [[45, 141]], w: 0, r: 9.6, rz: 6.6 },
+    { k: 'lane', name: 'Подкова', pts: arc(60, 163, 17.5, 158, 22, 12), w: 4.4 },
+    { k: 'lane', name: 'Проезд к голубятне', pts: [[146, 86], [146, 57]], w: 4.4 },
+    { k: 'square', name: 'Площадь у голубятни', pts: [[148.5, 43.5]], w: 0, r: 8, n: 8, ph: 0 },
+    { k: 'lane', name: 'Кривой переулок', pts: [[136, 114], [140.5, 124], [139, 137], [143, 149], [141, 164]], w: 4.2 },
+  ],
+};
 export function dressWorld(ds: District[], clear: Record<number, string> = {}) {
   const cellAt = (x: number, z: number): string => { for (const d of ds) { const lx = x - d.def.ox, lz = z - d.def.oz; if (lx >= 0 && lz >= 0 && lx < CELL * N && lz < CELL * N) return d.cells[Math.floor(lz / CELL)][Math.floor(lx / CELL)]; } return ' '; };
   for (const d of ds) dress(d, cellAt, clear[d.def.id]);
@@ -81,6 +107,18 @@ function dress(d: District, cellAt: (x: number, z: number) => string, clear?: st
     if(canal && (j===5 || j===8 || j===lane+9 || (j===13 && Math.abs(i-5)<=1)))d.cells[j][i]=':';
     else if((canal && ((i+j*2)%5!==0 && (i+2*j)%7!==0)) ||
       (!canal && (i*3+j*7)%9<(d.def.id===1 && (i<8||i>12||j>10)?7:4))) d.cells[j][i]='.';
+  }
+  // Дома по краю района: часть из них вырастает до пяти–восьми этажей, силуэт города перестаёт быть ровным забором.
+  // Дом, на крыше или у стен которого идёт сюжет, остаётся прежним.
+  for (const b of d.blds) {
+    if (b.name || b.def.hollow || b.def.style) continue;
+    const edge = b.x0 < ox + CELL || b.z0 < oz + CELL || b.x1 > ox + CELL * (N - 1) || b.z1 > oz + CELL * (N - 1); if (!edge) continue;
+    const near = (x: number, z: number, m: number) => x > b.x0 - m && x < b.x1 + m && z > b.z0 - m && z < b.z1 + m;
+    if (d.ents.some((e) => e.t !== 'walker' && e.t !== 'prop' && e.p[1] > 2.5 && near(e.p[0], e.p[2], 9)) || d.climbs.some((c) => near(c.x, c.z, 6)) || d.wires.some((w) => near(w.a[0], w.a[2], 6) || near(w.b[0], w.b[2], 6))) continue;
+    const k = rng(b.seed * 43 + 9)(); if (k < 0.38) continue;
+    const nfl = k < 0.62 ? 5 : k < 0.8 ? 6 : k < 0.92 ? 7 : 8, h = nfl * 3 + 0.7;
+    const sol = d.solids.find((q) => q.vis === 'bld' && Math.abs(q.x - (b.x0 + b.x1) / 2) < 0.01 && Math.abs(q.z - (b.z0 + b.z1) / 2) < 0.01 && Math.abs(q.sy - b.h) < 0.01); if (!sol) continue;
+    sol.sy = h; sol.y = h / 2; b.h = h; b.def = { ...b.def, h };
   }
   // --- что уже занято ---
   for (const s of d.solids) { if (s.y - s.sy / 2 > 3.4) continue; occ.mark(s.x - s.sx / 2 - 0.25, s.z - s.sz / 2 - 0.25, s.x + s.sx / 2 + 0.25, s.z + s.sz / 2 + 0.25, 1); }
@@ -134,13 +172,17 @@ function dress(d: District, cellAt: (x: number, z: number) => string, clear?: st
   const high = d.ents.filter((e) => e.p[1] > 2.5);
   /** Высокий дом не ставится рядом с тем, что лежит на крышах: прыжки между крышами остаются прежними. */
   const canTall = (x: number, z: number) => !high.some((e) => Math.hypot(e.p[0] - x, e.p[2] - z) < 14) && !d.climbs.some((c) => Math.hypot(c.x - x, c.z - z) < 9);
+  const TALL_SHARE = 0.3;
+  /** Высокий дом не встаёт над проводом, по которому ходит кот, и вплотную к сюжетному дому. */
+  const tallFree = (x: number, z: number, rad: number) => !d.wires.some((w) => { const ax = w.a[0], az = w.a[2], bx = w.b[0] - ax, bz = w.b[2] - az, L2 = bx * bx + bz * bz || 1, t = Math.max(0, Math.min(1, ((x - ax) * bx + (z - az) * bz) / L2)); return Math.hypot(ax + bx * t - x, az + bz * t - z) < rad + 6; });
   const freeB = (x0: number, z0: number, x1: number, z1: number, m: number) => !occ.test(x0 - m, z0 - m, x1 + m, z1 + m, 7);
-  const addBld = (x0: number, z0: number, x1: number, z1: number, style: string, cr: () => number, seed: number, front?: Side): Bld => {
+  const addBld = (x0: number, z0: number, x1: number, z1: number, style: string, cr: () => number, seed: number, front?: Side, ex?: { angle: number }): Bld => {
     const cx=(x0+x1)/2,cz=(z0+z1)/2;
     let w=x1-x0,l=z1-z0,angle=0;
     const small=Math.min(w,l)<5,k=cr();
     // Направление меняется вдоль переулка, одна семья фасадов на изгиб.
-    if(!front && style!=='garage' && (seed%3!==0 || d.def.id===1) && Math.max(w,l)<18){
+    if(ex)angle=ex.angle;
+    else if(!front && style!=='garage' && (seed%3!==0 || d.def.id===1) && Math.max(w,l)<18){
       angle=.34*Math.sin(cx*.084+cz*.07)+.148*Math.cos(cz*.21);
       if(Math.abs(angle)<.09)angle=0;
       const c=Math.cos(angle),s=Math.abs(Math.sin(angle));
@@ -148,7 +190,7 @@ function dress(d: District, cellAt: (x: number, z: number) => string, clear?: st
       const scale=Math.min(1,(w+margin)/(c*w+s*l),(l+margin)/(s*w+c*l));
       w*=scale;l*=scale;
     }
-    if(front && style!=='garage'){
+    if(front && !ex && style!=='garage'){
       const row=front==='N'||front==='S',u=row?cx:cz;
       const side=front==='N'||front==='W'?1:-1;
       const e=Math.round(((row?cz:cx)-side*(10-(BAND_IN+BAND_OUT)/2))/10)*10;
@@ -158,18 +200,94 @@ function dress(d: District, cellAt: (x: number, z: number) => string, clear?: st
       const wd=((row?w:l)-.48-(row?l:w)*sin)/cos;
       if(row)w=wd;else l=wd;
     }
-    const h = style === 'garage' ? 2.4 + cr() * 0.4 : style === 'kiosk' ? 3 : style === 'ware' ? 4.5 + cr() * 2 : k < (small ? 0.5 : 0.22) ? 3.5 + cr() * 0.4 : k < 0.7 || !canTall(cx, cz) ? 6.4 + cr() * 0.5 : 9.3 + cr() * 0.6;
-    const roof = style === 'old' || (style === 'house' && cr() < 0.6) ? 'gable' : 'flat';
+    let h = style === 'garage' ? 2.4 + cr() * 0.4 : style === 'kiosk' ? 3 : style === 'ware' ? 4.5 + cr() * 2 : k < (small ? 0.5 : 0.22) ? 3.5 + cr() * 0.4 : k < 0.7 || !canTall(cx, cz) ? 6.4 + cr() * 0.5 : 9.3 + cr() * 0.6;
+    let roof = style === 'old' || (style === 'house' && cr() < 0.6) ? 'gable' : 'flat';
+    // Высокие дома: от пяти этажей. Число этажей растёт с шириной дома, узкий дом выше шести не поднимается.
+    // Рядом с сюжетными крышами, лазами и верёвками таких домов нет: прыжки между крышами остаются прежними.
+    const tallK = rng(seed * 61 + 17)();
+    if (h > 6 && style !== 'ware' && Math.min(w, l) >= 4.6 && tallK < TALL_SHARE && canTall(cx, cz) && tallFree(cx, cz, Math.max(w, l) / 2)) {
+      const cap = Math.min(w, l) < 5.6 ? 5 : Math.max(w, l) > 10 ? 8 : 6;
+      const nfl = Math.min(cap, 5 + ((tallK / TALL_SHARE * 4) | 0));
+      h = nfl * 3 + 0.7 + (seed % 5) * 0.06; if (nfl >= 6 || style === 'shop') roof = 'flat';
+    }
     const b: Bld = { d: d.def.id, angle, x0:cx-w/2, z0:cz-l/2, x1:cx+w/2, z1:cz+l/2, h, def: { h, style: style as any, roof: roof as any, col: FCOL[(cr() * FCOL.length) | 0], roofCol: FROOF[(cr() * FROOF.length) | 0] }, seed };
     d.blds.push(b); d.solids.push({ angle, x: cx, y: h / 2, z: cz, sx: w, sy: h, sz: l, surf: 'roof', vis: 'bld' });
     if (roof === 'gable') { const axis = w >= l ? 'x' : 'z'; const span = axis === 'x' ? l : w; d.solids.push({ angle, x: cx, y: h, z: cz, sx: w, sy: 0, sz: l, gable: { rh: Math.min(3.2, span * 0.28), axis }, surf: 'tile', vis: 'none' }); }
     const pad=angle?.55:.25;
-    if(angle){
+    if(angle && !ex){
       const c=Math.cos(angle),s=Math.abs(Math.sin(angle)),dx=(w*c+l*s)/2,dz=(w*s+l*c)/2;
       occ.mark(cx-dx-.12,cz-dz-.12,cx+dx+.12,cz+dz+.12,1);
     }
-    occ.mark(x0-pad,z0-pad,x1+pad,z1+pad,1); (b as any).fill = true; if (front) (b as any).front = front; return b;
+    if(ex){occ.markR(cx,cz,w,l,angle,.3,1);(b as any).row=true;}
+    else occ.mark(x0-pad,z0-pad,x1+pad,z1+pad,1); (b as any).fill = true; if (front) (b as any).front = front; return b;
   };
+  // --- места: переулки под углом и по дуге, площади, скверы. Они ставятся раньше остальных домов и задают форму кварталу ---
+  const cellOk = (x: number, z: number) => { const c = Math.floor((x - ox) / CELL), rr = Math.floor((z - oz) / CELL); if (!(c >= 1 && rr >= 1 && c < N - 1 && rr < N - 1)) return false; const ch = d.cells[rr][c]; if (ch === '.') return true; if (ch !== '=') return false;
+    // на дороге дом может занять только полосу у её края, там же, где стоят ряды вдоль улицы
+    const fx = x - ox - c * CELL, fz = z - oz - rr * CELL; return (d.cells[rr - 1][c] !== '=' && fz < BAND_OUT) || (d.cells[rr + 1][c] !== '=' && fz > CELL - BAND_OUT) || (d.cells[rr][c - 1] !== '=' && fx < BAND_OUT) || (d.cells[rr][c + 1] !== '=' && fx > CELL - BAND_OUT); };
+  const canPlace = (cx: number, cz: number, w: number, l: number, ang: number, m: number) => {
+    const c = Math.cos(ang), s = Math.sin(ang);
+    for (const u of [-0.5, 0, 0.5]) for (const v of [-0.5, 0, 0.5]) { const lx = u * w, lz = v * l; if (!cellOk(cx + lx * c + lz * s, cz + lz * c - lx * s)) { return false; } }
+    return !occ.testR(cx, cz, w, l, ang, m, 7);
+  };
+  let rowSeed = 0;
+  /** Дом, стена которого идёт вдоль (tx, tz), а фасад с дверью смотрит по (nx, nz). */
+  const placeAt = (cx: number, cz: number, along: number, deep: number, tx: number, tz: number, nx: number, nz: number, style: string, cr: () => number): Bld | null => {
+    let ang = Math.atan2(-tz, tx), w = along, l = deep;
+    while (ang > Math.PI / 4) { ang -= Math.PI / 2; [w, l] = [l, w]; } while (ang <= -Math.PI / 4) { ang += Math.PI / 2; [w, l] = [l, w]; }
+    if (Math.abs(ang) < 0.02) ang = 0;
+    if (!canPlace(cx, cz, w, l, ang, 0.12)) return null;
+    const c = Math.cos(ang), s = Math.sin(ang), u = nx * c - nz * s, v = nx * s + nz * c;
+    const front: Side = Math.abs(u) > Math.abs(v) ? (u > 0 ? 'E' : 'W') : v > 0 ? 'S' : 'N';
+    return addBld(cx - w / 2, cz - l / 2, cx + w / 2, cz + l / 2, style, cr, d.def.seed * 5000 + 90000 + rowSeed++ * 13, front, { angle: ang });
+  };
+  const specs = PLACES[d.def.id] ?? []; d.places = [];
+  const poly = (pts: [number, number][]) => { const acc = [0]; for (let i = 1; i < pts.length; i++) acc.push(acc[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])); const L = acc[acc.length - 1];
+    return { L, at: (t: number): [number, number, number, number] => { t = Math.max(0, Math.min(L, t)); let i = 1; while (i < pts.length - 1 && acc[i] < t) i++; const a = pts[i - 1], b = pts[i], sl = acc[i] - acc[i - 1] || 1, k = (t - acc[i - 1]) / sl; return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, (b[0] - a[0]) / sl, (b[1] - a[1]) / sl]; } }; };
+  // сначала всё открытое пространство, потом дома: ряд не встанет на площадь и поперёк соседнего переулка
+  for (const sp of specs) {
+    const pts = sp.pts.map(([x, z]) => [x + ox, z + oz] as [number, number]);
+    if (sp.k === 'lane') { for (let i = 0; i + 1 < pts.length; i++) { const [ax, az] = pts[i], [bx, bz] = pts[i + 1], L = Math.hypot(bx - ax, bz - az), ang = Math.atan2(-(bz - az), bx - ax); occ.markR((ax + bx) / 2, (az + bz) / 2, L + 0.6, sp.w, ang, 0, 4); occ.markR((ax + bx) / 2, (az + bz) / 2, L + 0.6, 1.4, ang, 0, 2); } }
+    else { occ.disc(pts[0][0], pts[0][1], sp.r!, sp.rz ?? sp.r!, 4); if (sp.k === 'park') occ.disc(pts[0][0], pts[0][1], sp.r! - 0.6, (sp.rz ?? sp.r!) - 0.6, 32); }
+    d.places.push({ k: sp.k, pts, w: sp.w, r: sp.r, rz: sp.rz, name: sp.name });
+  }
+  for (const sp of specs) {
+    const pts = sp.pts.map(([x, z]) => [x + ox, z + oz] as [number, number]); const cr = rng(d.def.seed * 389 + rowSeed * 7 + 3); const st = sp.st ?? ['house', 'old', 'house', 'shop', 'old'];
+    if (sp.k === 'lane') {
+      const pl = poly(pts);
+      for (const side of [1, -1]) {
+        if (sp.sides && !(sp.sides & (side > 0 ? 1 : 2))) continue;
+        let t = sp.from ?? 0.4;
+        while (t < pl.L - 3.6) {
+          let done = false;
+          for (const wd of [6.2 + cr() * 3.4, 5.4, 4.4]) {
+            if (t + wd > pl.L + 0.5) continue; const dp = wd < 5 ? 4.6 : 5.2 + cr() * 1.8;
+            const a = pl.at(t), b = pl.at(t + wd), tl = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, tx = (b[0] - a[0]) / tl, tz = (b[1] - a[1]) / tl, nx = -tz * side, nz = tx * side;
+            // на дуге хорда короче пути: дом отодвигается так, чтобы углы не выходили в переулок
+            const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2, m = pl.at(t + wd / 2), sag = Math.max(0, (m[0] - mx) * nx + (m[1] - mz) * nz), off = sp.w / 2 + 0.25 + sag + dp / 2;
+            if (placeAt(mx + nx * off, mz + nz * off, tl - 0.12, dp, tx, tz, -nx, -nz, st[(cr() * st.length) | 0], cr)) { t += wd + (cr() < 0.18 ? 1.5 : 0.06); done = true; break; }
+          }
+          if (!done) t += 1.2;
+        }
+      }
+    } else if (sp.k === 'square' && sp.n) {
+      // дома по кругу лицом к центру: углы площади срезаны, а не прямые
+      const [x, z] = pts[0], R = sp.r! + 0.3, n = sp.n;
+      for (let i = 0; i < n; i++) { const a = (sp.ph ?? 0) + (i * Math.PI * 2) / n, dp = 5 + cr() * 1.6, wd = Math.min(8.5, 2 * R * Math.tan(Math.PI / n) - 0.25), ux = Math.cos(a), uz = Math.sin(a);
+        placeAt(x + ux * (R + dp / 2), z + uz * (R + dp / 2), wd, dp, -uz, ux, -ux, -uz, st[(cr() * st.length) | 0], cr); }
+    }
+  }
+  // обстановка мест: скамейки лицом к середине, фонари, деревья, вазоны
+  for (const pl of d.places) {
+    if (pl.k === 'lane') continue; const [x, z] = pl.pts[0], R = pl.r!, RZ = pl.rz ?? R, pr = rng(d.def.seed * 71 + Math.round(x * 3 + z));
+    if (pl.k === 'park') {
+      for (const [u, v] of [[-0.55, -0.45], [0.55, -0.45], [-0.55, 0.45], [0.55, 0.45], [-0.82, 0], [0.82, 0]]) put('tree', x + u * R * 0.9 + (pr() - 0.5), z + v * RZ * 0.9 + (pr() - 0.5), pr() * 6, { v: (pr() * 1000) | 0, s: 0.9 + pr() * 0.4 });
+      for (const sg of [-1, 1]) { put('bench', x + sg * 2.9, z - 1.25, 0, {}); put('bench', x + sg * 2.9, z + 1.25, Math.PI, {}); put('bush', x + sg * R * 0.3, z - sg * RZ * 0.62, 0, { v: (pr() * 1000) | 0 }); put('flowers', x + sg * R * 0.34, z + sg * RZ * 0.5, 0, { v: (pr() * 1000) | 0, soft: true }); put('flowers', x - sg * R * 0.62, z + sg * RZ * 0.2, 0, { v: (pr() * 1000) | 0, soft: true }); }
+    } else {
+      const n = R > 10 ? 8 : 6; for (let i = 0; i < n; i++) { const a = Math.PI / n + (i * Math.PI * 2) / n, ux = Math.cos(a), uz = Math.sin(a), rr = R - 1.5, px = x + ux * rr, pz = z + uz * rr; if (!cellOk(px, pz)) continue;
+        const yaw = Math.atan2(-ux, -uz); if (i % 2 === 0) put('bench', px, pz, yaw, {}); else put('planter', px, pz, yaw, { v: (pr() * 1000) | 0 }); }
+    }
+  }
   const SMALL: [number, number, number][] = [[5.6, 0, 0], [4.8, -1.3, -1.3], [4.8, 1.3, -1.3], [4.8, -1.3, 1.3], [4.8, 1.3, 1.3], [4.2, -1.8, 0], [4.2, 1.8, 0], [4.2, 0, -1.8], [4.2, 0, 1.8]];
   for (let rr = 1; rr < N - 1; rr++) for (let c = 1; c < N - 1; c++) {
     if (d.cells[rr][c] !== '.' || filled.has(rr * N + c)) continue; const cr = rng(d.def.seed * 733 + rr * 41 + c * 7); if (cr() > fp) continue;
@@ -225,7 +343,7 @@ function dress(d: District, cellAt: (x: number, z: number) => string, clear?: st
 
   // Торговые переулки: через улицу можно пройти по растяжке с флажками.
   // Оба конца лежат на настоящих плоских крышах. Никаких подвешенных концов.
-  const shopRows=d.blds.filter(b=>(b as any).front && b.def.roof==='flat' && b.h>=3.3);
+  const shopRows=d.blds.filter(b=>(b as any).front && !(b as any).row && b.def.roof==='flat' && b.h>=3.3);
   const linked=new Set<Bld>();
   const anchor=(b:Bld,front:Side)=>{
     const a=sideInfo(b,front),x=(b.x0+b.x1)/2,z=(b.z0+b.z1)/2;
@@ -345,7 +463,7 @@ function dress(d: District, cellAt: (x: number, z: number) => string, clear?: st
   }
 
   // Подходы к поворотам оставляем свободными от лавок и уличных кашпо.
-  for(const b of d.blds)if(b.angle && (b as any).front){
+  for(const b of d.blds)if(b.angle && (b as any).front && !(b as any).row){
     const x=(b.x0+b.x1)/2,z=(b.z0+b.z1)/2,c=Math.cos(b.angle),s=Math.sin(b.angle);
     for(const u of [b.x0-x-.33,b.x1-x+.33])for(const v of [b.z0-z,b.z1-z])
       keep(x+u*c+v*s,z+v*c-u*s,.83);
@@ -356,12 +474,22 @@ function dress(d: District, cellAt: (x: number, z: number) => string, clear?: st
   const WALL_GAR = ['tires', 'barrel', 'crates', 'cone', 'bin', 'bike', 'tires'];
   const WALL_WARE = ['crates', 'barrel', 'crates', 'dumpster', 'cone', 'tires', 'pump', 'bin'];
   for (const b of d.blds) {
+    if (d.def.id === 1 && (b as any).fill && !b.name && inBlock(b) && b.h > 6 && ['house', 'old', 'panel'].includes(b.def.style ?? '') && rng(b.seed * 43 + 1)() < 0.5) b.def.shopG = true;
     const plan = facadePlan(b, d, bAt); b.plan = plan; if ((b as any).fill) plan.filler = true; const br = rng(b.seed * 53 + 3);
     // дом-вставка рисуется готовой моделью, если нашлась подходящая по пропорциям; балконов и вещей на крыше у такого дома нет
-    if ((b as any).fill && !(b as any).front && b.h>=6 && plan.roof==='flat' && b.seed%3===0 && plan.style !== 'garage' && plan.style !== 'ware' && plan.style !== 'container') {
+    if ((b as any).fill && (!(b as any).front || (b as any).row) && b.h>=6 && plan.roof==='flat' && b.seed%3===0 && plan.style !== 'garage' && plan.style !== 'ware' && plan.style !== 'container') {
       const hr = rng(b.seed * 97 + 11); const si = sideInfo(b, plan.doorSide); const W = si.len, D = si.ax ? b.z1 - b.z0 : b.x1 - b.x0; const H = b.h;
       const ok = HOUSES.filter(([, mw, mh, ml]) => { const sx = W / mw, sz = D / ml, sy = H / mh, k = Math.sqrt(sx * sz); return sx / sz > 0.62 && sx / sz < 1.6 && sy / k > 0.72 && sy / k < 1.38; });
+      // В образцовом квартале готовая модель не повторяет соседнюю.
+      const rich = d.def.id === 1 && inBlock(b); const taken = rich ? new Set(d.blds.filter((o) => o !== b && (o as any).kit && Math.hypot((o.x0 + o.x1 - b.x0 - b.x1) / 2, (o.z0 + o.z1 - b.z0 - b.z1) / 2) < 30).map((o) => (o as any).kit[0])) : null; const fresh = taken ? ok.filter((m) => !taken.has(m[0])) : ok; if (fresh.length) ok.splice(0, ok.length, ...fresh);
       if (ok.length) { const m = ok[(hr() * ok.length) | 0]; (b as any).kit = [m[0], Math.atan2(si.nx, si.nz), W / m[1], H / m[2], D / m[3]]; for (const fs of plan.sides) for (const bay of fs.bays) for (let fl = 1; fl < bay.f.length; fl++) if (bay.f[fl] === 1) bay.f[fl] = 0; }
+    }
+    // Образцовый квартал: у каждого дома свой характер, отличный от соседей — цвет стен, обрамление окон, углы.
+    if (d.def.id === 1 && !(b as any).kit && !b.name && !b.def.hollow && inBlock(b) && ['house', 'old', 'panel', 'shop'].includes(plan.style)) {
+      const lr = rng(b.seed * 71 + 29); const near = d.blds.filter((o) => o !== b && Math.hypot((o.x0 + o.x1 - b.x0 - b.x1) / 2, (o.z0 + o.z1 - b.z0 - b.z1) / 2) < 22);
+      const cols = new Set(near.map((o) => o.def.col)); if (b.def.col === undefined || cols.has(b.def.col)) { const free = FCOL.filter((c) => !cols.has(c)); if (free.length) b.def.col = free[(lr() * free.length) | 0]; }
+      const heads = near.filter((o) => o.plan?.look).map((o) => o.plan!.look!.head); const hf = [1, 2, 3, 4, 0].filter((k) => !heads.includes(k)); const head = hf.length ? hf[(lr() * hf.length) | 0] : 1 + ((lr() * 4) | 0);
+      const qs = near.filter((o) => o.plan?.look).map((o) => o.plan!.look!.quoin); const qf = [0, 1, 2].filter((k) => !qs.slice(-2).includes(k)); plan.look = { head, quoin: qf.length ? qf[(lr() * qf.length) | 0] : (lr() * 3) | 0 };
     }
     const begin=d.solids.length;
     if(!(b as any).kit && !b.def.hollow && plan.y0===0) for(const fs of plan.sides){
@@ -404,7 +532,7 @@ function dress(d: District, cellAt: (x: number, z: number) => string, clear?: st
           for(let f=0;f<plan.nf;f++){
             const gr=f===0 && plan.y0===0; if(full && gr)continue; const yb=plan.y0+f*plan.fh,code=bay.f[f]??0;
             if(gr && bay.kind==='door'){ const hw=(plan.style==='shop'?1:.95)/2; part(bay.t,hw*2+1,.75,0,.14,'stone'); part(bay.t,hw*2+.6,.42,.14,.26,'stone'); continue; }
-            if(gr && bay.kind==='shop'){ if(plan.style==='kiosk'){ sill(bay.t,Math.min(bay.w-.6,2.2),1); part(bay.t,bay.w-.4,.34,.86,.93,'wood'); } continue; }
+            if(gr && bay.kind==='shop'){ if(plan.style==='kiosk'){ sill(bay.t,Math.min(bay.w-.6,2.2),1); part(bay.t,bay.w-.4,.34,.86,.93,'wood'); } else if(plan.look) part(bay.t,Math.min(bay.w-.5,2.4)+.28,.3,0,2.6,'stone'); continue; }
             if(plan.style==='tower'){ sill(bay.t,.62,yb+plan.fh*.4); continue; }
             if(plan.style==='ware'){ if(f===plan.nf-1)sill(bay.t,Math.min(1.9,bay.w-.6),b.h-1.75); continue; }
             if(code===6 || (code===1 && !gr))continue;
@@ -579,6 +707,7 @@ function dress(d: District, cellAt: (x: number, z: number) => string, clear?: st
 }
 /** Образцовый квартал у дома Миры (ТЗ 3.0, раздел 6): границы в метрах района. */
 export const BLOCK:[number,number,number,number]=[0,10,60,70];
+const inBlock=(b:Bld)=>{const x=(b.x0+b.x1)/2,z=(b.z0+b.z1)/2;return x>=BLOCK[0]&&x<=BLOCK[2]&&z>=BLOCK[1]&&z<=BLOCK[3];};
 /** Что считается «есть на что посмотреть» на уровне глаз кота. Этим же списком пользуется tests/unit/fill.test.ts. */
 export const DULL=new Set(['grass','pit','wire','laundry','upole','slamp']);
 export function lowThings(d:District):[number,number][]{

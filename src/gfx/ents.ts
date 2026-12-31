@@ -49,6 +49,7 @@ function parts(e: Ent): Parts | null {
     case 'lever':
       if (look === 'handle') { b.box(-0.07, -0.16, -0.02, 0.07, 0.16, 0.03, 0xf4f1e8); p.mv = new GB(); p.mv.box(-0.03, -0.03, 0.03, 0.03, 0.03, 0.09, GOLD, { ao: 0 }); p.mv.box(-0.03, -0.03, 0.06, 0.03, 0.22, 0.1, GOLD, { ao: 0 }); p.pivot = [0, 0, 0]; p.anim = 'rotz'; }
       else if (look === 'switch') { b.box(-0.18, -0.25, -0.02, 0.18, 0.25, 0.1, 0x5f6a78); b.box(-0.12, -0.19, 0.1, 0.12, 0.19, 0.12, GOLD, { ao: 0 }); p.mv = new GB(); p.mv.box(-0.03, 0, -0.03, 0.03, 0.34, 0.03, DARK, { ao: 0 }); p.mv.ball(0, 0.36, 0, 0.065, 0.065, 0.065, RED, 6, 5, 0.1); p.pivot = [0, 0, 0.12]; p.anim = 'rotx'; }
+      else if (look === 'chest') { b.box(-0.36, 0, -0.24, 0.36, 0.34, 0.24, 0x8a5a3c, { ao: 0.2 }); for (const x of [-0.3, 0, 0.3]) b.box(x - 0.035, 0, -0.25, x + 0.035, 0.345, 0.25, GOLD, { ao: 0 }); b.box(-0.06, 0.2, 0.24, 0.06, 0.32, 0.27, GOLD, { ao: 0 }); p.mv = new GB(); p.mv.box(-0.37, 0, 0, 0.37, 0.16, 0.5, 0x9a6844, { ao: 0.1, top: 0xa87850 }); for (const x of [-0.3, 0, 0.3]) p.mv.box(x - 0.035, 0, -0.01, x + 0.035, 0.17, 0.51, GOLD, { ao: 0 }); p.pivot = [0, 0.34, -0.25]; p.anim = 'lid'; }
       else { b.box(-0.22, 0, -0.14, 0.22, 0.14, 0.14, 0x5f6a78); b.box(-0.04, 0.14, -0.1, 0.04, 0.16, 0.1, DARK, { ao: 0 }); p.mv = new GB(); p.mv.cyl(0, 0, 0, 0.035, 0.03, 0.85, METAL, 6); p.mv.ball(0, 0.9, 0, 0.09, 0.09, 0.09, RED, 7, 5, 0.1); p.pivot = [0, 0.12, 0]; p.anim = 'rotx'; }
       return p;
     case 'hold':
@@ -70,6 +71,7 @@ function parts(e: Ent): Parts | null {
         case 'hook': b.cyl(0, 0, 0, 0.04, 0.04, 0.5, DARK, 6); b.beam([0, 0.5, 0], [0.12, 0.42, 0], 0.02, DARK); for (let i = 0; i < 4; i++) { const c = [RED, GOLD, 0x4aa3df, 0x6cc070][i]; on.tri([0.1 + i * 0.16, 0.44, 0], [0.24 + i * 0.16, 0.44, 0], [0.17 + i * 0.16, 0.2, 0], c); on.tri([0.24 + i * 0.16, 0.44, 0], [0.1 + i * 0.16, 0.44, 0], [0.17 + i * 0.16, 0.2, 0], c); } break;
         case 'bud': b.cyl(0, 0, 0, 0.03, 0.025, 0.5, 0x5a8a3a, 5); b.ball(0.1, 0.2, 0, 0.12, 0.02, 0.06, 0x6aa84a, 5, 3, 0); off.ball(0, 0.6, 0, 0.1, 0.15, 0.1, 0x9ad08a, 7, 5, 0.2); for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; on.ball(Math.cos(a) * 0.17, 0.56, Math.sin(a) * 0.17, 0.13, 0.04, 0.13, 0xf28ab2, 6, 3, 0.1); } ol.ball(0, 0.6, 0, 0.09, 0.07, 0.09, 0xffe07a, 6, 4, 0); p.glow = [0, 0.65, 0, 1.6, 0xffb0d0]; break;
         case 'trace': pawPrints(off, 0x7a8290); pawPrints(ol, 0xfff0a0); p.glow = [0, 0.15, 0, 1.8, 0xffd860]; break;
+        case 'chest': b.box(-0.36, 0, -0.24, 0.36, 0.34, 0.24, 0x8a5a3c, { ao: 0.2 }); for (const x of [-0.3, 0, 0.3]) b.box(x - 0.035, 0, -0.25, x + 0.035, 0.345, 0.25, GOLD, { ao: 0 }); b.box(-0.06, 0.2, 0.24, 0.06, 0.32, 0.27, GOLD, { ao: 0 }); off.at(0, 0.34, 0.25); off.box(-0.37, 0, -0.5, 0.37, 0.16, 0, 0x9a6844, { ao: 0.1, top: 0xa87850 }); for (const x of [-0.3, 0, 0.3]) off.box(x - 0.035, 0, -0.51, x + 0.035, 0.17, 0.01, GOLD, { ao: 0 }); off.at(); on.box(-0.37, 0.34, -0.3, 0.37, 0.86, -0.22, 0x9a6844, { ao: 0.1 }); ol.ball(0, 0.4, 0, 0.2, 0.12, 0.14, 0xfff0a0, 7, 5, 0); p.glow = [0, 0.5, 0, 2.2, 0xffd860]; break;
         case 'bolt': b.box(-0.22, -0.07, -0.01, 0.22, 0.07, 0.02, DARK); off.cyl(-0.1, -0.03, 0.05, 0.03, 0.03, 0.06, METAL, 6); off.box(-0.2, -0.025, 0.03, 0.12, 0.025, 0.07, METAL, { ao: 0 }); on.box(-0.02, -0.025, 0.03, 0.3, 0.025, 0.07, METAL, { ao: 0 }); on.cyl(0.14, -0.03, 0.05, 0.03, 0.03, 0.06, 0x6cc070, 6); break;
         case 'flag': b.cyl(0, 0, 0, 0.035, 0.03, 1.6, 0xf4f1e8, 6); b.ball(0, 1.62, 0, 0.05, 0.05, 0.05, GOLD, 5, 4, 0); off.box(0.03, 0.2, -0.01, 0.12, 0.5, 0.01, RED, { ao: 0 }); on.quad([0.03, 1.1, 0], [0.75, 1.2, 0], [0.75, 1.5, 0], [0.03, 1.55, 0], RED); on.quad([0.75, 1.2, 0], [0.03, 1.1, 0], [0.03, 1.55, 0], [0.75, 1.5, 0], 0xe2604f); break;
         case 'gull': birdShape(off, 0xf4f4f4); off.ball(0, 0.36, 0.3, 0.05, 0.05, 0.02, 0xbfd8ff, 5, 3, 0); break;
@@ -99,7 +101,7 @@ function parts(e: Ent): Parts | null {
   return null;
 }
 
-interface View { e: Ent; root: THREE.Group; mv?: THREE.Object3D; on?: THREE.Object3D; off?: THREE.Object3D; anim?: string; rig?: Rig; glow?: THREE.Sprite; t: number; home: V3; s: number; a: number; pose?: Pose; path?: number[][]; seg?: number; dir?: number; mark?: THREE.Sprite }
+interface View { cast?: boolean; e: Ent; root: THREE.Group; mv?: THREE.Object3D; on?: THREE.Object3D; off?: THREE.Object3D; anim?: string; rig?: Rig; glow?: THREE.Sprite; t: number; home: V3; s: number; a: number; pose?: Pose; path?: number[][]; seg?: number; dir?: number; mark?: THREE.Sprite }
 const pose = (): Pose => ({ state: 'move', speed: 0, ground: true, vy: 0, carry: false, act: 0, time: 0 });
 
 export class EntViews {
@@ -247,6 +249,7 @@ export class EntViews {
         case 'spinx': if (st) mv.rotation.x += dt * 4; break;
         case 'squash': mv.scale.y = st ? 0.6 + Math.sin(v.t * 6) * 0.35 : 1; break;
         case 'pull': v.a += ((st ? 0.9 : -0.5) - v.a) * Math.min(1, dt * 8); mv.rotation.x = v.a; break;
+        case 'lid': v.a += ((st ? -1.35 : 0) - v.a) * Math.min(1, dt * 6); mv.rotation.x = v.a; break;
         case 'press': mv.position.y = st ? 0.0 : 0.03; break;
         case 'ring': mv.visible = st; if (st) mv.rotation.z = Math.sin(v.t * 7) * 0.45 * Math.max(0.15, 1 - v.a); v.a = st ? Math.min(1, v.a + dt * 0.25) : 0; break;
         case 'bob': break;
@@ -259,6 +262,8 @@ export class EntViews {
       else if (e.t === 'toyboat') { const q = sim.qs.p10; const tg = q >= 0 ? sim.marks.get(`cp${q + 1}`) : null; if (tg) { const tx = tg.p[0], tz = tg.p[2]; r.position.x += (tx - r.position.x) * Math.min(1, dt * 0.9); r.position.z += (tz - r.position.z) * Math.min(1, dt * 0.9); r.rotation.y = Math.atan2(tx - r.position.x, tz - r.position.z); } r.position.y = (sim.w.groundY(r.position.x, r.position.z) < 0 ? -0.45 : 0.02) + Math.sin(v.t * 2) * 0.03; r.rotation.z = Math.sin(v.t * 1.7) * 0.08; }
       else if (v.rig) {
         this.actor(v, dt, time, a);
+        // Тень считается только рядом с героем: дальше карта теней всё равно не достаёт.
+        { const hx = r.position.x - a.x, hz = r.position.z - a.z, c = hx * hx + hz * hz < 24 * 24; if (v.cast !== c) { v.cast = c; r.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) o.castShadow = c; }); } }
         // Прохожий между камерой и героем продолжает движение за кадром.
         if((e.t==='walker'||e.t==='npc') && dx*dx+dz*dz<20 &&
           occludes(r.position.x,r.position.y,r.position.z,v.rig.height,.4))r.visible=false;

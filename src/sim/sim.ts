@@ -120,7 +120,7 @@ export class Sim {
     return this.ents.get(key) ?? null;
   }
   percent(): number {
-    const main = MAIN.filter((m) => this.qs[m] === -1).length / MAIN.length, side = QUESTS.filter((q) => !q.main && this.qs[q.id] === -1).length / 20;
+    const main = MAIN.filter((m) => this.qs[m] === -1).length / MAIN.length, sides = QUESTS.filter((q) => !q.main), side = sides.filter((q) => this.qs[q.id] === -1).length / sides.length;
     const sp = (this.counts.spark ?? 0) / this.sparkTotal, ph = (this.counts.photo ?? 0) / this.photoTotal, rf = this.roofs.size / this.roofTotal;
     return Math.round(100 * (main * 0.5 + side * 0.2 + sp * 0.12 + ph * 0.08 + rf * 0.1));
   }
@@ -186,12 +186,12 @@ export class Sim {
       if (o.near && Math.hypot(this.itemPos(o.near)[0] - e.p[0], this.itemPos(o.near)[2] - e.p[2]) > 9) { this.bubble(e.id, '🏮 ❓'); this.ev({ t: 'sfx', id: 'no' }); return; }
     }
     switch (k) {
-      case 'use': this.set(e.id, o.once ? true : !this.flags[e.id]); this.ev({ t: 'sfx', id: 'lever', at: e.id }); break;
+      case 'use': this.set(e.id, o.once ? true : !this.flags[e.id]); this.ev({ t: 'sfx', id: 'lever', at: e.id }); if (o.give) { this.giveOutfit(o.give); this.ev({ t: 'fx', id: 'spark', at: e.id }); } break;
       case 'hold': h.state = 'hold'; h.holdId = e.id; h.t = 0; h.vx = h.vz = 0; this.ev({ t: 'sfx', id: 'crank', at: e.id }); break;
       case 'paw':
         if (e.t === 'knock') { const it = this.items[e.id], q = o.toW as V3; it.s = 1; it.x = q[0]; it.y = q[1]; it.z = q[2]; this.set(e.id + '_down'); this.ev({ t: 'knock', id: e.id }); }
         else if (e.t === 'pot') { this.collect(e); this.ev({ t: 'sfx', id: 'crash', at: e.id }); }
-        else { this.set(e.id); this.ev({ t: 'sfx', id: 'latch', at: e.id }); this.ev({ t: 'fx', id: 'spark', at: e.id }); }
+        else { this.set(e.id); this.ev({ t: 'sfx', id: 'latch', at: e.id }); this.ev({ t: 'fx', id: 'spark', at: e.id }); if (o.give) this.giveOutfit(o.give); }
         break;
       case 'take': { const it = this.items[e.id]; it.s = 2; h.carry = e.id; this.ev({ t: 'sfx', id: 'take' }); this.dirty = true; break; }
       case 'put':
@@ -218,7 +218,7 @@ export class Sim {
   private collect(e: Ent) {
     if (this.got.has(e.id)) return; this.got.add(e.id);
     const grp = e.o.grp ?? e.t; this.counts[grp] = (this.counts[grp] ?? 0) + 1; this.dirty = true;
-    if (e.t === 'spark') { const n = this.counts.spark; this.ev({ t: 'spark', id: e.id, n }); if (n % 6 === 0 && n <= 54) this.giveOutfit('c_s' + n); if (n === this.sparkTotal) this.set('allsparks'); }
+    if (e.t === 'spark') { const n = this.counts.spark; this.ev({ t: 'spark', id: e.id, n }); if (n % 6 === 0 && n <= 66) this.giveOutfit('c_s' + n); if (n === this.sparkTotal) this.set('allsparks'); }
     else if (e.t === 'pick') this.ev({ t: 'pick', id: e.id, grp, n: this.counts[grp] });
   }
   private auto(h: Hero) {

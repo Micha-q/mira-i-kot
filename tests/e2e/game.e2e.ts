@@ -32,6 +32,21 @@ test('запуск: заставка без ошибок и без чужих а
   expect(w.errors).toEqual([]); expect(w.foreign).toEqual([]);
 });
 
+test('письмо от папы: показывается при первом запуске один раз, кнопка сразу начинает игру @ui', async ({ page }) => {
+  const { errors } = watch(page); const TEXT = 'Мира, дочка, с Новым годом! Ты хотела свою игру про кота, но я сделал игру про тебя и кота! Его зовут Мрак, он черный. Тебе придется играть за вас обоих. Друг без друга вы не сможете. Все задания нужно проходить сообща. Попробуй пройди эту игру и скажи как тебе! Люблю. Папа.';
+  await page.goto('./?letter'); await page.waitForFunction(() => (window as any).__mira, null, { timeout: 90_000 }); const card = page.locator('.letter'); await expect(card).toBeVisible({ timeout: 30_000 });
+  expect(await card.locator('p').allTextContents().then((a) => a.join(' '))).toBe(TEXT); // текст дословно
+  const vp = page.viewportSize()!; const sheet = (await card.locator('.sheet').boundingBox())!, btn = (await page.getByText('Начать играть').boundingBox())!;
+  expect(sheet.x).toBeGreaterThanOrEqual(0); expect(sheet.y).toBeGreaterThanOrEqual(0); expect(sheet.x + sheet.width).toBeLessThanOrEqual(vp.width); expect(sheet.y + sheet.height).toBeLessThanOrEqual(vp.height);
+  expect(btn.height).toBeGreaterThanOrEqual(44); expect(btn.y + btn.height).toBeLessThanOrEqual(sheet.y + sheet.height); // кнопка целиком на листе
+  expect(await card.locator('.txt').evaluate((e) => e.scrollHeight <= e.clientHeight + 1)).toBe(true); // письмо видно целиком, без прокрутки
+  await page.screenshot({ path: `test-results/letter-${vp.width}.png` });
+  await page.getByText('Начать играть').click(); await page.waitForFunction(() => (window as any).__mira.mode === 'play', null, { timeout: 60_000 }); await expect(card).toHaveCount(0);
+  await page.waitForFunction(() => (window as any).__mira.cs !== '', null, { timeout: 60_000 }); await page.evaluate(() => (window as any).__mira.skipCs());
+  await page.goto('./?letter'); await page.waitForFunction(() => (window as any).__mira, null, { timeout: 90_000 }); await expect(page.getByText('Играть', { exact: true })).toBeVisible({ timeout: 30_000 }); await expect(page.locator('.letter')).toHaveCount(0); // второй раз письма нет
+  expect(errors).toEqual([]);
+});
+
 test('игровой экран: не больше шести кнопок, размеры для пальца, пауза и разделы @ui', async ({ page }) => {
   const w = watch(page); await boot(page); await newGame(page); await page.waitForTimeout(800); await shot(page, '02-hud');
   const hud = await page.evaluate(() => [...document.querySelectorAll('.hud > *')].filter((e) => { const r = e.getBoundingClientRect(), s = getComputedStyle(e); return r.width > 0 && s.display !== 'none' && s.visibility !== 'hidden' && +s.opacity > 0.05; }).map((e) => { const r = e.getBoundingClientRect(); return { c: e.className, w: r.width, h: r.height, x: r.left, y: r.top, r: r.right, b: r.bottom }; }));

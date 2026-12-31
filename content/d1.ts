@@ -1,5 +1,7 @@
 import type { DDef } from '../src/world/defs';
 import { passage, throughWindows, animals, photos, picks, props, sparks, walkers } from './h';
+import { HIGH, high } from './high';
+const hi = high(HIGH[0]);
 
 /** Район 1. Двор: дом Миры, площадка, гаражи, бельевые верёвки, голубятня. */
 export const d1: DDef = {
@@ -8,7 +10,7 @@ export const d1: DDef = {
   map: [
     '55566655566655566655',
     '5..................5',
-    '5.HH..a.,,,,,.k.CC.5',
+    '5.HHTWa.,,,,,.k.CC.5',
     '5.HH....,,p,,...CC.5',
     '5.b.....,,,,,......6',
     '5....c......d...LL.6',
@@ -37,6 +39,7 @@ export const d1: DDef = {
     G: { h: 2.2, style: 'garage', roofName: 'Длинные гаражи' },
     A: { h: 6, roofName: 'Дом со спутниковой тарелкой' }, B: { h: 4, roofName: 'Прачечная' },
     K: { h: 8, style: 'tower', col: 0xc7785a, roofName: 'Котельная' }, D: { h: 4, roofName: 'Дом с верандой' },
+    ...hi.b,
   },
   objs: [
     // --- О1: дом Миры ---
@@ -85,7 +88,7 @@ export const d1: DDef = {
     { t: 'biglight', n: 1, at: [30, 41.5] }, { t: 'biglight', n: 2, at: [150, 86] },
     { t: 'tram', id: 'tram1', at: [100, 86] },
     // --- искорки, фото, мелочи ---
-    ...sparks(1, [{ on: 'M', off: [5, 0] }, { on: 'G', off: [-12, 0] }, { at: [14, 186] }, { at: 't', off: [0, -3.2], y: 2.5 }, { on: 'H' }, { on: 'K' }, { on: 'C' }, { at: [70, 52, 4.2], y: 0 }, { in: 'H', off: [-5, -5], y: 1.2 }, { at: 'k', off: [2, 2] }, { on: 'A' }, { on: 'B', off: [8, 0] }]),
+    ...sparks(1, [{ on: 'M', off: [5, 0] }, { on: 'G', off: [-12, 0] }, { at: [14, 186] }, { at: 't', off: [0, -3.2], y: 2.5 }, { on: 'H' }, { on: 'K' }, { on: 'C' }, { at: [70, 52, 4.2], y: 0 }, { in: 'H', off: [-5, -5], y: 1.2 }, { at: 'k', off: [2, 2] }, { on: 'A' }, { on: 'B', off: [8, 0] }, ...hi.sparks]),
     ...photos(1, [['Дом Миры', { at: [30, 46] }], ['Голубятня', { at: [156, 66] }], ['Старый дуб', { at: [105, 42] }], ['Гаражи', { at: [40, 133] }], ['Дворовый пёс', { at: 'j', off: [0, -3] }]]),
     { t: 'nap', on: 'N', off: [3, 0] }, { t: 'nap', on: 'B', off: [-8, 4] },
     { t: 'pot', at: [41.2, 65.2, 1.0] }, { t: 'pot', at: [150.4, 157.8, 3] }, { t: 'pot', on: 'G', off: [10, 2.5] },
@@ -107,5 +110,6 @@ export const d1: DDef = {
     ...props('fountain',[[84.5,134.5]]),
     ...props('statue', [[148.5, 43.5]]), ...props('well', [[105.9, 106.1]]), ...props('lamp', [[47.6, 143.6], [42.4, 138.4]]),
     ...passage(115,165,'sun'),
+    ...hi.objs,
   ],
 };

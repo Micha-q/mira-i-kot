@@ -27,4 +27,7 @@ describe('плющ растёт из опоры', () => {
   it('плющ на фасаде: все плети сходятся в корень на земле', () => {
     for (let seed = 1; seed <= 12; seed++) { const r = rng(seed * 7); const g = new GB(); ivy(g, r, (r() - 0.5) * 6, 0, 1.6 + r() * 1.6, 2.5 + r() * 3, LEAF); const low = pieces(g); expect(low.length, `кусков, вариант ${seed}`).toBe(1); expect(low[0]).toBeLessThanOrEqual(0.01); }
   });
+  it('облегчённый плющ для дальних домов тоже растёт из земли и весит заметно меньше', () => {
+    for (let seed = 1; seed <= 12; seed++) { const r = rng(seed * 7); const far = new GB(), fine = new GB(); ivy(far, r, (r() - 0.5) * 6, 0, 1.6 + r() * 1.6, 2.5 + r() * 3, LEAF, fine); const low = pieces(far); expect(low.length, `кусков, вариант ${seed}`).toBe(1); expect(low[0]).toBeLessThanOrEqual(0.01); expect(far.i.length).toBeLessThan(fine.i.length * 0.4); expect(pieces(fine).length).toBe(1); }
+  });
 });

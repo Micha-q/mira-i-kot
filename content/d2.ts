@@ -1,5 +1,7 @@
 import type { DDef } from '../src/world/defs';
 import { animals, photos, picks, props, sparks, walkers } from './h';
+import { HIGH, high } from './high';
+const hi = high(HIGH[1]);
 
 /** Район 2. Рынок: прилавки, навесы-батуты, пекарня, трамвай. */
 export const d2: DDef = {
@@ -7,7 +9,7 @@ export const d2: DDef = {
   pal: { wall: [0xf3c47c, 0xe7926a, 0xf2dcae, 0xcc7d5e, 0xa3c7c1, 0xe9b3a0], roof: [0x8c5a44, 0x6f7a80, 0x9a6b52], trim: 0xfff6e6, ground: 0xd9cdb8, road: 0x70737e, grass: 0x8cc063, plaza: 0xe2cfa6, leaf: [0x6fae4e, 0x8fc45c], fog: 0xd6e8f0 },
   map: [
     '44455544455544455544',
-    '4..................4',
+    '4..........YZ......4',
     '4.PPP.a..==..DDD...5',
     '4.PPP....==..DDD.b.5',
     '5.c......==........5',
@@ -29,6 +31,7 @@ export const d2: DDef = {
   ],
   ground: { j: ':', k: ':', h: ':' },
   b: {
+    ...hi.b,
     P: { h: 5, hollow: true, inset: 2, col: 0xf0c890, roofCol: 0xa55a3c, roofName: 'Пекарня', floorCol: 0xd9b98c, open: [{ side: 'S', off: -6 }, { side: 'E', off: 0, hole: true, y: 0 }] },
     D: { h: 6, style: 'ware', col: 0xa9b7bd, roofName: 'Трамвайное депо' },
     Q: { h: 3, style: 'kiosk', col: 0xe85d4a, roofName: 'Красный прилавок' }, R: { h: 3, style: 'kiosk', col: 0xf2b63c, roofName: 'Жёлтый прилавок' },
@@ -105,7 +108,7 @@ export const d2: DDef = {
     { t: 'wire', from: 'U', to: 'E' }, { t: 'wire', from: 'V', to: 'W' },
     { t: 'steps', at: [40.2, 75], hs: [1.4], dir: 'W' },
     { t: 'biglight', n: 3, at: [25, 61] }, { t: 'biglight', n: 4, at: [50, 41] }, { t: 'biglight', n: 5, at: [160, 44] },
-    ...sparks(2, [{ on: 'Q', off: [-5, 0] }, { on: 'S' }, { on: 'P', off: [-8, 0] }, { on: 'D' }, { on: 'V', off: [8, 0] }, { on: 'W' }, { at: [47, 31, 0], y: 0.9 }, { at: [15, 185] }, { at: [185, 15] }, { at: [45, 142, 1.4], y: 0 }, { on: 'E', off: [5, 0] }, { at: [150, 186] }]),
+    ...sparks(2, [{ on: 'Q', off: [-5, 0] }, { on: 'S' }, { on: 'P', off: [-8, 0] }, { on: 'D' }, { on: 'V', off: [8, 0] }, { on: 'W' }, { at: [47, 31, 0], y: 0.9 }, { at: [15, 185] }, { at: [185, 15] }, { at: [45, 142, 1.4], y: 0 }, { on: 'E', off: [5, 0] }, { at: [150, 186] }, ...hi.sparks]),
     ...photos(2, [['Пекарня', { at: [29, 44] }], ['Фонтан на площади', { at: [45, 149] }], ['Трамвай', { at: [172, 30] }], ['Рыночный ряд', { at: [45, 65] }], ['Кот на площади', { at: [62, 150] }]]),
     { t: 'nap', on: 'X', off: [-5, 0] }, { t: 'nap', on: 'V', off: [-8, -4] },
     { t: 'pot', on: 'S', off: [6, 2] }, { t: 'pot', on: 'Q', off: [7, 2] }, { t: 'pot', at: [45, 138.6, 0.75] },
@@ -120,5 +123,6 @@ export const d2: DDef = {
     ...props('car', [[97.9, 40, 0], [102.1, 150, 0], [150, 97.9, 1.57]]), ...props('table', [[160, 140], [166, 134], [154, 134]]),
     ...walkers([['woman', [[20, 87], [180, 87]]], ['man', [[180, 113], [20, 113]]], ['gran', [[15, 64], [75, 64], [75, 46], [15, 46]]], ['kid', [[30, 130], [60, 150], [30, 150]]], ['man', [[86, 20], [86, 80]]], ['woman', [[114, 180], [114, 120]]], ['man', [[130, 46], [180, 46], [180, 80]]], ['woman', [[120, 146], [180, 146]]], ['kid', [[20, 99.8], [76, 99.8]]], ['gran', [[160, 180], [120, 180]]]]),
     ...animals([['cat2', 64, 150], ['cat3', 22, 126], ['pigeon', 44, 150], ['pigeon', 48, 152], ['pigeon', 50, 136], ['dog', 150, 104], ['sparrow', 30, 60, 3], ['pigeon', 140, 30, 6], ['cat3', 172, 122]]),
+    ...hi.objs,
   ],
 };

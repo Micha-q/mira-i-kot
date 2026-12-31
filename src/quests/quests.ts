@@ -130,11 +130,22 @@ export const QUESTS: Quest[] = [
   { id: 'p19', name: 'Экскурсия по крышам', d: 5, main: false, giver: 'tourist', req: 'o10.done', icon: '🗺️', give: 'c_crown', steps: [1, 2, 3, 4, 5].map((k) => reach('Покажи крышу с флажком', '🚩', `p19m${k}`)) },
   { id: 'p20', name: 'Фонари всей улицы', d: 5, main: false, giver: 'lamplighter', icon: '🏮', give: 'c_star', steps: [
     f('Держи вентиль. Мрак зажигает', '🏮', 'p20l1&p20l2&p20l3&p20l4', { at: 'p20gas', hint: 'both' })] },
+  // Высотки: по одному заданию на район, наверх ведут ящики, кондиционеры, леса, труба, плющ и провод.
+  { id: 'p21', name: 'Запертая мансарда', d: 1, main: false, giver: 'h1npc', icon: '🚪', give: 'm_violet', steps: [
+    f('Мрак, открой дверь через люк', '🔓', 'h1door', { hint: 'cat' }), f('Мира, открой сундук в мансарде', '🎁', 'h1chest', { hint: 'mira' })] },
+  { id: 'p22', name: 'Флаг на башне', d: 2, main: false, giver: 'h2npc', icon: '🚩', give: 'c_bluecap', steps: [
+    f('Мира, подними мачту на башне', '🚩', 'h2mast', { hint: 'mira' }), f('Мрак, расправь флаг', '🚩', 'h2flag', { hint: 'cat' })] },
+  { id: 'p23', name: 'Носки на высоте', d: 3, main: false, giver: 'h3npc', icon: '🧦', give: 'm_stripe', steps: [
+    count('Мрак, собери носки на высоте', '🧦', 'hsock', 4, { hint: 'cat' }), f('Мира, натяни верёвку на крыше', '🧺', 'h3line', { hint: 'mira' })] },
+  { id: 'p24', name: 'Котёнок в мансарде', d: 4, main: false, giver: 'h4npc', icon: '🐱', give: 'c_sunbow', steps: [
+    f('Мрак, открой дверь через люк', '🔓', 'h4door', { hint: 'cat' }), count('Мира, забери котёнка', '🐱', 'h4kit', 1, { hint: 'mira' }), talk('Верни котёнка хозяину', '🐱', 'h4npc')] },
+  { id: 'p25', name: 'Вдвоём на башне', d: 5, main: false, giver: 'h5npc', icon: '🏙️', give: 'm_sun', steps: [
+    reach('Поднимитесь на башню вдвоём', '🏙️', 'h5top', { who: 'both', hint: 'both' })] },
 ];
 export const MAIN = QUESTS.filter((q) => q.main).map((q) => q.id);
 export const QBY: Record<string, Quest> = Object.fromEntries(QUESTS.map((q) => [q.id, q]));
 
-/** 25 головоломок на двоих: в каждой есть действие только для Миры и только для Мрака. */
+/** 29 головоломок на двоих: в каждой есть действие только для Миры и только для Мрака. */
 export const PUZZLES: Puzzle[] = [
   { id: 'z1', q: 'o1', mira: ['win1', 'door1'], cat: ['key1'] }, { id: 'z2', q: 'o2', mira: ['valve1'], cat: ['ogon2'] },
   { id: 'z3', q: 'o3', mira: ['cart1'], cat: ['bread'] }, { id: 'z4', q: 'o3', mira: ['bread_mama'], cat: ['yard3'] },
@@ -146,11 +157,13 @@ export const PUZZLES: Puzzle[] = [
   { id: 'z18', q: 'p2', mira: ['basket', 'p2slot'], cat: ['sock1', 'sock2', 'sock3', 'sock4', 'sock5'] }, { id: 'z19', q: 'p5', mira: ['pie', 'p5slot'], cat: ['p5plate'] },
   { id: 'z20', q: 'p8', mira: ['p8a'], cat: ['p8b'] }, { id: 'z21', q: 'p9', mira: ['spool'], cat: ['kite'] }, { id: 'z22', q: 'p14', mira: ['c14a', 'c14hook'], cat: ['p14top'] },
   { id: 'z23', q: 'p16', mira: ['p16bell'], cat: ['gull'] }, { id: 'z24', q: 'p17', mira: ['p17tune'], cat: ['p17b1', 'p17b2', 'p17b3'] }, { id: 'z25', q: 'p20', mira: ['p20gas'], cat: ['p20l1', 'p20l2', 'p20l3', 'p20l4'] },
+  { id: 'z26', q: 'p21', mira: ['h1chest'], cat: ['h1door'] }, { id: 'z27', q: 'p22', mira: ['h2mast'], cat: ['h2flag'] },
+  { id: 'z28', q: 'p23', mira: ['h3line'], cat: ['hsock1', 'hsock2', 'hsock3', 'hsock4'] }, { id: 'z29', q: 'p24', mira: ['h4kit1'], cat: ['h4door'] },
 ];
 
 export interface Outfit { id: string; who: Who; slot: 'hat' | 'neck' | 'jacket'; name: string; shape: string; col: number; src: string }
 const o = (id: string, who: Who, slot: Outfit['slot'], name: string, shape: string, col: number, src: string): Outfit => ({ id, who, slot, name, shape, col, src });
-/** 20 вещей Мрака и 10 вещей Миры. src — за что даётся: задание или число искорок. */
+/** 29 вещей Мрака и 18 вещей Миры. src — за что даётся: задание, число искорок (s…) или сундук на высотке (h…). */
 export const OUTFITS: Outfit[] = [
   o('c_cap', 'cat', 'hat', 'Кепка', 'cap', 0xe85d4a, 'p1'), o('c_bow', 'cat', 'neck', 'Бантик', 'bow', 0xf28ab2, 'p3'), o('c_fish', 'cat', 'neck', 'Рыбка на шнурке', 'tag', 0x4aa3df, 'p6'),
   o('c_tophat', 'cat', 'hat', 'Цилиндр', 'tophat', 0x2b2b3a, 'p7'), o('c_leaf', 'cat', 'hat', 'Листик', 'leaf', 0x6cc070, 'p11'), o('c_sailor', 'cat', 'hat', 'Бескозырка', 'sailor', 0xffffff, 'p14'),
@@ -163,6 +176,13 @@ export const OUTFITS: Outfit[] = [
   o('m_chef', 'mira', 'hat', 'Колпак пекаря', 'chef', 0xffffff, 'p5'), o('m_red', 'mira', 'jacket', 'Красная куртка', 'jacket', 0xe85d4a, 'p8'), o('m_blue', 'mira', 'jacket', 'Синяя куртка', 'jacket', 0x4aa3df, 'p9'),
   o('m_sailor', 'mira', 'hat', 'Бескозырка', 'sailor', 0xffffff, 'p10'), o('m_pink', 'mira', 'jacket', 'Розовая куртка', 'jacket', 0xf28ab2, 'p12'), o('m_straw', 'mira', 'hat', 'Соломенная шляпа', 'bucket', 0xe8cf8a, 'p13'),
   o('m_pirate', 'mira', 'hat', 'Треуголка', 'tophat', 0x3a2f2a, 'p15'),
+  o('m_violet', 'mira', 'jacket', 'Сиреневая куртка', 'jacket', 0x9b7fd1, 'p21'), o('c_bluecap', 'cat', 'hat', 'Синяя кепка', 'cap', 0x3f6fd8, 'p22'), o('m_stripe', 'mira', 'neck', 'Голубой шарф', 'scarf', 0x4aa3df, 'p23'),
+  o('c_sunbow', 'cat', 'neck', 'Жёлтый бантик', 'bow', 0xf2c84b, 'p24'), o('m_sun', 'mira', 'hat', 'Жёлтая панама', 'bucket', 0xf2c84b, 'p25'),
+  o('m_h1', 'mira', 'hat', 'Синий берет', 'beret', 0x3f6fd8, 'h1'), o('m_h2', 'mira', 'jacket', 'Жёлтая куртка', 'jacket', 0xf2c84b, 'h2'), o('m_h3', 'mira', 'hat', 'Шляпа трубочиста', 'tophat', 0x2b2b3a, 'h3'),
+  o('m_h4', 'mira', 'jacket', 'Морская куртка', 'jacket', 0x2f4f7a, 'h4'), o('m_h5', 'mira', 'hat', 'Сиреневый берет', 'beret', 0x9b7fd1, 'h5'),
+  o('c_h1', 'cat', 'hat', 'Колпак верхолаза', 'cone', 0xe85d4a, 'h1'), o('c_h2', 'cat', 'neck', 'Серебряный колокольчик', 'bell', 0xd8dde4, 'h2'), o('c_h3', 'cat', 'hat', 'Зелёная кепка', 'cap', 0x6cc070, 'h3'),
+  o('c_h4', 'cat', 'neck', 'Морской шарфик', 'scarf', 0x2f4f7a, 'h4'), o('c_h5', 'cat', 'hat', 'Золотой цилиндр', 'tophat', 0xf2c84b, 'h5'),
+  o('c_s60', 'cat', 'neck', 'Золотой ошейник', 'collar', 0xf2c84b, 's60'), o('c_s66', 'cat', 'hat', 'Розовый пропеллер', 'prop', 0xf28ab2, 's66'),
 ];
 
 /** Время суток по сюжету. */
@@ -178,6 +198,7 @@ export const SAY: Record<string, string> = {
   flagman: '🚩 Помоги с флажками', gramps: '🥧 Жду пирог', kid3: '🪁 Змей застрял', kid3b: '⛵ Догони кораблик!', duckmom: '🐥🐥🐥🐥 ?', watcher: '📷 Сними пять птиц',
   docker: '📦 Флаг — на самый верх', sailor: '🍾 Ищи бутылку', keeper: '🕊️ Чайка проспала', bellman: '🎐 Настрой колокольчики', jamgirl: '🍒 Где варенье?',
   granjam: '🍒 Вот варенье', tourist: '🗺️ Покажи крыши', lamplighter: '🏮 Зажги улицу',
+  h1npc: '🚪 Мансарда захлопнулась', h2npc: '🚩 Флаг на башне упал', h3npc: '🧦 Носки унесло наверх', h4npc: '🐱 Котёнок заперся наверху', h5npc: '🏙️ Гляньте на город сверху',
 };
 export const THANKS = ['Спасибо!', 'Ура!', 'Вот здорово!', 'Молодцы!', 'Как хорошо!'];
 

@@ -76,7 +76,7 @@ describe('полное прохождение', () => {
       if (e.t === 'spark') { put(e.who === 'any' ? 'mira' : e.who, e.id); b.idle(0.1); if (!s.got.has(e.id)) { put('cat', e.id); b.idle(0.1); } if (!s.got.has(e.id)) throw new Error('огонёк не собран ' + e.id); }
       if (e.t === 'photo') { put('mira', e.id); b.act('mira'); if (!s.got.has(e.id)) throw new Error('фото не снято ' + e.id + ' фокус ' + s.focus?.id); }
     }
-    expect(s.counts.spark).toBe(60); expect(s.flags.allsparks).toBe(true);
+    expect(s.counts.spark).toBe(70); expect(s.flags.allsparks).toBe(true);
     for (const d of s.ds) { for (const bl of d.blds) if (bl.def.roofName) { b.tp('cat', (bl.x0 + bl.x1) / 2, (bl.z0 + bl.z1) / 2, bl.h); b.use('cat'); b.idle(0.3); } for (const e of d.ents) if (e.t === 'roof') { b.tp('cat', e.p[0], e.p[2], e.p[1]); b.use('cat'); b.idle(0.3); } }
     expect(s.roofs.size).toBe(s.roofTotal);
     expect(s.percent()).toBe(100);
@@ -86,12 +86,12 @@ describe('полное прохождение', () => {
 
 describe('состав игры по ТЗ', () => {
   const ds = world();
-  it('5 районов, 13 основных и 20 побочных заданий, 25 головоломок', () => {
-    expect(ds.length).toBe(5); expect(MAIN.length).toBe(13); expect(QUESTS.filter((q) => !q.main).length).toBe(20); expect(PUZZLES.length).toBe(25);
+  it('5 районов, 13 основных и 25 побочных заданий, 29 головоломок', () => {
+    expect(ds.length).toBe(5); expect(MAIN.length).toBe(13); expect(QUESTS.filter((q) => !q.main).length).toBe(25); expect(PUZZLES.length).toBe(29);
   });
-  it('60 огоньков, 25 фото, не меньше 40 крыш, 20 + 10 нарядов', () => {
-    expect(s.sparkTotal).toBe(60); expect(s.photoTotal).toBe(25); expect(s.roofTotal).toBeGreaterThanOrEqual(40);
-    expect(OUTFITS.filter((o) => o.who === 'cat').length).toBe(20); expect(OUTFITS.filter((o) => o.who === 'mira').length).toBe(10);
+  it('70 огоньков, 25 фото, не меньше 40 крыш, 29 + 18 нарядов', () => {
+    expect(s.sparkTotal).toBe(70); expect(s.photoTotal).toBe(25); expect(s.roofTotal).toBeGreaterThanOrEqual(40);
+    expect(OUTFITS.filter((o) => o.who === 'cat').length).toBe(29); expect(OUTFITS.filter((o) => o.who === 'mira').length).toBe(18);
   });
   it('в каждой головоломке есть дело только для Миры и только для Мрака', () => {
     for (const z of PUZZLES) {
@@ -102,6 +102,7 @@ describe('состав игры по ТЗ', () => {
   });
   it('каждый наряд можно получить', () => {
     const src = new Set<string>(); for (const q of QUESTS) { if (q.give) src.add(q.give); for (const st of q.steps) if (st.give) src.add(st.give); }
+    for (const e of s.ents.values()) if (e.o.give) src.add(e.o.give as string); // сундуки на высотках
     for (const o of OUTFITS) expect(src.has(o.id) || /^c_s\d+$/.test(o.id), o.id).toBe(true);
   });
   it('реплики не длиннее 6 слов, сценки ссылаются на существующие предметы', () => {

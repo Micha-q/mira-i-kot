@@ -35,6 +35,8 @@ export interface Actions {
 }
 interface Bub { el: HTMLDivElement; at: string; until: number; p: V3 | null }
 
+/** Письмо при первом запуске: текст папы дословно, по абзацам. */
+export const LETTER = ['Мира, дочка, с Новым годом!', 'Ты хотела свою игру про кота, но я сделал игру про тебя и кота! Его зовут Мрак, он черный.', 'Тебе придется играть за вас обоих. Друг без друга вы не сможете. Все задания нужно проходить сообща.', 'Попробуй пройди эту игру и скажи как тебе!', 'Люблю. Папа.'];
 export class UI {
   panel = ''; slot = 0; inGame = false;
   private hud: HTMLDivElement; private goal: HTMLButtonElement; private gi: HTMLDivElement; private gt: HTMLDivElement; private bAct: HTMLButtonElement; private bSwap: HTMLButtonElement; private bCall: HTMLButtonElement; private bJump: HTMLButtonElement;
@@ -144,6 +146,11 @@ export class UI {
     const go = this.btn('Играть', () => this.openSlots(), 'go'); const t = (this.titleEl = el('div', 'title', logo, el('div', 'ver', 'версия ' + this.act.version), el('div', 'row', go, this.btn('Настройки', () => this.openSettings(), 'alt'), this.holdBtn('Родителям', () => this.openParents()))));
     const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1), alone = (navigator as any).standalone || matchMedia('(display-mode: standalone)').matches;
     if (ios && !alone && !this.st.installSeen) { const ok = el('button', '', 'Понятно'); const c = el('div', 'install', el('b', '', 'Поставь игру на экран'), 'Нажми «Поделиться», затем «На экран „Домой“». Так игра откроется во весь экран и сохранения не пропадут.', el('div', '', ok)); ok.onclick = () => { this.st.installSeen = true; saveSettings(this.st); c.remove(); }; t.append(c); }
+    // Письмо от папы: один раз на устройстве, при самом первом запуске. Автоматические проверки открывают его адресом ?letter.
+    if (!this.st.letterSeen && (!navigator.webdriver || location.search.includes('letter'))) {
+      const start = this.btn('Начать играть', async () => { this.st.letterSeen = true; saveSettings(this.st); card.remove(); const list = await this.act.slots(); if (list.length && list.every((s) => s.empty)) this.act.play(list[0].slot, true); }, 'go');
+      const card = el('div', 'letter', el('div', 'sheet', el('div', 'txt scroll', ...LETTER.map((p, i) => el('p', i === 0 ? 'hi' : i === LETTER.length - 1 ? 'sign' : '', p))), start)); t.append(card);
+    }
     this.root.insertBefore(t, this.host);
   }
   hideTitle() { this.titleEl?.remove(); this.titleEl = null; }
@@ -226,7 +233,7 @@ export class UI {
   // ---------- наряды и альбом ----------
   openOutfits(who: 'mira' | 'cat' = this.sim.active) {
     const sim = this.sim; this.act.view(who); const tab = (w: 'mira' | 'cat', name: string) => { const f = el('span', 'face'); f.innerHTML = w === 'cat' ? IC.cat : IC.mira; const b = el('button', 'tab' + (w === who ? ' on' : ''), f, name); b.onclick = () => { this.click(); this.openOutfits(w); }; return b; };
-    const src = (o: Outfit) => (o.src[0] === 's' ? `✨ ${o.src.slice(1)}` : `${QBY[o.src]?.icon ?? '⭐'} ${QBY[o.src]?.name ?? ''}`);
+    const src = (o: Outfit) => (o.src[0] === 's' ? `✨ ${o.src.slice(1)}` : o.src[0] === 'h' ? '🎁 Сундук на высотке' : `${QBY[o.src]?.icon ?? '⭐'} ${QBY[o.src]?.name ?? ''}`);
     const cards = OUTFITS.filter((o) => o.who === who).map((o) => {
       const has = sim.outfits.has(o.id), key = `${o.who}.${o.slot}`, on = sim.wear[key] === o.id; const ci = el('div', 'ci', has ? SHAPE[o.shape] ?? '🎀' : '❓'); ci.style.background = hex(o.col) + '55';
       const c = el('button', 'card' + (on ? ' on' : '') + (has ? '' : ' lock'), ci, has ? o.name : src(o)); c.dataset.slot=o.slot; if (has) c.onclick = () => { this.click(); if (sim.wear[key]===o.id) delete sim.wear[key]; else sim.wear[key] = o.id; sim.dirty = true; this.gfx.ents.applyWear(); this.act.saveLook(); this.snd.play('outfit'); this.openOutfits(who); }; return c;

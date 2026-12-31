@@ -32,7 +32,7 @@ describe('падения', () => {
     expect(n).toBeGreaterThan(3);
   });
   it('Мира падает с края крыши', () => {
-    const sim = new Sim(world()); const b = sim.ds[0].blds.find((x) => !x.def.hollow && x.h > 4 && x.h < 12 && (x.def.roof ?? 'flat') === 'flat' && x.x1 - x.x0 > 4)!;
+    const sim = new Sim(world()); const b = sim.ds[0].blds.find((x) => !x.def.hollow && x.h > 4 && x.h < 12 && (x.def.roof ?? 'flat') === 'flat' && x.x1 - x.x0 > 4 && !x.angle && !sim.ds[0].blds.some((o) => o !== x && o.x1 > x.x0 - 4 && o.x0 < x.x0 + 1 && o.z1 > x.z0 - 1 && o.z0 < x.z1 + 1))!; // к западу от края свободно
     const y = drop(sim, 'mira', b.x0 + 0.6, b.h, (b.z0 + b.z1) / 2, -3, 0, false);
     expect(y).toBeLessThan(b.h - 1.5);
   });

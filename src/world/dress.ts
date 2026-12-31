@@ -49,9 +49,11 @@ export function facadePlan(b: Bld, d: District, bAt: (x: number, z: number) => b
       for (let fl = 0; fl < nf; fl++) { const k = r(); let c = 0; if (!plain) { if (fl > 0 && sp >= 2.4 && k < (style === 'panel' ? 0.4 : 0.26)) c = 1; else if (k < 0.44) c = 2; else if (k < 0.56) c = 3; else if (k < 0.64) c = 4; else if (k < 0.73 && (style === 'old' || style === 'house')) c = 5; else if (k < 0.79 && n > 2) c = 6; else if (k < 0.87 && sp > 2.6) c = 7; } if (c === 1 && fl >= 3 && (fl + i) % 2) c = 0; f.push(c); }
       bays.push({ t, w: sp, kind: isDoor ? 'door' : style === 'shop' || style === 'kiosk' || (bd.shopG && side === doorSide && sp >= 2.2 && !plain) ? 'shop' : 'win', f });
     }
+    // фасад, заданный вручную: по нему проложены маршруты наверх
+    const fa = bd.fac?.[side]; if (fa) bays.forEach((bay, i) => { for (let fl = 0; fl < nf; fl++) { const ch = fa[fl]?.[i]; if (ch === undefined || ch === ' ') continue; if (ch === 'd' || ch === 's' || ch === 'w') { if (fl === 0) bay.kind = ch === 'd' ? 'door' : ch === 's' ? 'shop' : 'win'; continue; } bay.f[fl] = Number(ch); } });
     return { side, len: L, bays, open: op };
   });
-  return { style, roof, nf, fh, y0, sides, doorSide, sign: (r() * 1000) | 0 };
+  return { style, roof, nf, fh, y0, sides, doorSide, sign: (r() * 1000) | 0, lock: !!bd.fac };
 }
 
 const b64 = (s: string): Uint8Array => { const bin = atob(s); const a = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i); return a; };
@@ -115,14 +117,15 @@ function dress(d: District, cellAt: (x: number, z: number) => string, clear?: st
     const edge = b.x0 < ox + CELL || b.z0 < oz + CELL || b.x1 > ox + CELL * (N - 1) || b.z1 > oz + CELL * (N - 1); if (!edge) continue;
     const near = (x: number, z: number, m: number) => x > b.x0 - m && x < b.x1 + m && z > b.z0 - m && z < b.z1 + m;
     if (d.ents.some((e) => e.t !== 'walker' && e.t !== 'prop' && e.p[1] > 2.5 && near(e.p[0], e.p[2], 9)) || d.climbs.some((c) => near(c.x, c.z, 6)) || d.wires.some((w) => near(w.a[0], w.a[2], 6) || near(w.b[0], w.b[2], 6))) continue;
-    const k = rng(b.seed * 43 + 9)(); if (k < 0.38) continue;
-    const nfl = k < 0.62 ? 5 : k < 0.8 ? 6 : k < 0.92 ? 7 : 8, h = nfl * 3 + 0.7;
+    const k = rng(b.seed * 43 + 9)(); if (k < 0.18) continue;
+    const nfl = k < 0.45 ? 5 : k < 0.7 ? 6 : k < 0.88 ? 7 : 8, h = nfl * 3 + 0.7;
     const sol = d.solids.find((q) => q.vis === 'bld' && Math.abs(q.x - (b.x0 + b.x1) / 2) < 0.01 && Math.abs(q.z - (b.z0 + b.z1) / 2) < 0.01 && Math.abs(q.sy - b.h) < 0.01); if (!sol) continue;
     sol.sy = h; sol.y = h / 2; b.h = h; b.def = { ...b.def, h };
   }
   // --- что уже занято ---
   for (const s of d.solids) { if (s.y - s.sy / 2 > 3.4) continue; occ.mark(s.x - s.sx / 2 - 0.25, s.z - s.sz / 2 - 0.25, s.x + s.sx / 2 + 0.25, s.z + s.sz / 2 + 0.25, 1); }
   const keep = (x: number, z: number, rad: number) => occ.mark(x - rad, z - rad, x + rad, z + rad, 2);
+  for (const k of d.keeps ?? []) occ.mark(k[0], k[1], k[2], k[3], 3);
   for (const e of d.ents) {
     if (e.t === 'walker') { const p = (e.o.path as number[][]).map((q) => [q[0] + ox, q[1] + oz]); for (let i = 0; i + 1 < p.length; i++) occ.line(p[i][0], p[i][1], p[i + 1][0], p[i + 1][1], 0.9, 2); continue; }
     if (e.t === 'prop') { keep(e.p[0], e.p[2], 0.8); continue; }
@@ -172,7 +175,7 @@ function dress(d: District, cellAt: (x: number, z: number) => string, clear?: st
   const high = d.ents.filter((e) => e.p[1] > 2.5);
   /** Высокий дом не ставится рядом с тем, что лежит на крышах: прыжки между крышами остаются прежними. */
   const canTall = (x: number, z: number) => !high.some((e) => Math.hypot(e.p[0] - x, e.p[2] - z) < 14) && !d.climbs.some((c) => Math.hypot(c.x - x, c.z - z) < 9);
-  const TALL_SHARE = 0.3;
+  const TALL_SHARE = 0.52;
   /** Высокий дом не встаёт над проводом, по которому ходит кот, и вплотную к сюжетному дому. */
   const tallFree = (x: number, z: number, rad: number) => !d.wires.some((w) => { const ax = w.a[0], az = w.a[2], bx = w.b[0] - ax, bz = w.b[2] - az, L2 = bx * bx + bz * bz || 1, t = Math.max(0, Math.min(1, ((x - ax) * bx + (z - az) * bz) / L2)); return Math.hypot(ax + bx * t - x, az + bz * t - z) < rad + 6; });
   const freeB = (x0: number, z0: number, x1: number, z1: number, m: number) => !occ.test(x0 - m, z0 - m, x1 + m, z1 + m, 7);
@@ -353,7 +356,7 @@ function dress(d: District, cellAt: (x: number, z: number) => string, clear?: st
   };
   for(const b of shopRows){
     const front=(b as any).front;
-    if(linked.has(b)||(front!=='S' && front!=='E'))continue;
+    if(linked.has(b)||(front!=='S' && front!=='E')||b.h>12)continue; // между высокими домами гирлянду не тянем
     const a=anchor(b,front);
     const end=shopRows.find(o=>{
       if(linked.has(o)||(o as any).front!==(front==='S'?'N':'W')||Math.abs(o.h-b.h)>1.05)return false;
@@ -548,7 +551,7 @@ function dress(d: District, cellAt: (x: number, z: number) => string, clear?: st
     }
     // балконы: на них можно стоять, поэтому над сюжетными тропами их нет
     for (const fs of plan.sides) { const si = sideInfo(b, fs.side); for (const bay of fs.bays) for (let fl = 1; fl < bay.f.length; fl++) { if (bay.f[fl] !== 1) continue; const hw = Math.min(1.5, bay.w / 2 - 0.25), dp = 1.0; const ax = si.x + si.ax * (bay.t - hw), az = si.z + si.az * (bay.t - hw), bx = si.x + si.ax * (bay.t + hw) + si.nx * dp, bz = si.z + si.az * (bay.t + hw) + si.nz * dp; const x0 = Math.min(ax, bx), x1 = Math.max(ax, bx), z0 = Math.min(az, bz), z1 = Math.max(az, bz);
-      if (occ.test(x0 - 0.4, z0 - 0.4, x1 + 0.4, z1 + 0.4, 2)) { bay.f[fl] = 0; continue; } const y = plan.y0 + fl * plan.fh;
+      if (!plan.lock && occ.test(x0 - 0.4, z0 - 0.4, x1 + 0.4, z1 + 0.4, 2)) { bay.f[fl] = 0; continue; } const y = plan.y0 + fl * plan.fh;
       d.solids.push({ x: (x0 + x1) / 2, y: y - 0.07, z: (z0 + z1) / 2, sx: x1 - x0, sy: 0.14, sz: z1 - z0, g: 'w', vis: 'none', surf: 'stone' });
       const ex = si.x + si.ax * bay.t + si.nx * (dp - 0.04), ez = si.z + si.az * bay.t + si.nz * (dp - 0.04); d.solids.push({ x: ex, y: y + 0.47, z: ez, sx: si.ax ? hw * 2 : 0.08, sy: 0.94, sz: si.az ? hw * 2 : 0.08, g: 'w', vis: 'none', surf: 'metal' });
       for (const sg of [-1, 1]) { const px = si.x + si.ax * (bay.t + sg * (hw - 0.04)) + si.nx * dp / 2, pz = si.z + si.az * (bay.t + sg * (hw - 0.04)) + si.nz * dp / 2; d.solids.push({ x: px, y: y + 0.47, z: pz, sx: si.ax ? 0.08 : dp, sy: 0.94, sz: si.az ? 0.08 : dp, g: 'w', vis: 'none', surf: 'metal' }); } } }

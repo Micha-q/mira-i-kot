@@ -178,26 +178,37 @@ function garageBay(S: DSet, r: R, bay: Bay, x: number, h: number, fc: number) {
   g.box(x - 0.12, 0.35, 0.05, x + 0.12, 0.42, 0.09, 0x3a3f48, { ao: 0, noBack: true }); if (r() < 0.5) { g.box(x - 0.06, y1 + 0.16, 0, x + 0.06, y1 + 0.22, 0.14, 0x3a3f48, { ao: 0, noBack: true }); S.lit.ball(x, y1 + 0.13, 0.14, 0.07, 0.07, 0.07, 0xfff3c0, 6, 4, 0); }
 }
 /** Плющ на стене: гроздь плоских листьев. */
-export function ivy(g: GB, r: R, x: number, y0: number, w: number, h: number, leaf: number[]) {
+/** fineG — куда рисовать полную листву (набор «вблизи»). Тогда в общий набор идёт облегчённый слой: издалека он читается так же, а весит вчетверо меньше. */
+export function ivy(g: GB, r: R, x: number, y0: number, w: number, h: number, leaf: number[], fineG: GB = g) {
+  const lod = fineG !== g, gf = fineG;
   // Лоза с ветвями, тёмным слоем под кроной и заострёнными листьями.
   // Корень в земле: комель у самой стены и холмик почвы, иначе пучок выглядит висящим.
-  g.ball(x,y0,.11,.2,.045,.1,0x4c3a2c,7,3,.1);
+  gf.ball(x,y0,.11,.2,.045,.1,0x4c3a2c,7,3,.1);
   g.quad([x-.034,y0,.074],[x+.034,y0,.074],[x+.02,y0+.3,.076],[x-.02,y0+.3,.076],0x4a5a34);
   for(let branch=0;branch<4;branch++){
     const lean=(branch-1.5)*w*.26,top=h*(.58+r()*.42);
     const count=Math.ceil(top/.126);
-    let a=[x,y0,.072];
+    let a=[x,y0,.072],ca=a;
     for(let j=1;j<=count;j++){
       const t=j/count,u=x+t*lean+.105*Math.sin(8*t+branch),v=y0+t*top;
       const b=[u,v,.078];
-      {const wa=.02-.008*(j-1)/count,wb=.02-.008*t;g.quad([a[0]-wa,a[1],a[2]],[a[0]+wa,a[1],a[2]],[u+wb,v,.078],[u-wb,v,.078],0x516437);}
+      {const wa=.02-.008*(j-1)/count,wb=.02-.008*t;gf.quad([a[0]-wa,a[1],a[2]],[a[0]+wa,a[1],a[2]],[u+wb,v,.078],[u-wb,v,.078],0x516437);}
       a=b;
+      const coarse=lod&&(j%4===0||j===count);
+      if(coarse){g.quad([ca[0]-.022,ca[1],.066],[ca[0]+.022,ca[1],.066],[u+.016,v,.066],[u-.016,v,.066],0x516437);ca=b;}
       for(const s of [-1,1]){
         const len=(.09+.13*r())*(1-.36*t),yy=v+.06*r(),z=.078+.037*r(),dx=len*s;
         const col=shade(pick(r,leaf),.74+.36*t+.22*r());
         const A=[u,yy,.08],B=[u+dx*.64,yy+len*.22,z],C=[u+dx,yy-len*.69,z+.044],D=[u+dx*.21,yy-len*.63,z+.025];
-        if(s===1)g.quad(A,D,C,B,col,.57,.88,1.07,1);
-        else g.quad(A,B,C,D,col,.57,1,1.07,.88);
+        if(s===1)gf.quad(A,D,C,B,col,.57,.88,1.07,1);
+        else gf.quad(A,B,C,D,col,.57,1,1.07,.88);
+        if(coarse){
+          // крупный лист нижнего слоя: чуть темнее и ближе к стене, вблизи его закрывает полная листва
+          const L=len*2.3,ex=L*s,dk=shade(col,.86);
+          const A2=[u,v,.067],B2=[u+ex*.64,v+L*.22,.07],C2=[u+ex,v-L*.69,.074],D2=[u+ex*.21,v-L*.63,.07];
+          if(s===1)g.quad(A2,D2,C2,B2,dk,.6,.88,1.05,1);
+          else g.quad(A2,B2,C2,D2,dk,.6,1,1.05,.88);
+        }
       }
     }
   }
@@ -374,7 +385,7 @@ export function drawBuilding(S: FSet, b: Bld, d: District, r: R, y0: number, bAt
       // Плющ растёт из земли в простенке: не из порога двери и не из ворот.
       let ix = (r() - 0.5) * (L - 3); const block = fs.bays.filter((q) => q.kind !== 'win').map((q) => [q.t - q.w / 2 - 0.3, q.t + q.w / 2 + 0.3]);
       const hit = block.find((q) => ix > q[0] && ix < q[1]); if (hit) { const free = [hit[0], hit[1]].filter((t) => Math.abs(t) < hl - 0.5 && !block.some((q) => t > q[0] + 0.01 && t < q[1] - 0.01)).sort((a, c) => Math.abs(a - ix) - Math.abs(c - ix)); ix = free.length ? free[0] : Math.max(-hl + 0.4, Math.min(hl - 0.4, Math.abs(hit[0] - ix) < Math.abs(hit[1] - ix) ? hit[0] : hit[1])); }
-      const iw = 1.6 + r() * 1.6, ih = Math.min(h - 1, 2.5 + r() * 3); ivy(g, r, ix, 0, iw, ih, pal.leaf);
+      const iw = 1.6 + r() * 1.6, ih = Math.min(h - 1, 2.5 + r() * 3); ivy(g, r, ix, 0, iw, ih, pal.leaf, gn);
     }
     if (ground && r() < 0.5) { const mx = (r() < 0.5 ? -1 : 1) * (hl - 0.75); gn.box(mx - 0.18, 1.0, 0, mx + 0.18, 1.5, 0.13, 0xb8bcc2, { ao: 0.05, noBack: true }); gn.cyl(mx, 0.1, 0.06, 0.02, 0.02, 0.9, 0x6a7078, 5, { noCap: true }); gn.box(mx - 0.12, 1.18, 0.13, mx + 0.12, 1.4, 0.14, 0x3a3f48, { ao: 0, noBack: true }); }
     if (ground && r() < 0.25) { const vx = (r() - 0.5) * (L - 2); gn.box(vx - 0.22, 0.5, 0, vx + 0.22, 0.8, 0.04, 0x8a9098, { ao: 0, noBack: true }); for (let i = 0; i < 4; i++) gn.quad([vx - 0.18, 0.55 + i * 0.06, 0.044], [vx + 0.18, 0.55 + i * 0.06, 0.044], [vx + 0.18, 0.57 + i * 0.06, 0.044], [vx - 0.18, 0.57 + i * 0.06, 0.044], 0x4a525c); }

@@ -6,7 +6,7 @@ import { evalExpr } from '../world/layout';
 export interface Box {
   frame?: { x:number; z:number; c:number; s:number };
   x0: number; y0: number; z0: number; x1: number; y1: number; z1: number;
-  g: 'w' | 'c' | 'm'; when?: string; on: boolean; bounce?: boolean; surf: string;
+  g: 'w' | 'c' | 'm'; when?: string; on: boolean; bounce?: boolean; surf: string; lid?: number[];
   gable?: { rh: number; axis: 'x' | 'z' }; /** Стены дома под двускатной крышей; сам блок шире на свесы. */ core?: { x0: number; x1: number; z0: number; z1: number }; narrow: boolean; mv?: MoverState; stamp: number;
 }
 export interface MoverState { m: Mover; p: V3; d: V3; t: number; dir: number; wait: number; box: Box; ang: number }
@@ -26,7 +26,7 @@ export class World {
   constructor(public ds: District[]) {
     for (const d of ds) {
       for (const s of d.solids) {
-        const b: Box = { x0: s.x - s.sx / 2, x1: s.x + s.sx / 2, y0: s.y - s.sy / 2, y1: s.y + s.sy / 2, z0: s.z - s.sz / 2, z1: s.z + s.sz / 2, g: s.g ?? 'w', when: s.when, on: true, bounce: s.bounce, surf: s.surf ?? 'stone', gable: s.gable, narrow: false, stamp: 0 };
+        const b: Box = { x0: s.x - s.sx / 2, x1: s.x + s.sx / 2, y0: s.y - s.sy / 2, y1: s.y + s.sy / 2, z0: s.z - s.sz / 2, z1: s.z + s.sz / 2, g: s.g ?? 'w', when: s.when, on: true, bounce: s.bounce, surf: s.surf ?? 'stone', gable: s.gable, narrow: false, stamp: 0, lid: s.lid };
         if(s.angle) b.frame={x:s.x,z:s.z,c:Math.cos(s.angle),s:Math.sin(s.angle)};
         if (s.gable) { b.y1 = b.y0 + s.gable.rh; b.core = { x0: b.x0, x1: b.x1, z0: b.z0, z1: b.z1 }; const ax = s.gable.axis === 'x'; b.x0 -= ax ? EAVE_END : EAVE; b.x1 += ax ? EAVE_END : EAVE; b.z0 -= ax ? EAVE : EAVE_END; b.z1 += ax ? EAVE : EAVE_END; }
         b.narrow = b.g === 'c' && Math.min(s.sx, s.sz) < 1.2;

@@ -1,4 +1,4 @@
-"""Build residents. Usage from repo root: blender-python tools/assets/rig/residents.py SOURCE TEMP.
+"""Build residents. Usage from repo root: BLENDER=/path/blender [ONLY=mama,papa] python3 tools/assets/rig/residents.py SOURCE TEMP.
 Source GLBs: https://mint.gg/free-3d-models/download/{slug}.glb (CC0).
 Joint landmarks are in Mint model space; the shared clips use a different bind pose.
 """
@@ -9,8 +9,8 @@ here=pathlib.Path(__file__).parent
 tmp.mkdir(exist_ok=True,parents=True)
 # slug, shoulder Y, head pivot, shoulder X, elbow X, wrist X, hip width/2, hip Y, wrist Y
 actors={
- 'mama':('anime-woman-character',.58,.67,.146,.218,.26,.094,-.005,-.025),
- 'papa':('man-in-denim-jacket',.57,.68,.19,.24,.265,.11,.01,-.026),
+ 'mama':('woman-with-open-arms',.56,.675,.165,.45,.72,.09,.01,.48),
+ 'papa':('man-in-shorts',.585,.69,.2,.27,.31,.11,.0,-.03),
  'gran':('elderly-woman-character',.49,.595,.17,.23,.25,.11,-.055,-.04),
  'gramps':('elderly-man-character',.525,.61,.19,.265,.298,.11,-.04,-.04),
  'baker':('baker-character',.445,.525,.21,.315,.394,.13,-.105,-.012),
@@ -21,8 +21,13 @@ actors={
  'visitor':('man-in-cardigan',.55,.662,.19,.255,.293,.111,-.04,-.035),
  'artist':('woman-in-sweater',.526,.625,.16,.209,.252,.095,-.045,-.05)
 }
+import os
+only=os.environ.get('ONLY','').split(',') if os.environ.get('ONLY') else None; bl=os.environ.get('BLENDER')
 for name,(slug,sy,hy,sx,ex,wx,hx,y,wy) in actors.items():
+ if only and name not in only: continue
  f=src/(slug+'.glb')
+ if name in ('mama','papa'):  # волосы родителей перекрашиваются: мама светло-русая, папа русый
+  f2=tmp/(name+'-src.glb'); subprocess.run([sys.executable,here/'hair.py',f,f2,name],check=True); f=f2
  j={'Hips':[0,y,-.018],'Spine':[0,.13,-.02],'Chest':[0,.31,-.025],'Neck':[0,hy-.08,-.01],'Head':[0,hy,0]}
  for side,a in [('Left',1),('Right',-1)]:
   for k,v in {'UpperArm':[sx,sy,-.02],'LowerArm':[ex,(sy+wy)/2,-.035],'Hand':[wx,wy,.022],
@@ -33,6 +38,6 @@ for name,(slug,sy,hy,sx,ex,wx,hx,y,wy) in actors.items():
  sk=tmp/(name+'.glb')
  g,_=load(f); n=g['accessors'][g['meshes'][0]['primitives'][0]['indices']]['count']/3
  target=10500 if name in ('mama','papa') else 5400
- subprocess.run([sys.executable,here/'skin.py',f,jf,sk,str(min(1,target/n))],check=True)
+ subprocess.run(([bl,'-b','-P',here/'skin.py','--'] if bl else [sys.executable,here/'skin.py'])+[f,jf,sk,str(min(1,target/n))],check=True)
  subprocess.run([sys.executable,here/'build_char.py',sk,f,jf,'public/chars/human_anims.glb',
                  'public/chars/'+name+'.glb','1.7',json.dumps({'tex':1024 if target>6000 else 512,'normal':False})],check=True)

@@ -1,5 +1,7 @@
 import type { DDef, DObj } from '../src/world/defs';
 import { animals, photos, props, sparks, walkers } from './h';
+import { HIGH, high } from './high';
+const hi = high(HIGH[4]);
 
 const TX = 90, TZ = 140; // центр часовой башни
 /** Перекрытие башни на высоте y из кусков [x0, z0, x1, z1] относительно центра. */
@@ -13,7 +15,7 @@ export const d5: DDef = {
     '555666555..666555666',
     '5........==........5',
     '5.AA.BB..==..OOO.a.6',
-    '5.AA.BB..==..OOO...6',
+    '5.AA.BB..==..OOO.ZY6',
     '6.b......==..OOO...6',
     '6.CC.c.DD==.d......5',
     '5.CC...DD==..EE.FF.5',
@@ -33,6 +35,7 @@ export const d5: DDef = {
   ],
   ground: { g: ':', j: ':' },
   b: {
+    ...hi.b,
     A: { h: 5, roof: 'flat', roofName: 'Дом у ворот' }, B: { h: 6, roof: 'flat', roofName: 'Дом с балконом' },
     C: { h: 7, roof: 'flat', roofName: 'Дом с флюгером' }, D: { h: 7, roof: 'flat', roofName: 'Дом у акведука' },
     E: { h: 7, roof: 'flat', roofName: 'Дом с голубями' }, F: { h: 9, roof: 'flat', roofName: 'Высокий дом' },
@@ -113,7 +116,7 @@ export const d5: DDef = {
     // --- крыши ---
     { t: 'ivy', on: 'E', side: 'S', off: 0 }, { t: 'ivy', on: 'J', side: 'W', off: 0 }, { t: 'pipe', on: 'G', side: 'N', off: 0 }, { t: 'ivy', on: 'G', side: 'W', off: 0 },
     { t: 'biglight', n: 10, at: [70, 116] }, { t: 'biglight', n: 11, at: [124, 116] }, { t: 'biglight', n: 12, at: [90, 160] },
-    ...sparks(5, [{ on: 'A', off: [5, 5] }, { on: 'C', off: [5, 5] }, { on: 'B' }, { at: [98, 65, 7] }, { on: 'E', off: [-5, 5] }, { on: 'F', off: [5, -5] }, { on: 'O', off: [12, -12] }, { at: [TX + 4, TZ + 2, 10] }, { at: [TX + 5, TZ - 1, 16] }, { on: 'K', off: [-5, -5] }, { on: 'J' }, { at: [70, 150] }]),
+    ...sparks(5, [{ on: 'A', off: [5, 5] }, { on: 'C', off: [5, 5] }, { on: 'B' }, { at: [98, 65, 7] }, { on: 'E', off: [-5, 5] }, { on: 'F', off: [5, -5] }, { on: 'O', off: [12, -12] }, { at: [TX + 4, TZ + 2, 10] }, { at: [TX + 5, TZ - 1, 16] }, { on: 'K', off: [-5, -5] }, { on: 'J' }, { at: [70, 150] }, ...hi.sparks]),
     ...photos(5, [['Часовая башня', { at: [90, 160] }], ['Обсерватория', { at: [150, 60] }], ['Акведук', { at: [100, 76] }], ['Площадь огней', { at: [120, 140] }], ['Кошка на окне', { at: [45, 126] }]]),
     { t: 'nap', on: 'C', off: [-5, -5] }, { t: 'nap', on: 'L', off: [4, 4] },
     { t: 'pot', on: 'A', off: [7.5, 0] }, { t: 'pot', on: 'K', off: [7.5, 5] }, { t: 'pot', on: 'D', off: [-7.5, 5] },
@@ -127,5 +130,6 @@ export const d5: DDef = {
     ...props('barrel', [[42, 52], [130, 84], [44, 172]]), ...props('crate', [[72, 72], [152, 82], [136, 160]]), ...props('bin', [[84, 100], [116, 88]]),
     ...walkers([['woman', [[66, 118], [124, 118], [124, 164], [66, 164]]], ['man', [[114, 20], [114, 86], [180, 86]]], ['gran', [[50, 50], [50, 90], [14, 90]]], ['kid', [[100, 120], [120, 150], [100, 160]]], ['man', [[180, 112], [112, 112]]], ['woman', [[46, 100], [46, 160]]], ['man', [[130, 165], [185, 165]]], ['kid', [[150, 55], [125, 55], [125, 100]]], ['gran', [[86, 20], [86, 100]]]]),
     ...animals([['pigeon', 100, 130], ['pigeon', 104, 134], ['pigeon', 96, 128], ['pigeon', 140, 70, 7], ['pigeon', 144, 72, 7], ['cat2', 44, 126], ['cat3', 120, 160], ['dog', 60, 96], ['sparrow', 72, 130, 1], ['pigeon', 30, 60, 7]]),
+    ...hi.objs,
   ],
 };

@@ -1,4 +1,4 @@
-// Замер картинки (ТЗ 3.0, этап 0): 8 постоянных камер, одно и то же время суток.
+// Замер картинки (ТЗ 3.0, этап 0): 9 постоянных камер (девятая, с крыши высотки, добавлена в 2.10.0), одно и то же время суток.
 // Сборка должна быть запущена: npm run build && npx vite preview --port 4173
 // node tools/quality.mjs <метка> [порт] → docs/quality/shots/<метка>-<камера>.png и строка замера на каждую камеру.
 import { chromium } from '@playwright/test';
@@ -7,7 +7,7 @@ const [,, label = 'now', port = '4173'] = process.argv; const out = process.env.
 // x, z, поворот камеры, имя, герой (1 кот, 0 Мира), наклон, поворот героя, высота старта, крупный план (расстояние)
 export const CAMS = [
   [117, 95, 3.14, 'street', 0, 0.25], [55, 97, 1.57, 'cross', 1, 0.25], [245, 146, 1.0, 'market', 0, 0.2], [92, 72, 0.8, 'yard', 1, 0.21],
-  [106, 96, 3.3, 'alley', 1, 0.18], [86, 93.2, 2.2, 'roof', 1, 0.3, null, 6.75], [30, 30, 0.8, 'home', 0, 0.3], [100, 100.5, 0.5, 'cat', 1, 0.12, 2.3, null, 1.05]];
+  [106, 96, 3.3, 'alley', 1, 0.18], [86, 93.2, 2.2, 'roof', 1, 0.3, null, 15.9], [30, 30, 0.8, 'home', 0, 0.3], [100, 100.5, 0.5, 'cat', 1, 0.12, 2.3, null, 1.05], [45, 25, 0.6, 'tower', 1, 0.3, null, 18.9]];
 const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const ctx = await b.newContext({ viewport: { width: 1180, height: 550 }, deviceScaleFactor: 1, hasTouch: true });
 await ctx.addInitScript(() => { if (!localStorage.getItem('mira.settings')) localStorage.setItem('mira.settings', JSON.stringify({ quality: 'high' })); });

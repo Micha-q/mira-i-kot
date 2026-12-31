@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import type { V3 } from '../world/defs';
 import { evalExpr } from '../world/layout';
 import type { Sim } from '../sim/sim';
-import { buildDistrict, type CondMesh, type HollowView } from './city';
+import { buildDistrict, type CondMesh, type HollowView, type LidView } from './city';
 import { SIGN_COLS, SIGN_NAMES, type SignQ } from './facade';
 import { EntViews, type EMats } from './ents';
 import { AimArc } from './aim';
@@ -63,7 +63,7 @@ export class Gfx {
   ents: EntViews; aim = new AimArc(); fx: Particles; yaw = 0.6; pitch = 0.16; cine: Cine | null = null; lightsOn = false; inside = false;
   private sun = new THREE.DirectionalLight(0xffffff, 2.5); private hemi = new THREE.HemisphereLight(0xffffff, 0x888888, 1.2); private sky: THREE.Mesh; private skyU: any; private water: THREE.Mesh; private waterU = { uT: { value: 0 } };
   private tiles: THREE.Mesh[] = []; private cullT = 0;
-  private roomB: { x0: number; z0: number; x1: number; z1: number } | null = null; private cond: CondMesh[] = []; private hollow: HollowView[] = []; private lampPts: THREE.Points[] = []; private pools: THREE.Mesh[] = []; private garland: THREE.Points[] = []; private clouds: THREE.Group;
+  private roomB: { x0: number; z0: number; x1: number; z1: number } | null = null; private cond: CondMesh[] = []; private hollow: HollowView[] = []; private lids: LidView[] = []; private lidHero: [number, number, number] = [0, -9, 0]; private lampPts: THREE.Points[] = []; private pools: THREE.Mesh[] = []; private garland: THREE.Points[] = []; private clouds: THREE.Group;
   private cur: Record<string, any> = {}; private tgt: TodDef = TOD.morning; private todName = 'morning'; private condT = 0; private fwT = 0;
   private ct = new THREE.Vector3(); private dist = 6; private swapT = 0; private level = 0; private mode: Quality = 'auto'; private ft = 16; private slowT = 0; private fastT = 0; private lastChange = 0; private w = 1; private h = 1; private rimU = { value: new THREE.Color(0x6a78c8) };
   private v = new THREE.Vector3(); private cp = new THREE.Vector3(); private wasIn = false; time = 0; lessMotion = false; drawCalls = 0; tris = 0;
@@ -124,7 +124,7 @@ export class Gfx {
   private *district(d:Sim['ds'][number]) {
     const {sim,scene:sc,renderer:r}=this,glowTex=this.M.glowTex;
     const signs:SignQ[]=[];
-      const dv = yield* buildDistrict(d, this.M, (x, z) => sim.w.cellAt(x, z)); sc.add(dv.group); signs.push(...dv.signs); for (const o of dv.group.children) if (o.userData.tile) {o.userData.caster=o.castShadow; this.tiles.push(o as THREE.Mesh);} this.cond.push(...dv.cond); this.hollow.push(...dv.hollow);
+      const dv = yield* buildDistrict(d, this.M, (x, z) => sim.w.cellAt(x, z)); sc.add(dv.group); signs.push(...dv.signs); for (const o of dv.group.children) if (o.userData.tile) {o.userData.caster=o.castShadow; this.tiles.push(o as THREE.Mesh);} this.cond.push(...dv.cond); this.hollow.push(...dv.hollow); this.lids.push(...dv.lids);
       if (dv.lamps.length) {
         const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.Float32BufferAttribute(dv.lamps.flat(), 3));
         const pts = new THREE.Points(pg, fogToBlack(new THREE.PointsMaterial({ map: glowTex, size: 5.5, sizeAttenuation: true, color: 0xffcf80, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }))); pts.renderOrder = 7; pts.visible = false; sc.add(pts); this.lampPts.push(pts);
@@ -214,6 +214,7 @@ export class Gfx {
     let best = max; const mx = ox + dx * max * 0.5, mz = oz + dz * max * 0.5;
     for (const b of this.sim.w.near(mx, mz, max * 0.5 + 1)) {
       if (b.g !== 'w' || b.gable) continue; const w=b.x1-b.x0,l=b.z1-b.z0;
+      if (b.lid) { const q = this.lidHero, r = b.lid; if (q[0] > r[0] && q[0] < r[2] && q[2] > r[1] && q[2] < r[3] && q[1] > r[4] - 0.3 && q[1] < r[5] - 0.3) continue; }
       const bodywork=b.surf==='metal' && b.y0<.05 && b.y1>.69 && Math.max(w,l)>1.21 && Math.min(w,l)>.29;
       const trunk=b.surf==='wood' && b.y1-b.y0>3.5 && Math.min(w,l)>.38 && Math.max(w,l)<1;
       if (!bodywork && !trunk && ((b.y1-b.y0<1.3 && w*l<6) || Math.min(w,l)<.75))continue;
@@ -237,6 +238,9 @@ export class Gfx {
     let room: { x0: number; z0: number; x1: number; z1: number; top: number } | null = null; this.inside = false;
     const fx = this.cine ? this.cine.at[0] : h.x, fy = this.cine ? this.cine.at[1] - 0.6 : h.y, fz = this.cine ? this.cine.at[2] : h.z; this.ents.marksOn = !this.cine;
     for (const hv of this.hollow) { const b = hv.b; const inH = fx > b.x0 && fx < b.x1 && fz > b.z0 && fz < b.z1 && fy < hv.H - 0.4 && fy > -0.7; const go = inH ? 0.94 : hv.glBase; if (hv.gl.opacity !== go) { hv.gl.opacity = go; hv.gl.color.setScalar(inH ? 1.25 : 1); } if (inH) { this.inside = true; this.roomB = b.def.glass ? null : b; room = { x0: b.x0 + 0.62, z0: b.z0 + 0.62, x1: b.x1 - 0.62, z1: b.z1 - 0.62, top: hv.H - 0.28 }; } }
+    // комната на крыше: кровля исчезает, пока герой внутри, камера смотрит сверху
+    this.lidHero[0] = fx; this.lidHero[1] = fy; this.lidHero[2] = fz;
+    for (const l of this.lids) { const q = l.r, inL = fx > q[0] && fx < q[2] && fz > q[1] && fz < q[3] && fy > q[4] - 0.3 && fy < q[5] - 0.3; l.obj.visible = !inL; if (inL) { this.inside = true; room = { x0: q[0] + 0.55, z0: q[1] + 0.55, x1: q[2] - 0.55, z1: q[3] - 0.55, top: q[5] + 1.4 }; } }
     if ((this.condT -= dt) <= 0) { this.condT = 0.2; for (const c of this.cond) c.obj.visible = evalExpr(c.when, sim.flags); }
     // камера
     this.yaw -= look.dx; this.pitch = Math.max(-0.25, Math.min(1.3, this.pitch + look.dy)); const tp0 = this.pitch; const cat = h.who === 'cat';
@@ -276,8 +280,10 @@ export class Gfx {
         if(m.userData.pack){packVisible(m as THREE.InstancedMesh,cam,this.viewFrustum,R,Math.min(25,R*.24),!!rb);continue;}
         const bs=m.geometry.boundingSphere!,k=m.userData.tile,dx=bs.center.x-cam.position.x,dz=bs.center.z-cam.position.z;
         const radius=(k===2?R*NEAR:k===4?Math.min(R*.32,33):R)+bs.radius;
-        m.visible=rb?Math.max(rb.x0-bs.center.x,0,bs.center.x-rb.x1)**2+Math.max(rb.z0-bs.center.z,0,bs.center.z-rb.z1)**2<(bs.radius+1)**2:dx*dx+dz*dz<radius*radius;
-        if(m.userData.caster)m.castShadow=m.visible&&dx*dx+dz*dz<(19+bs.radius)**2;
+        // Дальняя граница считается по ближнему краю плитки, а не по её центру: за туманом лишнего не рисуем.
+        const ge=m.geometry;if(!ge.boundingBox)ge.computeBoundingBox();const bb=ge.boundingBox!,ex=Math.max(bb.min.x-cam.position.x,0,cam.position.x-bb.max.x),ez=Math.max(bb.min.z-cam.position.z,0,cam.position.z-bb.max.z),lim=k===2?R*NEAR:k===4?Math.min(R*.32,33):R-3;
+        m.visible=rb?Math.max(rb.x0-bs.center.x,0,bs.center.x-rb.x1)**2+Math.max(rb.z0-bs.center.z,0,bs.center.z-rb.z1)**2<(bs.radius+1)**2:dx*dx+dz*dz<radius*radius&&ex*ex+ez*ez<lim*lim;
+        if(m.userData.caster)m.castShadow=m.visible&&dx*dx+dz*dz<((k===2?13:19)+bs.radius)**2;
       }
     }
     // солнце и тень следуют за героем

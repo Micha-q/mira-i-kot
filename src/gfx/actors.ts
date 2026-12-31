@@ -239,8 +239,8 @@ export function npcRig(kind: string, seed: number, M: ActorMats): Rig {
   if(!heights[key] && key!=='duck' && key!=='whitecat' && hasChar('visitor')) return new SkinHuman('visitor',{H:1.75},M);
   const pick = <T,>(a: T[], k: number) => a[(seed * 7 + k * 13) % a.length];
   switch (kind) {
-    case 'mama': return new Human({ H: 1.68, hr: 0.15, skin: SKIN[0], hair: 0x6a3f2a, style: 'bun', top: 0x3f9a8f, bottom: 0x4a4a6a, shoes: 0x6a4a3c, skirt: true, neck: { shape: 'scarf', col: 0xd8493c } }, M);
-    case 'papa': return new Human({ H: 1.82, hr: 0.155, skin: SKIN[1], hair: 0x3a2a22, style: 'short', top: 0x4f7a4a, bottom: 0x3d4a66, shoes: 0x4a3a2a, beard: 0x3a2a22, hat: { shape: 'cap', col: 0x2c3e66 }, wide: 1.12 }, M);
+    case 'mama': return new Human({ H: 1.68, hr: 0.15, skin: SKIN[0], hair: 0xdcc48c, style: 'long', top: 0x9fc3ea, bottom: 0xc8b08a, shoes: 0xf2f2f2 }, M);
+    case 'papa': return new Human({ H: 1.82, hr: 0.155, skin: SKIN[1], hair: 0x8a6a48, style: 'short', top: 0xb8bcc0, bottom: 0x9a7a44, shoes: 0xf2f2f2, wide: 1.2 }, M);
     case 'baker': return new Human({ H: 1.72, hr: 0.158, skin: SKIN[3], hair: 0x6a4a2e, style: 'short', top: 0xf4f1e8, bottom: 0x5a4a3c, shoes: 0x4a3a2a, apron: true, hat: { shape: 'chef', col: 0xffffff }, beard: 0x6a4a2e, wide: 1.25 }, M);
     case 'sailor': return new Human({ H: 1.76, hr: 0.153, skin: SKIN[2], hair: 0xa8a8b0, style: 'short', top: 0xf4f1e8, bottom: 0x2c3e66, shoes: 0x22222a, stripes: true, beard: 0xd8d8de, hat: { shape: 'sailor', col: 0xffffff }, wide: 1.1 }, M);
     case 'gran': return new Human({ H: 1.5, hr: 0.15, skin: SKIN[3], hair: 0xd0d0d8, style: 'bun', top: pick([0x9b7fd1, 0x8a5a6a, 0x5f8a8a], 1), bottom: 0x5a4a5a, shoes: 0x4a3a2a, skirt: true, glasses: true, neck: { shape: 'scarf', col: 0xf4e3c0 }, wide: 1.12 }, M);

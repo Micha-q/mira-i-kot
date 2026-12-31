@@ -14,7 +14,9 @@ import { kitProp, type KitSet } from './kitmap';
 export interface Mats { opaque: THREE.MeshLambertMaterial; lit: THREE.MeshLambertMaterial; glass: THREE.MeshLambertMaterial }
 export interface CondMesh { obj: THREE.Object3D; when: string }
 export interface HollowView { b: Bld; H: number; plane: THREE.Plane; lit: THREE.MeshLambertMaterial; gl: THREE.MeshLambertMaterial; glBase: number }
-export interface DistrictView { group: THREE.Group; cond: CondMesh[]; hollow: HollowView[]; lamps: number[][]; water: THREE.BufferGeometry | null; signs: SignQ[] }
+/** Кровля комнаты на крыше: прячется, пока герой под ней. */
+export interface LidView { obj: THREE.Object3D; r: number[] }
+export interface DistrictView { group: THREE.Group; cond: CondMesh[]; hollow: HollowView[]; lids: LidView[]; lamps: number[][]; water: THREE.BufferGeometry | null; signs: SignQ[] }
 type Set3 = { g: GB; lit: GB; gl: GB; signs: SignQ[] };
 const mk = (signs: SignQ[] = []): Set3 => ({ g: new GB(), lit: new GB(), gl: new GB(), signs });
 const WIN_DARK = 0x3a4a63, WIN_LIT = 0x51607a;
@@ -73,6 +75,9 @@ function drawSolid(S: Set3, s: Solid, d: District) {
     case 'dome': g.ball(s.x, y0, s.z, s.sx / 2, s.sy, s.sz / 2, col, 16, 10, 0.25); g.box(s.x - 0.5, y0 + s.sy * 0.55, s.z - 0.3, s.x + s.sx / 2 - 0.4, y0 + s.sy * 0.98, s.z + 0.3, shade(col, 0.6), { ao: 0 }); break;
     case 'trunk': g.cyl(s.x, y0, s.z, s.sx / 2 + 0.15, s.sx / 2 - 0.1, s.sy, col, 9, { ao: 0.3 }); break;
     case 'wall': g.box(x0, y0, z0, x1, y1, z1, col, { ao: 0.1 }); break;
+    case 'ac': { const ax = s.sx >= s.sz; g.box(x0, y0, z0, x1, y1, z1, col, { ao: 0.12, top: shade(col, 0.92) }); for (let i = 1; i <= 4; i++) { const y = y0 + (s.sy * i) / 5; if (ax) g.box(x0 + 0.06, y - 0.015, z0 - 0.012, x1 - 0.06, y + 0.015, z1 + 0.012, 0x9aa2a8, { ao: 0 }); else g.box(x0 - 0.012, y - 0.015, z0 + 0.06, x1 + 0.012, y + 0.015, z1 - 0.06, 0x9aa2a8, { ao: 0 }); } for (const k of [0.15, 0.85]) { if (ax) g.box(x0 + s.sx * k - 0.03, y0 - 0.22, z0, x0 + s.sx * k + 0.03, y0, z1, 0x5f6a78, { ao: 0 }); else g.box(x0, y0 - 0.22, z0 + s.sz * k - 0.03, x1, y0, z0 + s.sz * k + 0.03, 0x5f6a78, { ao: 0 }); } break; }
+    case 'rail': { const ax = s.sx >= s.sz, L = ax ? s.sx : s.sz, n = Math.max(1, Math.round(L / 0.9)); for (const y of [y1 - 0.07, y0 + s.sy * 0.45]) g.box(x0, y, z0, x1, y + 0.07, z1, col, { ao: 0 }); for (let i = 0; i <= n; i++) { const t = (L * i) / n; if (ax) g.box(Math.min(x1 - 0.07, x0 + t), y0, z0, Math.min(x1, x0 + t + 0.07), y1, z1, shade(col, 0.85), { ao: 0 }); else g.box(x0, y0, Math.min(z1 - 0.07, z0 + t), x1, y1, Math.min(z1, z0 + t + 0.07), shade(col, 0.85), { ao: 0 }); } break; }
+    case 'roofslab': g.box(x0, y0, z0, x1, y1, z1, col, { ao: 0.08, top: shade(col, 1.08) }); break;
     case 'none': case 'bld': break;
     default: g.box(x0, y0, z0, x1, y1, z1, col, { ao: s.sy > 0.5 ? 0.18 : 0.04 });
   }
@@ -87,7 +92,10 @@ function drawClimb(g: GB, c: Climb, leaf: number[], r: () => number) {
     g.cyl(c.x + c.nx * 0.13, c.y0, c.z + c.nz * 0.13, 0.085, 0.085, H, 0x7d8a94, 7, { ao: 0.05 });
     for (let y = c.y0 + 0.5; y < c.y1; y += 1.4) g.cyl(c.x + c.nx * 0.13, y, c.z + c.nz * 0.13, 0.12, 0.12, 0.08, 0x5a6570, 7);
   } else if (c.kind === 'ivy') {
-    g.at(c.x, 0, c.z, Math.atan2(c.nx, c.nz)); vine(g, r, c.y0, c.y1, leaf, c.y0 < 0.3); g.at();
+    g.at(c.x, 0, c.z, Math.atan2(c.nx, c.nz)); vine(g, r, c.y0, c.y1, leaf, c.y0 < 0.3);
+    // Плющ, который начинается на крыше или балконе, растёт из глиняного горшка с землёй, а не из воздуха.
+    if (c.y0 >= 0.3) { g.cyl(0, c.y0, 0.2, 0.13, 0.18, 0.3, 0xb5653f, 9, { ao: 0.12 }); g.cyl(0, c.y0 + 0.26, 0.2, 0.2, 0.2, 0.05, 0xc77a4f, 9); g.disc(0, c.y0 + 0.312, 0.2, 0.16, 0x4c3a2c, 9); }
+    g.at();
   }
 }
 function drawWire(g: GB, w: Wire) {
@@ -101,7 +109,7 @@ function drawWire(g: GB, w: Wire) {
 const FAR = new Set(['car', 'tree', 'upole', 'wire', 'kiosk', 'wtower', 'hut', 'rooftank', 'vend', 'stand', 'stall', 'dumpster', 'island', 'lwall', 'hedge', 'laundry']);
 export function* buildDistrict(d: District, M: Mats, cellAt: (x: number, z: number) => string): Generator<void,DistrictView> {
   const r = rng(d.def.seed * 7919 + 13); const group = new THREE.Group(); group.name = 'district' + d.def.id;
-  const S = mk(); const cond: CondMesh[] = []; const hollow: HollowView[] = []; const pal = d.def.pal;
+  const S = mk(); const cond: CondMesh[] = []; const hollow: HollowView[] = []; const lids: LidView[] = []; const pal = d.def.pal;
   const hsets = new Map<Bld, Set3>();
   for (const b of d.blds) if (b.def.hollow) hsets.set(b, mk());
   const owner = (x: number, y: number, z: number): Set3 => { for (const [b, s] of hsets) if (x > b.x0 - 0.3 && x < b.x1 + 0.3 && z > b.z0 - 0.3 && z < b.z1 + 0.3 && y < b.h + 0.5) return s; return S; };
@@ -144,6 +152,7 @@ export function* buildDistrict(d: District, M: Mats, cellAt: (x: number, z: numb
     yield;
     if (s.vis === 'none' || s.vis === 'bld' || s.gable) continue;
     const x0 = s.x - s.sx / 2, x1 = s.x + s.sx / 2, y0 = s.y - s.sy / 2, y1 = s.y + s.sy / 2, z0 = s.z - s.sz / 2, z1 = s.z + s.sz / 2;
+    if (s.lid) { const t = mk(); drawSolid(t, s, d); const mesh = new THREE.Mesh(t.g.geo(), M.opaque); mesh.castShadow = true; mesh.receiveShadow = true; group.add(mesh); lids.push({ obj: mesh, r: s.lid }); continue; }
     const tgt = s.when ? mk() : owner(s.x, y0, s.z);
     if (s.vis === 'wall' && !s.col) { const wc = wallCol(s); tgt.g.box(x0, y0, z0, x1, y1, z1, mix(wc, 0xffffff, 0.12), { ao: y0 < 0.1 ? 0.22 : 0.04 }); }
     else if (s.vis === 'glass') {
@@ -185,6 +194,6 @@ export function* buildDistrict(d: District, M: Mats, cellAt: (x: number, z: numb
     const mo = M.opaque.clone(), ml = M.lit.clone(), mg = M.glass.clone(); for (const m of [mo, ml, mg]) { m.clippingPlanes = [plane]; m.clipShadows = true; }
     yield* add(hs.g, mo, true); yield* add(hs.lit, ml, false); yield* add(hs.gl, mg, false); hollow.push({ b, H, plane, lit: ml, gl: mg, glBase: mg.opacity });
   }
-  return { group, cond, hollow, lamps, water: water.count ? water.geo() : null, signs: S.signs };
+  return { group, cond, hollow, lids, lamps, water: water.count ? water.geo() : null, signs: S.signs };
 }
 export { N, CELL };

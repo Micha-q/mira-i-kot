@@ -55,8 +55,8 @@ export function compileDistrict(def: DDef): District {
     const force = bd.inset !== undefined;
     const b: Bld = {
       name: named ? ch : undefined, d: def.id, def: bd, h: bd.h, seed: def.seed * 1000 + r0 * 20 + c0,
-      x0: ox + c0 * CELL + (allW && !force ? 0 : ins), x1: ox + (c1 + 1) * CELL - (allE && !force ? 0 : ins),
-      z0: oz + r0 * CELL + (allN && !force ? 0 : ins), z1: oz + (r1 + 1) * CELL - (allS && !force ? 0 : ins),
+      x0: ox + c0 * CELL + (bd.ins ? bd.ins[0] : allW && !force ? 0 : ins), x1: ox + (c1 + 1) * CELL - (bd.ins ? bd.ins[2] : allE && !force ? 0 : ins),
+      z0: oz + r0 * CELL + (bd.ins ? bd.ins[1] : allN && !force ? 0 : ins), z1: oz + (r1 + 1) * CELL - (bd.ins ? bd.ins[3] : allS && !force ? 0 : ins),
     };
     blds.push(b); if (named) byName[ch] = b;
   };
@@ -74,7 +74,7 @@ export function compileDistrict(def: DDef): District {
     mk(ch, c, r, c1, r1);
   }
 
-  const solids: Solid[] = [], climbs: Climb[] = [], wires: Wire[] = [], movers: Mover[] = [], ents: Ent[] = [], zones: Zone[] = [];
+  const solids: Solid[] = [], climbs: Climb[] = [], wires: Wire[] = [], movers: Mover[] = [], ents: Ent[] = [], zones: Zone[] = [], keeps: number[][] = [];
   const box = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, extra: Partial<Solid> = {}) => {
     if (x1 - x0 < 0.01 || y1 - y0 < 0.01 || z1 - z0 < 0.01) return;
     solids.push({ x: (x0 + x1) / 2, y: (y0 + y1) / 2, z: (z0 + z1) / 2, sx: x1 - x0, sy: y1 - y0, sz: z1 - z0, ...extra });
@@ -154,7 +154,7 @@ export function compileDistrict(def: DDef): District {
     const t = o.t;
     if (t === 'box') {
       const { p } = place(o); const s = o.s as V3;
-      box(p[0] - s[0] / 2, p[1], p[2] - s[2] / 2, p[0] + s[0] / 2, p[1] + s[1], p[2] + s[2] / 2, { g: o.g, when: o.when, col: o.col ?? 0xb08a5a, vis: o.vis ?? 'box', surf: o.surf, bounce: o.bounce });
+      box(p[0] - s[0] / 2, p[1], p[2] - s[2] / 2, p[0] + s[0] / 2, p[1] + s[1], p[2] + s[2] / 2, { g: o.g, when: o.when, col: o.col ?? 0xb08a5a, vis: o.vis ?? 'box', surf: o.surf, bounce: o.bounce, lid: o.lid ? [ox + o.lid[0], oz + o.lid[1], ox + o.lid[2], oz + o.lid[3], o.lid[4], o.lid[5]] : undefined });
     } else if (t === 'steps') {
       const { p } = place(o); const hs = o.hs as number[]; const dir = (o.dir ?? 'E') as Side; const w = o.w ?? 1.2;
       const dx = dir === 'E' ? 1 : dir === 'W' ? -1 : 0, dz = dir === 'S' ? 1 : dir === 'N' ? -1 : 0;
@@ -162,6 +162,8 @@ export function compileDistrict(def: DDef): District {
     } else if (t === 'ladder' || t === 'pipe' || t === 'ivy') {
       const b = bld(o.on!), si = sideInfo(b, o.side!), tt = (o.off as number) ?? 0;
       climbs.push({ x: si.x + si.ax * tt, z: si.z + si.az * tt, y0: o.y0 ?? 0, y1: o.y1 ?? b.h, nx: si.nx, nz: si.nz, who: t === 'ivy' ? 'cat' : 'mira', when: o.when, kind: t, d: def.id });
+      // горшок, из которого растёт плющ на крыше или балконе, твёрдый
+      if (t === 'ivy' && (o.y0 ?? 0) >= 0.3 && !o.when) { const cx = si.x + si.ax * tt + si.nx * 0.2, cz = si.z + si.az * tt + si.nz * 0.2; box(cx - 0.18, o.y0, cz - 0.18, cx + 0.18, o.y0 + 0.31, cz + 0.18, { vis: 'none', surf: 'stone' }); }
     } else if (t === 'climb') { // свободная лестница: at, y0, y1, face (сторона, куда смотрит)
       const { p } = place(o); const f = (o.face ?? 'S') as Side;
       climbs.push({ x: p[0], z: p[2], y0: o.y0 ?? 0, y1: o.y1, nx: f === 'E' ? 1 : f === 'W' ? -1 : 0, nz: f === 'S' ? 1 : f === 'N' ? -1 : 0, who: o.who ?? 'mira', when: o.when, kind: o.kind ?? 'ladder', d: def.id });
@@ -203,6 +205,8 @@ export function compileDistrict(def: DDef): District {
       const c: V3 = [p[0], r + 2.2, p[2]];
       for (let i = 0; i < n; i++) movers.push({ id: `${o.id}_${i}`, a: c, b: c, s: [2.2, 0.3, 2.2], when: o.when, speed: o.speed ?? 0.25, col: [0xe85d4a, 0xf2b63c, 0x4aa3df, 0x6cc070][i % 4], look: 'cabin', g: 'c', ride: 'cat', d: def.id, circle: { c, r, phase: (i / n) * Math.PI * 2 } });
       ent({ ...o, t: 'wheelvis' }, c);
+    } else if (t === 'keep') {
+      const a = loc(o.a), b = loc(o.b); keeps.push([Math.min(a[0], b[0]), Math.min(a[2], b[2]), Math.max(a[0], b[0]), Math.max(a[2], b[2])]);
     } else if (t === 'zone') {
       const a = loc(o.a), b = loc(o.b); zones.push({ x0: Math.min(a[0], b[0]), z0: Math.min(a[2], b[2]), x1: Math.max(a[0], b[0]), z1: Math.max(a[2], b[2]), open: o.open });
     } else if (t === 'push') {
@@ -223,7 +227,7 @@ export function compileDistrict(def: DDef): District {
     }
   }
   mountEnts(ents, solids);
-  return { def, cells, blds, byName, solids, climbs, wires, movers, ents, zones, anchors, decor: [] };
+  return { def, cells, blds, byName, solids, climbs, wires, movers, ents, zones, anchors, decor: [], keeps };
 }
 
 const WALL_DEV = new Set(['lever:handle', 'lever:switch', 'latch:switch', 'latch:bolt', 'latch:damper', 'latch:lamp', 'slot:lock']);
